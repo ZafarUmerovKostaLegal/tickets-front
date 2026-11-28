@@ -164,33 +164,105 @@ export function Suggestions({ items, sender, selectedKey, onPick, onQuickFile, b
   onQuickFile: (location: SuggestedLocation) => void;
   busy: boolean;
 }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<number | null>(null);
+  const pointerKind = useRef('');
+
+  const cancelClose = () => {
+    if (closeTimer.current != null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const show = () => {
+    cancelClose();
+    setOpen(true);
+  };
+  const hideSoon = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setOpen(false), 180);
+  };
+
+  useEffect(() => {
+    if (!open)
+      return undefined;
+    const onDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node))
+        setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape')
+        setOpen(false);
+    };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  useEffect(() => cancelClose, []);
+
   if (!items.length)
     return null;
+  const hover = (handler: () => void) => (event: React.PointerEvent) => {
+    if (event.pointerType === 'mouse')
+      handler();
+  };
   return (
-    <Section title="Куда обычно сохраняют" icon="spark" className="kf-suggest">
-      <ul className="kf-suggest__list">
-        {items.map((item) => {
-          const key = `${item.matterId}|${item.folderId ?? ''}`;
-          return (
-            <li key={key} className={`kf-suggest__item${selectedKey === key ? ' is-selected' : ''}`}>
-              <button type="button" className="kf-suggest__pick" onClick={() => onPick(item)} aria-pressed={selectedKey === key}>
-                <LocationText location={item} compact badge={<span className={`kf-reason kf-reason--${item.reason}`}>{reasonLabel(item, sender)}</span>} />
-              </button>
-              <button
-                type="button"
-                className="kf-iconbtn kf-suggest__go"
-                disabled={busy || item.filedHere}
-                onClick={() => onQuickFile(item)}
-                title={item.filedHere ? 'Уже сохранено сюда' : 'Сохранить письмо сюда'}
-                aria-label={item.filedHere ? 'Уже сохранено сюда' : `Сохранить письмо в ${item.matterName}`}
-              >
-                <Icon name={item.filedHere ? 'check' : 'upload'} size={15} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Section>
+    <div className="kf-hint" ref={rootRef} onPointerEnter={hover(show)} onPointerLeave={hover(hideSoon)}>
+      <button type="button" className={`kf-hint__btn${open ? ' is-open' : ''}`} aria-expanded={open} aria-haspopup="dialog"
+        onPointerDown={(event) => {
+          pointerKind.current = event.pointerType;
+        }}
+        onClick={() => {
+          const mouse = pointerKind.current === 'mouse';
+          pointerKind.current = '';
+          cancelClose();
+          setOpen((value) => (mouse ? true : !value));
+        }}>
+        <Icon name="spark" size={13} />
+        <span className="kf-hint__label">Куда обычно сохраняют</span>
+        <span className="kf-hint__count">{items.length}</span>
+        <Icon name="chevron" size={11} className="kf-hint__chev" />
+      </button>
+      {open ? (
+        <div className="kf-hint__pop" role="dialog" aria-label="Куда обычно сохраняют">
+          <ul className="kf-suggest__list">
+            {items.map((item) => {
+              const key = `${item.matterId}|${item.folderId ?? ''}`;
+              return (
+                <li key={key} className={`kf-suggest__item${selectedKey === key ? ' is-selected' : ''}`}>
+                  <button type="button" className="kf-suggest__pick" aria-pressed={selectedKey === key}
+                    onClick={() => {
+                      onPick(item);
+                      setOpen(false);
+                    }}>
+                    <LocationText location={item} compact badge={<span className={`kf-reason kf-reason--${item.reason}`}>{reasonLabel(item, sender)}</span>} />
+                  </button>
+                  <button
+                    type="button"
+                    className="kf-iconbtn kf-suggest__go"
+                    disabled={busy || item.filedHere}
+                    onClick={() => {
+                      onQuickFile(item);
+                      setOpen(false);
+                    }}
+                    title={item.filedHere ? 'Уже сохранено сюда' : 'Сохранить письмо сюда'}
+                    aria-label={item.filedHere ? 'Уже сохранено сюда' : `Сохранить письмо в ${item.matterName}`}
+                  >
+                    <Icon name={item.filedHere ? 'check' : 'upload'} size={15} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="kf-hint__foot">Нажмите на папку, чтобы выбрать её, или на стрелку, чтобы сразу сохранить письмо.</p>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

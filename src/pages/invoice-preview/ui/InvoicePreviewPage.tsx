@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { flushSync } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { getInvoiceCreateUrl, getInvoiceDetailUrl } from '@shared/config';
 import { AppBackButton, AppHomeLogo, AppPageSettings, SearchableSelect, useAppToast } from '@shared/ui';
@@ -154,6 +155,8 @@ export function InvoicePreviewPage() {
     const { pushToast } = useAppToast();
     const location = useLocation();
     const [downloadBusy, setDownloadBusy] = useState<'word' | 'pdf' | 'page' | null>(null);
+    const [exportPlan, setExportPlan] = useState<number[] | null>(null);
+    const exportHostRef = useRef<HTMLDivElement | null>(null);
     const [saveBusy, setSaveBusy] = useState(false);
     const [docLoaded, setDocLoaded] = useState(false);
     const [saveState, setSaveState] = useState<{ kind: 'idle' | 'saving' | 'saved' | 'error'; at?: Date }>({ kind: 'idle' });
@@ -1216,6 +1219,39 @@ export function InvoicePreviewPage() {
         }
     }, [defaultFilename, exportInput, pushToast, exportPageNumbers.length]);
 
+    const captureExportHtml = useCallback(async (pages: number[]): Promise<string> => {
+        flushSync(() => setExportPlan(pages));
+        try {
+            await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+            const host = exportHostRef.current;
+            if (!host)
+                throw new Error('Страницы для PDF не отрисовались');
+            await Promise.all(Array.from(host.querySelectorAll('img')).map((img) => (img.complete
+                ? null
+                : new Promise<void>((resolve) => {
+                    img.addEventListener('load', () => resolve(), { once: true });
+                    img.addEventListener('error', () => resolve(), { once: true });
+                }))));
+            const { buildInvoiceExportHtml } = await import('../lib/invoiceHtmlExport');
+            return await buildInvoiceExportHtml(host);
+        }
+        finally {
+            setExportPlan(null);
+        }
+    }, []);
+
+    const renderPreviewPdf = useCallback(async (pages: number[], fallback: () => Promise<Blob>): Promise<Blob> => {
+        try {
+            const html = await captureExportHtml(pages);
+            const { renderInvoiceHtmlToPdf } = await import('../lib/invoiceHtmlExport');
+            return await renderInvoiceHtmlToPdf(html);
+        }
+        catch (error) {
+            console.warn('Server PDF failed, falling back to the built-in renderer', error);
+            return fallback();
+        }
+    }, [captureExportHtml]);
+
     const handleDownloadPdf = useCallback(async () => {
         if (exportPageNumbers.length === 0) {
             pushToast({ variant: 'warning', message: 'Выберите хотя бы одну страницу для экспорта' });
@@ -1223,10 +1259,12 @@ export function InvoicePreviewPage() {
         }
         setDownloadBusy('pdf');
         try {
-            const { buildInvoicePreviewPdfBlob } = await import('../lib/buildInvoicePreviewPdf');
-            const blob = await buildInvoicePreviewPdfBlob({
-                ...exportInput,
-                combinedReportPagePngs: await captureCombinedReportPages(exportInput.combinedReport),
+            const blob = await renderPreviewPdf(visiblePageSlots.map((_, index) => index + 1), async () => {
+                const { buildInvoicePreviewPdfBlob } = await import('../lib/buildInvoicePreviewPdf');
+                return buildInvoicePreviewPdfBlob({
+                    ...exportInput,
+                    combinedReportPagePngs: await captureCombinedReportPages(exportInput.combinedReport),
+                });
             });
             triggerBrowserDownload(blob, `${defaultFilename}.pdf`);
         }
@@ -1239,7 +1277,7 @@ export function InvoicePreviewPage() {
         finally {
             setDownloadBusy(null);
         }
-    }, [defaultFilename, exportInput, pushToast, exportPageNumbers.length]);
+    }, [defaultFilename, exportInput, pushToast, exportPageNumbers.length, renderPreviewPdf, visiblePageSlots]);
 
     const handleDownloadActivePage = useCallback(async () => {
         const slot = visiblePageSlots[activePage - 1];
@@ -1253,11 +1291,13 @@ export function InvoicePreviewPage() {
         setDownloadBusy('page');
         try {
             await queueSave({ silent: true });
-            const { buildInvoicePreviewPdfBlob } = await import('../lib/buildInvoicePreviewPdf');
-            const blob = await buildInvoicePreviewPdfBlob({
-                ...exportInput,
-                selectedPageNumbers: [fullIdx + 1],
-                combinedReportPagePngs: await captureCombinedReportPages(exportInput.combinedReport),
+            const blob = await renderPreviewPdf([activePage], async () => {
+                const { buildInvoicePreviewPdfBlob } = await import('../lib/buildInvoicePreviewPdf');
+                return buildInvoicePreviewPdfBlob({
+                    ...exportInput,
+                    selectedPageNumbers: [fullIdx + 1],
+                    combinedReportPagePngs: await captureCombinedReportPages(exportInput.combinedReport),
+                });
             });
             const pageSuffix = slot.kind === 'cover'
                 ? 'letter'
@@ -1276,7 +1316,7 @@ export function InvoicePreviewPage() {
         finally {
             setDownloadBusy(null);
         }
-    }, [visiblePageSlots, activePage, allPageSlots, queueSave, exportInput, defaultFilename, pushToast]);
+    }, [visiblePageSlots, activePage, allPageSlots, queueSave, exportInput, defaultFilename, pushToast, renderPreviewPdf]);
 
     const handleSaveActivePageEdits = useCallback(async () => {
         const tick = dirtyRef.current;
@@ -1296,6 +1336,47 @@ export function InvoicePreviewPage() {
     const pdfToolbarTip = 'Удалите ненужные страницы слева — состав сохраняется вместе с правками. «Скачать страницу» экспортирует только текущий лист. «Редактировать» / «Готово» сохраняет правки документа.';
 
     const activeSlot = visiblePageSlots[activePage - 1] ?? null;
+
+    const renderStaticPage = (slot: (typeof visiblePageSlots)[number], pageNum: number) => {
+        if (slot.kind === 'cover') {
+            return (
+              <div key={slot.key} className="tt-inv-a4-page tt-inv-a4-page--cover">
+                <InvoiceCoverLetter model={pricedModel} />
+              </div>
+            );
+        }
+        if (slot.kind === 'timeReport') {
+            const summaryOnly = summaryOnOwnPage && slot.chunkIndex >= timeReportChunks.length;
+            const chunk = summaryOnly ? [] : (timeReportChunks[slot.chunkIndex] ?? []);
+            const lastDetail = timeReportChunks.length - 1;
+            return (
+              <div key={slot.key} className={`tt-inv-a4-page tt-inv-a4-page--timerpt${combinedReport ? ' tt-inv-a4-page--creport' : ''}`}>
+                {combinedReport
+                  ? <CombinedReportPage report={combinedReport} pageIndex={slot.chunkIndex} pageNumber={pageNum} />
+                  : (
+                    <InvoiceTimeReportPage
+                      model={displayModel}
+                      pack={resolvedTimeReportPack}
+                      pageNumber={pageNum}
+                      detailRows={chunk}
+                      continuation={slot.chunkIndex > 0}
+                      summaryOnly={summaryOnly}
+                      showDetailTotalRow={!summaryOnly && slot.chunkIndex === lastDetail}
+                      showExpenseSection={!summaryOnly && slot.chunkIndex === lastDetail}
+                      showMehnatSection={!summaryOnly && slot.chunkIndex === lastDetail}
+                      showSummarySection={summaryOnly || slot.chunkIndex === lastDetail}
+                      showInitiatorName={showInitiatorName}
+                    />
+                  )}
+              </div>
+            );
+        }
+        return (
+          <div key={slot.key} className="tt-inv-a4-page tt-inv-a4-page--invoice">
+            <InvoiceLegalInvoicePage model={pricedModel} session={session} legalOverrides={pricedLegal} />
+          </div>
+        );
+    };
 
     return (<div className="tt-inv-preview">
       <nav className="time-page__navbar tt-inv-preview__navbar" aria-label="Предпросмотр счёта">
@@ -1747,5 +1828,17 @@ export function InvoicePreviewPage() {
           </div>
         </div>
       </main>
+      {exportPlan && coverModel ? (
+        <div
+          ref={exportHostRef}
+          className="tt-inv-preview"
+          aria-hidden
+          style={{ position: 'fixed', left: -20000, top: 0, width: '210mm', height: 'auto', overflow: 'visible', display: 'block', pointerEvents: 'none' }}
+        >
+          <div className="tt-inv-preview__pages">
+            {visiblePageSlots.map((slot, index) => (exportPlan.includes(index + 1) ? renderStaticPage(slot, index + 1) : null))}
+          </div>
+        </div>
+      ) : null}
     </div>);
 }

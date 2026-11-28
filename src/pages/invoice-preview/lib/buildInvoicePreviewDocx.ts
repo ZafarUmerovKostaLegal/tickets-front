@@ -3,7 +3,9 @@ import {
     AlignmentType,
     BorderStyle,
     Document,
+    Footer,
     ImageRun,
+    LineRuleType,
     Packer,
     type ParagraphChild,
     Paragraph,
@@ -74,7 +76,31 @@ function h(pt: number): number {
 }
 
 const DOC_FONT = 'Calibri Light';
-const DOC_SIZE = h(11);
+const DOC_FONT_REGULAR = 'Calibri';
+const DOC_SIZE = h(8);
+const DOC_LINE = 239;
+
+function px(value: number): number {
+    return Math.round(value * 15);
+}
+
+function gap(pixels: number): Paragraph {
+    return new Paragraph({
+        spacing: { before: 0, after: 0, line: Math.max(px(1), px(pixels)), lineRule: LineRuleType.EXACT },
+        children: [new TextRun({ text: '\u200b', size: 2, font: DOC_FONT })],
+    });
+}
+
+const NO_CELL_MARGINS = { top: 0, bottom: 0, left: 0, right: 0 } as const;
+
+function solidBorders(color: string) {
+    const side = { style: BorderStyle.SINGLE, size: 2, color };
+    return { top: side, bottom: side, left: side, right: side };
+}
+
+function blankFooter(): Footer {
+    return new Footer({ children: [new Paragraph({ children: [] })] });
+}
 
 function coverTextRuns(text: string, extra?: { bold?: boolean }): TextRun[] {
     const lines = String(text ?? '').split(/\r?\n/);
@@ -90,11 +116,11 @@ function coverTextRuns(text: string, extra?: { bold?: boolean }): TextRun[] {
 function contactParagraph(text: string, spacingAfter = 20): Paragraph {
     return new Paragraph({
         alignment: AlignmentType.RIGHT,
-        spacing: { after: spacingAfter },
+        spacing: { after: spacingAfter, line: px(10.8), lineRule: LineRuleType.EXACT },
         children: [new TextRun({
             text,
             font: 'Gotham Pro',
-            size: 16,
+            size: 12,
             color: '64748B',
         })],
     });
@@ -107,6 +133,7 @@ function coverChildren(
 ): (Paragraph | Table)[] {
     const headerTable = new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
+        margins: NO_CELL_MARGINS,
         borders: {
             top: { style: BorderStyle.NONE, size: 0, color: 'auto' },
             bottom: { style: BorderStyle.NONE, size: 0, color: 'auto' },
@@ -124,7 +151,7 @@ function coverChildren(
                         width: { size: 48, type: WidthType.PERCENTAGE },
                         children: [new Paragraph({
                             alignment: AlignmentType.LEFT,
-                            spacing: { after: 120 },
+                            spacing: { after: 0, line: px(36), lineRule: LineRuleType.AT_LEAST },
                             children: logoHeaderRuns.length
                                 ? logoHeaderRuns
                                 : [new TextRun({ text: '\u200b', size: DOC_SIZE, font: DOC_FONT })],
@@ -135,11 +162,11 @@ function coverChildren(
                         verticalAlign: VerticalAlignTable.TOP,
                         width: { size: 52, type: WidthType.PERCENTAGE },
                         children: [
-                            ...coverFirmAddressLines(model.coverLanguage).map((line, index, lines) => (
-                                contactParagraph(line, index === lines.length - 1 ? 20 : 0)
+                            ...coverFirmAddressLines(model.coverLanguage).map((line) => (
+                                contactParagraph(line, 0)
                             )),
-                            contactParagraph(KOSTA_LEGAL_FIRM.phone, 100),
-                            contactParagraph(KOSTA_LEGAL_FIRM.email),
+                            contactParagraph(KOSTA_LEGAL_FIRM.phone, px(9.2)),
+                            contactParagraph(KOSTA_LEGAL_FIRM.email, 0),
                             contactParagraph(KOSTA_LEGAL_FIRM.web, 0),
                         ],
                     }),
@@ -150,13 +177,12 @@ function coverChildren(
 
     const body: (Paragraph | Table)[] = [
         headerTable,
-        new Paragraph({ spacing: { before: 260, after: 80 }, children: [new TextRun({ text: '', size: 2 })] }),
         new Paragraph({
-            spacing: { after: 240 },
+            spacing: { before: px(29), after: 0 },
             children: [new TextRun({ text: model.letterDateDisplay, size: DOC_SIZE, font: DOC_FONT })],
         }),
-        new Paragraph({ spacing: { before: 40 }, children: coverTextRuns(model.recipientCompany, { bold: true }) }),
-        new Paragraph({ children: coverTextRuns(model.recipientAddressLines[0]) }),
+        new Paragraph({ spacing: { before: px(25) }, children: coverTextRuns(model.recipientCompany, { bold: true }) }),
+        new Paragraph({ spacing: { before: px(3) }, children: coverTextRuns(model.recipientAddressLines[0]) }),
     ];
 
     const coverAddrExtra = String(model.recipientAddressLines[1] ?? '');
@@ -169,26 +195,31 @@ function coverChildren(
     const labels = getCoverLetterLabels(model.coverLanguage);
 
     body.push(
-        new Paragraph({ spacing: { before: 200 }, children: coverTextRuns(`${labels.attention}: ${model.attentionName}`, { bold: true }) }),
-        new Paragraph({ children: coverTextRuns(model.attentionTitle) }),
-        new Paragraph({ spacing: { before: 200 }, children: coverTextRuns(`${resolveCoverSalutation(model)} ${model.attentionName},`) }),
+        new Paragraph({ spacing: { before: px(19) }, children: coverTextRuns(`${labels.attention}: ${model.attentionName}`, { bold: true }) }),
+        new Paragraph({ spacing: { before: px(2) }, children: coverTextRuns(model.attentionTitle) }),
+        new Paragraph({ spacing: { before: px(20) }, children: coverTextRuns(`${resolveCoverSalutation(model)} ${model.attentionName},`) }),
         new Paragraph({
-            spacing: { before: 160 },
+            spacing: { before: px(16) },
             children: coverTextRuns(resolveCoverIntroParagraph(model)),
         }),
         new Paragraph({
-            spacing: { before: 160 },
+            spacing: { before: px(16) },
             children: coverTextRuns(resolveCoverInvoiceParagraph(model)),
         }),
-        new Paragraph({ spacing: { before: 240 }, children: [new TextRun({ text: labels.closing, size: DOC_SIZE, font: DOC_FONT })] }),
+        new Paragraph({ spacing: { before: px(26) }, children: [new TextRun({ text: labels.closing, size: DOC_SIZE, font: DOC_FONT })] }),
         new Paragraph({
-            spacing: { before: signatureRuns.length ? 120 : 280, after: 40 },
+            spacing: { before: px(signatureRuns.length ? 32 : 64), after: 0, line: px(80), lineRule: LineRuleType.AT_LEAST },
             children: signatureRuns.length
                 ? signatureRuns
                 : [new TextRun({ text: '\u200b', size: DOC_SIZE, font: DOC_FONT })],
         }),
-        new Paragraph({ spacing: { before: 40 }, children: [new TextRun({ text: '_________________________', size: DOC_SIZE, font: DOC_FONT, color: '666666' })] }),
-        new Paragraph({ spacing: { before: 80 }, children: [new TextRun({ text: model.signatoryName, size: DOC_SIZE, font: DOC_FONT })] }),
+        new Paragraph({
+            spacing: { before: px(2), after: 0, line: px(1), lineRule: LineRuleType.EXACT },
+            indent: { right: px(635 - 224) },
+            border: { bottom: { style: BorderStyle.SINGLE, size: 4, color: 'C4C1F6', space: 0 } },
+            children: [new TextRun({ text: '\u200b', size: 2, font: DOC_FONT })],
+        }),
+        new Paragraph({ spacing: { before: px(6) }, children: [new TextRun({ text: model.signatoryName, bold: true, size: DOC_SIZE, font: DOC_FONT })] }),
         new Paragraph({ children: coverTextRuns(model.signatoryTitle) }),
     );
 
@@ -208,11 +239,22 @@ const PAGE_MARGIN_TWIPS = {
 const INV_RED = 'E83337';
 
 const cellBorderGrid = {
-    top: { style: BorderStyle.SINGLE, size: 1, color: 'DADADA' },
-    bottom: { style: BorderStyle.SINGLE, size: 1, color: 'DADADA' },
-    left: { style: BorderStyle.SINGLE, size: 1, color: 'DADADA' },
-    right: { style: BorderStyle.SINGLE, size: 1, color: 'DADADA' },
+    top: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
+    bottom: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+    left: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+    right: { style: BorderStyle.NONE, size: 0, color: 'auto' },
 } as const;
+
+const cellBorderRow = {
+    top: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+    bottom: { style: BorderStyle.SINGLE, size: 4, color: 'E2E8F0' },
+    left: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+    right: { style: BorderStyle.NONE, size: 0, color: 'auto' },
+} as const;
+
+const TR_HEAD_MARGINS = { top: px(6.4), bottom: px(6.4), left: px(5.6), right: px(5.6) } as const;
+const TR_BODY_MARGINS = { top: px(6.72), bottom: px(6.72), left: px(7.2), right: px(7.2) } as const;
+const TR_FOOT_MARGINS = { top: px(8), bottom: 0, left: px(5.6), right: px(5.6) } as const;
 
 function pctWidths(weights: readonly number[]): number[] {
     const s = weights.reduce((a, b) => a + b, 0);
@@ -224,7 +266,8 @@ function pctWidths(weights: readonly number[]): number[] {
 
 function trHeadCell(txt: string, pct: number): TableCell {
     return new TableCell({
-        borders: cellBorderGrid,
+        borders: cellBorderNil,
+        margins: TR_HEAD_MARGINS,
         width: { size: pct, type: WidthType.PERCENTAGE },
         shading: { type: ShadingType.SOLID, fill: INV_RED, color: INV_RED },
         verticalAlign: VerticalAlignTable.CENTER,
@@ -240,7 +283,8 @@ function trBodyTextCell(txt: string, pct: number, align: DocParaAlign): TableCel
     const t = txt.replace(/^\s+/, '');
     const lines = t.length ? t.split(/\r?\n/) : ['\u00a0'];
     return new TableCell({
-        borders: cellBorderGrid,
+        borders: cellBorderRow,
+        margins: TR_BODY_MARGINS,
         width: { size: pct, type: WidthType.PERCENTAGE },
         verticalAlign: VerticalAlignTable.TOP,
         children: lines.map((line) => new Paragraph({
@@ -262,8 +306,9 @@ function trFootValueCell(txt: string, pct: number, align: DocParaAlign): TableCe
     const t = txt.trim();
     return new TableCell({
         borders: cellBorderGrid,
+        margins: TR_FOOT_MARGINS,
         width: { size: pct, type: WidthType.PERCENTAGE },
-        verticalAlign: VerticalAlignTable.CENTER,
+        verticalAlign: VerticalAlignTable.TOP,
         children: [new Paragraph({
             alignment: align,
             children: [
@@ -332,6 +377,7 @@ function timeReportDocxSectionChildren(
             children: [
                 new TableCell({
                     borders: cellBorderGrid,
+                    margins: TR_FOOT_MARGINS,
                     columnSpan: totalSpan,
                     children: [new Paragraph({
                         children: [new TextRun({ text: labels.total, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
@@ -347,7 +393,8 @@ function timeReportDocxSectionChildren(
     const tableOpts = {
         width: { size: 100, type: WidthType.PERCENTAGE },
         layout: TableLayoutType.FIXED,
-        margins: { top: 40, bottom: 40 },
+        borders: TableBorders.NONE,
+        margins: TR_BODY_MARGINS,
     };
 
     const detailTbl = new Table({
@@ -359,23 +406,27 @@ function timeReportDocxSectionChildren(
         width: { size: 100, type: WidthType.PERCENTAGE },
         layout: TableLayoutType.FIXED,
         borders: TableBorders.NONE,
+        margins: NO_CELL_MARGINS,
         rows: [
             new TableRow({
                 children: [
                     new TableCell({
                         borders: cellBorderNil,
-                        width: { size: 74, type: WidthType.PERCENTAGE },
+                        width: { size: 86, type: WidthType.PERCENTAGE },
                         children: [new Paragraph({ children: [new TextRun({ text: '\u200b', size: h(2), font: DOC_FONT })] })],
                     }),
                     new TableCell({
                         borders: cellBorderNil,
-                        width: { size: 26, type: WidthType.PERCENTAGE },
+                        width: { size: 14, type: WidthType.PERCENTAGE },
                         shading: { type: ShadingType.SOLID, fill: INV_RED, color: INV_RED },
-                        margins: { top: 52, bottom: 52, left: 90, right: 90 },
+                        margins: { top: px(5.6), bottom: px(5.6), left: px(8.8), right: px(8.8) },
                         children: [new Paragraph({
                             alignment: AlignmentType.CENTER,
+                            spacing: { line: px(13.2), lineRule: LineRuleType.EXACT },
                             children: [new TextRun({
                                 text: labels.confidential,
+                                allCaps: true,
+                                characterSpacing: px(0.44),
                                 bold: true,
                                 color: 'FFFFFF',
                                 size: DOC_SIZE,
@@ -399,14 +450,16 @@ function timeReportDocxSectionChildren(
     const out: (Paragraph | Table)[] = [
         confidentialRow,
         new Paragraph({
-            spacing: { after: 120 },
-            border: { bottom: { style: BorderStyle.SINGLE, color: INV_RED, size: 10, space: 1 } },
-            children: [new TextRun({ text: '\u200b', size: DOC_SIZE, font: DOC_FONT })],
+            spacing: { before: px(5), after: 0, line: px(1), lineRule: LineRuleType.EXACT },
+            border: { bottom: { style: BorderStyle.SINGLE, color: INV_RED, size: 12, space: 0 } },
+            children: [new TextRun({ text: '\u200b', size: 2, font: DOC_FONT })],
         }),
         ...titleText.split(/\r?\n/).map((line, index, lines) => new Paragraph({
-            spacing: { after: index === lines.length - 1 ? 160 : 0 },
+            spacing: { before: index === 0 ? px(13) : 0, after: index === lines.length - 1 ? px(10) : 0, line: px(13.75), lineRule: LineRuleType.AT_LEAST },
             children: [new TextRun({
                 text: line.length ? line : '\u00a0',
+                allCaps: true,
+                characterSpacing: px(0.66),
                 bold: true,
                 size: DOC_SIZE,
                 font: DOC_FONT,
@@ -456,6 +509,7 @@ function timeReportDocxSectionChildren(
                 children: [
                     new TableCell({
                         borders: cellBorderGrid,
+                        margins: TR_FOOT_MARGINS,
                         columnSpan: totalSpan,
                         children: [new Paragraph({
                             children: [new TextRun({ text: labels.total, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
@@ -468,7 +522,7 @@ function timeReportDocxSectionChildren(
             }));
             out.push(
                 new Paragraph({
-                    spacing: { before: 260, after: 120 },
+                    spacing: { before: px(18), after: px(8) },
                     children: [new TextRun({ text: labels.mehnatTitle, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
                 }),
                 new Table({
@@ -499,6 +553,7 @@ function timeReportDocxSectionChildren(
                 children: [
                     new TableCell({
                         borders: cellBorderGrid,
+                        margins: TR_FOOT_MARGINS,
                         columnSpan: 2,
                         children: [new Paragraph({
                             children: [new TextRun({ text: labels.total, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
@@ -509,7 +564,7 @@ function timeReportDocxSectionChildren(
             }));
             out.push(
                 new Paragraph({
-                    spacing: { before: 260, after: 120 },
+                    spacing: { before: px(18), after: px(8) },
                     children: [new TextRun({ text: labels.fixedFeeTitle, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
                 }),
                 new Table({
@@ -546,6 +601,7 @@ function timeReportDocxSectionChildren(
             children: [
                 new TableCell({
                     borders: cellBorderGrid,
+                    margins: TR_FOOT_MARGINS,
                     columnSpan: 3,
                     children: [new Paragraph({
                         children: [new TextRun({ text: labels.total, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
@@ -564,7 +620,7 @@ function timeReportDocxSectionChildren(
 
         out.push(
             new Paragraph({
-                spacing: { before: 260, after: 120 },
+                spacing: { before: px(18), after: px(8) },
                 children: [new TextRun({ text: labels.summaryTitle, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
             }),
             sumTbl,
@@ -591,6 +647,7 @@ function timeReportDocxSectionChildren(
                 children: [
                     new TableCell({
                         borders: cellBorderGrid,
+                        margins: TR_FOOT_MARGINS,
                         columnSpan: 2,
                         children: [new Paragraph({
                             children: [new TextRun({ text: labels.total, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
@@ -601,7 +658,7 @@ function timeReportDocxSectionChildren(
             }));
             out.push(
                 new Paragraph({
-                    spacing: { before: 260, after: 120 },
+                    spacing: { before: px(18), after: px(8) },
                     children: [new TextRun({ text: labels.expensesTitle, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
                 }),
                 new Table({
@@ -612,38 +669,52 @@ function timeReportDocxSectionChildren(
         }
     }
 
-    out.push(
-        new Paragraph({
-            spacing: { before: 360 },
-            border: { top: { style: BorderStyle.SINGLE, color: INV_RED, size: 12, space: 2 } },
-            children: [new TextRun({ text: '\u200b', size: DOC_SIZE, font: DOC_FONT })],
-        }),
-        new Paragraph({
-            spacing: { before: 60 },
-            alignment: AlignmentType.RIGHT,
-            children: [new TextRun({ text: opts.pageNumStr, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
-        }),
-    );
-
     return out;
+}
+
+function timeReportFooter(pageNumStr: string): Footer {
+    return new Footer({
+        children: [
+            new Paragraph({
+                indent: { left: -px(68) },
+                spacing: { before: 0, after: px(8), line: px(1), lineRule: LineRuleType.EXACT },
+                border: { bottom: { style: BorderStyle.SINGLE, color: INV_RED, size: 4, space: 0 } },
+                children: [new TextRun({ text: '\u200b', size: 2, font: DOC_FONT })],
+            }),
+            new Paragraph({
+                alignment: AlignmentType.RIGHT,
+                spacing: { before: 0, after: 0 },
+                children: [new TextRun({
+                    text: `\u00a0${pageNumStr}\u00a0`,
+                    bold: true,
+                    color: '1A0A0C',
+                    size: DOC_SIZE,
+                    font: DOC_FONT,
+                    border: { style: BorderStyle.SINGLE, size: 4, color: INV_RED, space: 1 },
+                    shading: { type: ShadingType.CLEAR, fill: 'FDF2F2', color: 'auto' },
+                })],
+            }),
+        ],
+    });
 }
 
 function invoiceRibbonTable(leftText: string, rightText: string): Table {
     const redCell = (widthPct: number, align: (typeof AlignmentType)[keyof typeof AlignmentType], text: string): TableCell =>
         new TableCell({
-            borders: cellBorderNil,
+            borders: solidBorders(INV_RED),
             width: { size: widthPct, type: WidthType.PERCENTAGE },
             shading: { type: ShadingType.SOLID, fill: INV_RED, color: INV_RED },
-            margins: { top: 72, bottom: 72, left: 112, right: 112 },
+            margins: { top: px(7), bottom: px(7), left: px(11), right: px(11) },
             children: [new Paragraph({
                 alignment: align,
-                children: [new TextRun({ text, bold: true, color: 'FFFFFF', size: DOC_SIZE, font: DOC_FONT })],
+                children: [new TextRun({ text, allCaps: true, characterSpacing: px(0.495), bold: true, color: 'FFFFFF', size: DOC_SIZE, font: DOC_FONT })],
             })],
         });
     return new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         layout: TableLayoutType.FIXED,
         borders: TableBorders.NONE,
+        margins: NO_CELL_MARGINS,
         rows: [
             new TableRow({
                 children: [
@@ -706,20 +777,21 @@ function legalInvoiceDocxBlocks(
             ? []
             : [
                 new Paragraph({
-                    spacing: { after: 40 },
-                    children: [new TextRun({ text: `${KOSTA_LEGAL_FIRM.brandName} LF`, bold: true, color: INV_RED, size: DOC_SIZE, font: DOC_FONT })],
+                    spacing: { after: px(4) },
+                    children: [new TextRun({ text: `${KOSTA_LEGAL_FIRM.brandName} LF`, allCaps: true, characterSpacing: px(0.66), bold: true, color: '1E293B', size: DOC_SIZE, font: DOC_FONT })],
                 }),
             ]),
         ...(extendedFirmRequisites ? firmBankLines : [firmAddress, ...firmBankLines]).map((txt) =>
             new Paragraph({
-                spacing: { after: 35 },
-                children: [new TextRun({ text: txt, color: '100814', size: DOC_SIZE, font: DOC_FONT })],
+                spacing: { after: 0 },
+                children: [new TextRun({ text: txt, color: '64748B', size: DOC_SIZE, font: DOC_FONT })],
             })),
     ];
 
     const masthead = new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         borders: TableBorders.NONE,
+        margins: NO_CELL_MARGINS,
         rows: [
             new TableRow({
                 children: [
@@ -746,34 +818,34 @@ function legalInvoiceDocxBlocks(
 
     const billChildren: Paragraph[] = [
         new Paragraph({
-            spacing: { after: 60 },
+            spacing: { after: px(11) },
             border: { bottom: { style: BorderStyle.SINGLE, color: '334155', size: 12, space: 4 } },
-            children: [new TextRun({ text: labels.billTo, bold: true, color: '1E293B', size: DOC_SIZE, font: DOC_FONT })],
+            children: [new TextRun({ text: labels.billTo, allCaps: true, characterSpacing: px(0.88), bold: true, color: '1E293B', size: DOC_SIZE, font: DOC_FONT })],
         }),
         new Paragraph({
-            spacing: { before: 80, after: 40 },
+            spacing: { before: 0, after: 0 },
             children: [new TextRun({ text: model.recipientCompany, bold: true, color: '0F172A', size: DOC_SIZE, font: DOC_FONT })],
         }),
         new Paragraph({
-            spacing: { after: 30 },
-            children: [new TextRun({ text: `${labels.address}:`, color: '707784', size: DOC_SIZE, font: DOC_FONT })],
+            spacing: { before: px(6), after: 0 },
+            children: [new TextRun({ text: `${labels.address}:`, allCaps: true, characterSpacing: px(0.44), bold: true, color: '64748B', size: DOC_SIZE, font: DOC_FONT })],
         }),
     ];
     const billAddressLines = [model.recipientAddressLines[0], model.recipientAddressLines[1]]
         .flatMap((s) => String(s ?? '').split(/\r?\n/))
         .map((s) => s.trim())
         .filter(Boolean);
-    billAddressLines.forEach((line, i) => {
+    billAddressLines.forEach((line) => {
         billChildren.push(new Paragraph({
-            spacing: { after: i === billAddressLines.length - 1 ? 40 : 30 },
-            children: [new TextRun({ text: line, size: DOC_SIZE, font: DOC_FONT })],
+            spacing: { after: 0 },
+            children: [new TextRun({ text: line, color: '64748B', size: DOC_SIZE, font: DOC_FONT })],
         }));
     });
     const billBankRows = legalBillToBankingRows(legalOverrides, model.coverLanguage, { omitPlaceholders: true })
         .filter((row) => !isBankingPlaceholderValue(row.value));
-    billBankRows.forEach((row, i) => {
+    billBankRows.forEach((row) => {
         billChildren.push(new Paragraph({
-            spacing: { after: i === billBankRows.length - 1 ? 0 : 30 },
+            spacing: { after: 0 },
             children: [
                 new TextRun({ text: `${row.label}: `, color: '707784', size: DOC_SIZE, font: DOC_FONT }),
                 new TextRun({ text: row.value, color: '707784', size: DOC_SIZE, font: DOC_FONT }),
@@ -783,30 +855,33 @@ function legalInvoiceDocxBlocks(
 
     const caseChildren: Paragraph[] = [
         new Paragraph({
-            spacing: { after: 60 },
+            spacing: { after: px(11) },
             border: { bottom: { style: BorderStyle.SINGLE, color: '334155', size: 12, space: 4 } },
-            children: [new TextRun({ text: labels.caseDetails, bold: true, color: '1E293B', size: DOC_SIZE, font: DOC_FONT })],
+            children: [new TextRun({ text: labels.caseDetails, allCaps: true, characterSpacing: px(0.88), bold: true, color: '1E293B', size: DOC_SIZE, font: DOC_FONT })],
         }),
         new Paragraph({
-            spacing: { before: 80 },
+            spacing: { before: 0 },
             children: [new TextRun({ text: caseLine, size: DOC_SIZE, font: DOC_FONT })],
         }),
     ];
 
     const panels = new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
+        layout: TableLayoutType.FIXED,
         borders: TableBorders.NONE,
+        margins: NO_CELL_MARGINS,
         rows: [
             new TableRow({
                 children: [
                     new TableCell({
                         borders: cellBorderNil,
-                        width: { size: 50, type: WidthType.PERCENTAGE },
+                        margins: { top: 0, bottom: 0, left: 0, right: px(29) },
+                        width: { size: 52, type: WidthType.PERCENTAGE },
                         children: billChildren,
                     }),
                     new TableCell({
                         borders: cellBorderNil,
-                        width: { size: 50, type: WidthType.PERCENTAGE },
+                        width: { size: 48, type: WidthType.PERCENTAGE },
                         children: caseChildren,
                     }),
                 ],
@@ -814,13 +889,8 @@ function legalInvoiceDocxBlocks(
         ],
     });
 
-    const svcHeadBorders = {
-        top: { style: BorderStyle.NONE, size: 0, color: 'auto' },
-        bottom: { style: BorderStyle.NONE, size: 0, color: 'auto' },
-        left: { style: BorderStyle.NONE, size: 0, color: 'auto' },
-        right: { style: BorderStyle.NONE, size: 0, color: 'auto' },
-    };
-    const descWidth = showItemNo ? 64 : 72;
+    const svcHeadBorders = solidBorders('1A1A1A');
+    const descWidth = showItemNo ? 42 : 50;
     const noWidth = showItemNo ? 8 : 0;
     const svcHead = new TableRow({
         children: [
@@ -832,7 +902,7 @@ function legalInvoiceDocxBlocks(
                     verticalAlign: VerticalAlignTable.CENTER,
                     children: [new Paragraph({
                         alignment: AlignmentType.CENTER,
-                        children: [new TextRun({ text: labels.itemNo, bold: true, color: 'FFFFFF', size: DOC_SIZE, font: DOC_FONT })],
+                        children: [new TextRun({ text: labels.itemNo, bold: true, allCaps: true, characterSpacing: px(0.66), color: 'FFFFFF', size: DOC_SIZE, font: DOC_FONT_REGULAR })],
                     })],
                 })]
                 : []),
@@ -842,24 +912,24 @@ function legalInvoiceDocxBlocks(
                 shading: { type: ShadingType.SOLID, fill: '1A1A1A', color: '1A1A1A' },
                 verticalAlign: VerticalAlignTable.CENTER,
                 children: [new Paragraph({
-                    children: [new TextRun({ text: labels.description, bold: true, color: 'FFFFFF', size: DOC_SIZE, font: DOC_FONT })],
+                    children: [new TextRun({ text: labels.description, bold: true, allCaps: true, characterSpacing: px(0.66), color: 'FFFFFF', size: DOC_SIZE, font: DOC_FONT_REGULAR })],
                 })],
             }),
             new TableCell({
                 borders: svcHeadBorders,
-                width: { size: 28, type: WidthType.PERCENTAGE },
+                width: { size: 50, type: WidthType.PERCENTAGE },
                 shading: { type: ShadingType.SOLID, fill: '1A1A1A', color: '1A1A1A' },
                 verticalAlign: VerticalAlignTable.CENTER,
                 children: [new Paragraph({
                     alignment: AlignmentType.RIGHT,
-                    children: [new TextRun({ text: labels.total(cur), bold: true, color: 'FFFFFF', size: DOC_SIZE, font: DOC_FONT })],
+                    children: [new TextRun({ text: labels.total(cur), bold: true, allCaps: true, characterSpacing: px(0.66), color: 'FFFFFF', size: DOC_SIZE, font: DOC_FONT_REGULAR })],
                 })],
             }),
         ],
     });
     const svcBodyBorders = {
         top: { style: BorderStyle.NONE, size: 0, color: 'auto' },
-        bottom: { style: BorderStyle.SINGLE, size: 8, color: INV_RED, space: 1 },
+        bottom: { style: BorderStyle.SINGLE, size: 6, color: INV_RED, space: 0 },
         left: { style: BorderStyle.NONE, size: 0, color: 'auto' },
         right: { style: BorderStyle.NONE, size: 0, color: 'auto' },
     };
@@ -870,9 +940,10 @@ function legalInvoiceDocxBlocks(
                     borders: svcBodyBorders,
                     width: { size: noWidth, type: WidthType.PERCENTAGE },
                     verticalAlign: VerticalAlignTable.BOTTOM,
+                    margins: { top: px(8.8), bottom: px(7.2), left: px(8.8), right: px(8.8) },
                     children: [new Paragraph({
                         alignment: AlignmentType.CENTER,
-                        children: [new TextRun({ text: String(idx + 1), size: DOC_SIZE, font: DOC_FONT, color: '334155' })],
+                        children: [new TextRun({ text: String(idx + 1), size: DOC_SIZE, font: DOC_FONT_REGULAR, color: '334155' })],
                     })],
                 })]
                 : []),
@@ -880,22 +951,23 @@ function legalInvoiceDocxBlocks(
                 borders: svcBodyBorders,
                 width: { size: descWidth, type: WidthType.PERCENTAGE },
                 verticalAlign: VerticalAlignTable.BOTTOM,
+                margins: { top: px(8.8), bottom: px(7.2), left: px(8.8), right: px(8.8) },
                 children: [new Paragraph({
-                    children: [new TextRun({ text: row.description, size: DOC_SIZE, font: DOC_FONT, color: '334155' })],
+                    children: [new TextRun({ text: row.description, size: DOC_SIZE, font: DOC_FONT_REGULAR, color: '334155' })],
                 })],
             }),
             new TableCell({
                 borders: svcBodyBorders,
-                width: { size: 28, type: WidthType.PERCENTAGE },
+                width: { size: 50, type: WidthType.PERCENTAGE },
                 verticalAlign: VerticalAlignTable.BOTTOM,
+                margins: { top: px(8.8), bottom: px(7.2), left: px(8.8), right: px(8.8) },
                 children: [new Paragraph({
                     alignment: AlignmentType.RIGHT,
                     children: [new TextRun({
                         text: row.amountFormatted || (serviceLines.length === 1 ? servicesAmount : ''),
-                        bold: true,
-                        color: '1E293B',
+                        color: '334155',
                         size: DOC_SIZE,
-                        font: DOC_FONT,
+                        font: DOC_FONT_REGULAR,
                     })],
                 })],
             }),
@@ -904,6 +976,8 @@ function legalInvoiceDocxBlocks(
     const svcTbl = new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
         layout: TableLayoutType.FIXED,
+        borders: TableBorders.NONE,
+        margins: { top: px(6.4), bottom: px(6.4), left: px(8.8), right: px(8.8) },
         rows: [svcHead, ...svcBodyRows],
     });
 
@@ -927,10 +1001,12 @@ function legalInvoiceDocxBlocks(
                 children: [new Paragraph({
                     children: [new TextRun({
                         text: label,
+                        allCaps: true,
+                        characterSpacing: px(0.44),
                         bold: true,
-                        color: due ? INV_RED : '1E293B',
+                        color: due ? INV_RED : '334155',
                         size: DOC_SIZE,
-                        font: DOC_FONT,
+                        font: DOC_FONT_REGULAR,
                     })],
                 })],
             }),
@@ -944,16 +1020,18 @@ function legalInvoiceDocxBlocks(
                         bold: true,
                         color: '1E293B',
                         size: DOC_SIZE,
-                        font: DOC_FONT,
+                        font: DOC_FONT_REGULAR,
                     })],
                 })],
             }),
         ],
     });
     const totalsTbl = new Table({
-        width: { size: 52, type: WidthType.PERCENTAGE },
+        width: { size: 56, type: WidthType.PERCENTAGE },
         layout: TableLayoutType.FIXED,
         alignment: AlignmentType.RIGHT,
+        borders: TableBorders.NONE,
+        margins: { top: 0, bottom: px(3), left: 0, right: 0 },
         rows: [
             mkTotalRow(labels.subtotal, servicesAmount, false, totalsNil),
             mkTotalRow(labels.vat, vatAmount, false, totalsNil),
@@ -964,28 +1042,16 @@ function legalInvoiceDocxBlocks(
 
     return [
         masthead,
-        new Paragraph({
-            spacing: { before: 200, after: 120 },
-            children: [new TextRun({ text: '\u200b', size: DOC_SIZE, font: DOC_FONT })],
-        }),
+        gap(13),
         ribbon,
-        new Paragraph({
-            spacing: { before: 160, after: 80 },
-            children: [new TextRun({ text: '\u200b', size: DOC_SIZE, font: DOC_FONT })],
-        }),
+        gap(20),
         panels,
-        new Paragraph({
-            spacing: { before: 120, after: 160 },
-            children: [new TextRun({ text: '\u200b', size: DOC_SIZE, font: DOC_FONT })],
-        }),
+        gap(29),
         svcTbl,
-        new Paragraph({
-            spacing: { before: 200 },
-            children: [new TextRun({ text: '\u200b', size: DOC_SIZE, font: DOC_FONT })],
-        }),
+        gap(18),
         totalsTbl,
         new Paragraph({
-            spacing: { before: 480, after: 160 },
+            spacing: { before: px(66), after: 0 },
             alignment: AlignmentType.CENTER,
             children: [new TextRun({
                 text: thanksLine,
@@ -996,12 +1062,12 @@ function legalInvoiceDocxBlocks(
             })],
         }),
         ...(legalOverrides?.paymentDisclaimerHidden ? [] : [new Paragraph({
-            spacing: { before: 80 },
+            spacing: { before: px(23), line: px(17.05), lineRule: LineRuleType.AT_LEAST },
             alignment: AlignmentType.LEFT,
             children: [new TextRun({
                 text: paymentDisclaimer,
                 size: DOC_SIZE,
-                font: DOC_FONT,
+                font: DOC_FONT_REGULAR,
                 color: '4B5563',
             })],
         })]),
@@ -1021,7 +1087,7 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
             loadCoverSignaturePng(model.signatoryInitials || model.signatoryName),
         ]);
         if (coverRaster?.png.length && coverRaster.widthPx > 0) {
-            const tw = 200;
+            const tw = 72;
             const th = Math.max(1, Math.round((coverRaster.heightPx / coverRaster.widthPx) * tw));
             coverLogoRuns.push(new ImageRun({
                 type: 'png',
@@ -1030,7 +1096,7 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
             }));
         }
         if (legalRaster?.png.length && legalRaster.widthPx > 0) {
-            const th = 72;
+            const th = 94;
             const tw = Math.max(1, Math.round((legalRaster.widthPx / legalRaster.heightPx) * th));
             legalLogoRuns.push(new ImageRun({
                 type: 'png',
@@ -1039,8 +1105,8 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
             }));
         }
         if (signatureRaster?.png.length && signatureRaster.widthPx > 0) {
-            const maxW = 220;
-            const maxH = 72;
+            const maxW = 160;
+            const maxH = 80;
             const aspect = signatureRaster.widthPx / Math.max(1, signatureRaster.heightPx);
             let tw = maxW;
             let th = Math.max(1, Math.round(tw / aspect));
@@ -1091,16 +1157,17 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
     const sectionPage = {
         properties: {
             page: {
-                margin: PAGE_MARGIN_TWIPS,
+                margin: { ...PAGE_MARGIN_TWIPS, footer: px(42), header: px(42) },
             },
         },
     };
 
-    const sections: { properties: typeof sectionPage.properties; children: (Paragraph | Table)[] }[] = [];
+    const sections: { properties: typeof sectionPage.properties; footers?: { default: Footer }; children: (Paragraph | Table)[] }[] = [];
 
     if (includePage(1)) {
         sections.push({
             ...sectionPage,
+            footers: { default: blankFooter() },
             children: coverChildren(model, coverLogoRuns, coverSignatureRuns),
         });
     }
@@ -1110,6 +1177,7 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
         if (reportIncluded) {
             sections.push({
                 ...sectionPage,
+                footers: { default: blankFooter() },
                 children: combinedReportDocxChildren(input.combinedReport),
             });
         }
@@ -1120,6 +1188,7 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
             return;
         sections.push({
             ...sectionPage,
+            footers: { default: timeReportFooter(String(pageNum)) },
             children: timeReportDocxSectionChildren(model, timeReportPack, chunk, {
                 continuation: i > 0,
                 pageNumStr: String(pageNum),
@@ -1132,6 +1201,7 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
     if (includePage(pageCount)) {
         sections.push({
             ...sectionPage,
+            footers: { default: blankFooter() },
             children: legalInvoiceDocxBlocks(model, session, legalLogoRuns, legalOverrides),
         });
     }
@@ -1143,6 +1213,9 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
                     run: {
                         font: DOC_FONT,
                         size: DOC_SIZE,
+                    },
+                    paragraph: {
+                        spacing: { before: 0, after: 0, line: DOC_LINE, lineRule: LineRuleType.AT_LEAST },
                     },
                 },
             },
