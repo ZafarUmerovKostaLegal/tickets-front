@@ -27,7 +27,7 @@ export function OutlookPairPage() {
     const [phase, setPhase] = useState<Phase>('idle');
     const [error, setError] = useState('');
     const ready = code.replace('-', '').length === 8;
-    const device = info?.code === code ? info.device : '';
+    const deviceText = info?.code === code ? info.device : '';
 
     useEffect(() => {
         if (!ready)
@@ -98,7 +98,7 @@ export function OutlookPairPage() {
                                 inputMode="text" autoCapitalize="characters" autoComplete="one-time-code" spellCheck={false}
                                 placeholder="ABCD-EFGH" maxLength={9} />
                         </label>
-                        {device ? <p className="op-pair__device">{t('outlookPair.device')}: <strong>{device}</strong></p> : null}
+                        {deviceText ? <p className="op-pair__device">{t('outlookPair.device')}: <strong>{deviceText}</strong></p> : null}
                         {error ? <p className="op-pair__error" role="alert">{error}</p> : null}
                         <button type="submit" className="op-pair__btn" disabled={!ready || phase === 'busy'}>
                             {phase === 'busy' ? t('outlookPair.confirming') : t('outlookPair.confirm')}

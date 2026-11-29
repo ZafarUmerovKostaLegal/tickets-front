@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { getInvoiceCreateUrl, getInvoiceDetailUrl } from '@shared/config';
@@ -48,6 +48,81 @@ import '@fontsource/carlito/400.css';
 import '@fontsource/carlito/700.css';
 import '@pages/time-tracking/ui/TimePageShell.css';
 import './InvoicePreviewPage.css';
+import './InvoicePreviewToolbar.css';
+
+type BarIconName = 'chevron' | 'sliders' | 'more' | 'edit' | 'check' | 'download';
+
+function BarIcon({ name }: { name: BarIconName }) {
+    const paths: Record<BarIconName, ReactNode> = {
+        chevron: <path d="m6 9 6 6 6-6" />,
+        sliders: <><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>,
+        more: <><circle cx="5" cy="12" r="1.3" /><circle cx="12" cy="12" r="1.3" /><circle cx="19" cy="12" r="1.3" /></>,
+        edit: <><path d="M4 20h4L19 9l-4-4L4 16Z" /><path d="m13.5 6.5 4 4" /></>,
+        check: <path d="m5 12.5 4.5 4.5L19 7.5" />,
+        download: <><path d="M12 4v11" /><path d="m7 10 5 5 5-5" /><path d="M5 20h14" /></>,
+    };
+    return (
+      <svg className="tt-inv-bar__icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        {paths[name]}
+      </svg>
+    );
+}
+
+function BarMenu({ label, icon, iconOnly = false, align = 'left', buttonClassName = '', disabled = false, children }: {
+    label: ReactNode;
+    icon?: BarIconName;
+    iconOnly?: boolean;
+    align?: 'left' | 'right';
+    buttonClassName?: string;
+    disabled?: boolean;
+    children: (close: () => void) => ReactNode;
+}) {
+    const [open, setOpen] = useState(false);
+    const rootRef = useRef<HTMLDivElement | null>(null);
+    useEffect(() => {
+        if (!open)
+            return undefined;
+        const onDown = (event: PointerEvent) => {
+            const target = event.target as Element | null;
+            if (rootRef.current?.contains(target) || target?.closest?.('.tt-inv-preview__bank-dd-menu'))
+                return;
+            setOpen(false);
+        };
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape')
+                setOpen(false);
+        };
+        document.addEventListener('pointerdown', onDown);
+        document.addEventListener('keydown', onKey);
+        return () => {
+            document.removeEventListener('pointerdown', onDown);
+            document.removeEventListener('keydown', onKey);
+        };
+    }, [open]);
+    return (
+      <div className="tt-inv-menu" ref={rootRef}>
+        <button
+          type="button"
+          className={`tt-inv-bar__btn${iconOnly ? ' tt-inv-bar__btn--icon' : ''}${open ? ' is-open' : ''} ${buttonClassName}`.trim()}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={iconOnly && typeof label === 'string' ? label : undefined}
+          title={iconOnly && typeof label === 'string' ? label : undefined}
+          disabled={disabled}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {icon ? <BarIcon name={icon} /> : null}
+          {iconOnly ? null : <span>{label}</span>}
+          {iconOnly && icon ? null : <BarIcon name="chevron" />}
+        </button>
+        {open ? (
+          <div className={`tt-inv-menu__pop tt-inv-menu__pop--${align}`} role="menu">
+            {children(() => setOpen(false))}
+          </div>
+        ) : null}
+      </div>
+    );
+}
 
 const INV_PREVIEW_PAGE_BASE_PX = 794;
 
@@ -1391,22 +1466,38 @@ export function InvoicePreviewPage() {
           </span>
         </div>
         <div className="time-page__navbar-spacer"/>
-        <div className="tt-inv-preview__downloads" role="group" aria-label="Скачать предпросмотр">
+        <div className="tt-inv-dl" role="group" aria-label="Скачать">
           <button
             type="button"
-            className="tt-reports__btn tt-reports__btn--outline tt-inv-preview__download-btn"
-            disabled={downloadBusy != null || !activeSlot}
-            onClick={() => void handleDownloadActivePage()}
-            title="Сохранить только текущую страницу в PDF"
+            className="tt-inv-dl__main"
+            disabled={downloadBusy != null || exportPageNumbers.length === 0}
+            onClick={() => void handleDownloadPdf()}
           >
-            {downloadBusy === 'page' ? 'Подготовка…' : 'Скачать страницу'}
+            <BarIcon name="download" />
+            <span>{downloadBusy != null ? 'Подготовка…' : 'Скачать PDF'}</span>
           </button>
-          <button type="button" className="tt-reports__btn tt-reports__btn--outline tt-inv-preview__download-btn" disabled={downloadBusy != null || exportPageNumbers.length === 0} onClick={() => void handleDownloadPdf()}>
-            {downloadBusy === 'pdf' ? 'Подготовка…' : 'Скачать PDF'}
-          </button>
-          <button type="button" className="tt-reports__btn tt-reports__btn--accent tt-inv-preview__download-btn" disabled={downloadBusy != null || exportPageNumbers.length === 0} onClick={() => void handleDownloadWord()}>
-            {downloadBusy === 'word' ? 'Подготовка…' : 'Скачать Word'}
-          </button>
+          <BarMenu label="Другие форматы" icon="chevron" iconOnly align="right" buttonClassName="tt-inv-dl__more" disabled={downloadBusy != null}>
+            {(close) => (
+              <>
+                <button type="button" role="menuitem" className="tt-inv-menu__item" disabled={exportPageNumbers.length === 0}
+                  onClick={() => {
+                      close();
+                      void handleDownloadWord();
+                  }}>
+                  <strong>Word (.docx)</strong>
+                  <small>Все страницы, можно править</small>
+                </button>
+                <button type="button" role="menuitem" className="tt-inv-menu__item" disabled={!activeSlot}
+                  onClick={() => {
+                      close();
+                      void handleDownloadActivePage();
+                  }}>
+                  <strong>Только текущая страница</strong>
+                  <small>PDF, страница {activePage}</small>
+                </button>
+              </>
+            )}
+          </BarMenu>
         </div>
         <div className="time-page__navbar-settings">
           <AppPageSettings />
@@ -1543,179 +1634,178 @@ export function InvoicePreviewPage() {
           </aside>
 
           <div className="tt-inv-preview__stage">
-            <div className="tt-inv-preview__pdf-toolbar" role="toolbar" aria-label="Просмотр документа" title={pdfToolbarTip}>
-              <div className="tt-inv-preview__pdf-toolbar-meta">
-                <span className="tt-inv-preview__pdf-toolbar-doc" title={toolbarTitle}>{toolbarTitle}</span>
-                {!coverModel ? <span className="tt-inv-preview__pdf-toolbar-status" role="status">Загрузка…</span> : null}
-                <span className="tt-inv-preview__pdf-toolbar-export" title="Страницы, входящие в счёт">
-                  В счёте: {exportSelectionLabel}
+            <div className="tt-inv-preview__pdf-toolbar tt-inv-bar" role="toolbar" aria-label="Просмотр документа">
+              <div className="tt-inv-bar__doc" title={pdfToolbarTip}>
+                <span className="tt-inv-bar__title" title={toolbarTitle}>{toolbarTitle}</span>
+                <span className="tt-inv-bar__meta">
+                  {!coverModel
+                    ? <span role="status">Загрузка…</span>
+                    : <span title="Страницы, входящие в счёт. Лишние можно удалить в списке слева.">Страниц в счёте: {exportSelectionLabel}</span>}
+                  <span className={`tt-inv-bar__save is-${saveState.kind}`} role="status" aria-live="polite">
+                    {saveState.kind === 'saving'
+                      ? 'Сохранение…'
+                      : saveState.kind === 'saved' && saveState.at
+                        ? `Сохранено в ${saveState.at.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`
+                        : saveState.kind === 'error'
+                          ? 'Не сохранено'
+                          : ''}
+                  </span>
                 </span>
-                <div className="tt-inv-preview__lang-toggle" role="group" aria-label="Язык документа">
-                  <button
-                    type="button"
-                    className={`tt-inv-preview__lang-btn${coverLanguage === 'ENG' ? ' tt-inv-preview__lang-btn--active' : ''}`}
-                    aria-pressed={coverLanguage === 'ENG'}
-                    disabled={!coverModel}
-                    onClick={() => setCoverLanguage('ENG')}
-                    title="English cover letter"
-                  >
-                    ENG
-                  </button>
-                  <button
-                    type="button"
-                    className={`tt-inv-preview__lang-btn${coverLanguage === 'RU' ? ' tt-inv-preview__lang-btn--active' : ''}`}
-                    aria-pressed={coverLanguage === 'RU'}
-                    disabled={!coverModel}
-                    onClick={() => setCoverLanguage('RU')}
-                    title="Сопроводительное письмо на русском"
-                  >
-                    RU
-                  </button>
-                </div>
-                {bankProfiles.length > 0 ? (
-                  <div className="tt-inv-preview__bank-select" title="Банковские реквизиты на странице счёта">
-                    <span className="tt-inv-preview__bank-select-label" id="tt-inv-bank-select-lbl">Реквизиты</span>
-                    <SearchableSelect<FirmBankingProfile>
-                      className="tt-inv-preview__bank-dd"
-                      buttonClassName="tt-inv-preview__bank-dd-btn"
-                      value={selectedBankProfileId}
-                      items={bankProfiles}
-                      getOptionValue={(p) => p.id}
-                      getOptionLabel={(p) => {
-                          const title = profileDisplayTitle(p, 'Без названия');
-                          const bits = [title];
-                          if (p.isDefault)
-                              bits.push('по умолчанию');
-                          if (p.accountCurrency.trim())
-                              bits.push(p.accountCurrency.trim());
-                          return bits.join(' · ');
-                      }}
-                      getSearchText={(p) => [
-                          p.title,
-                          p.bankName,
-                          p.accountCurrency,
-                          p.accountNumber,
-                          p.swift,
-                      ].filter(Boolean).join(' ')}
-                      renderButtonContent={(p) => (
-                        <span className="tt-inv-preview__bank-dd-btn-text">
-                          <span className="tt-inv-preview__bank-dd-btn-title">
-                            {profileDisplayTitle(p, 'Без названия')}
-                          </span>
-                          {p.accountCurrency.trim() ? (
-                            <span className="tt-inv-preview__bank-dd-btn-meta">{p.accountCurrency.trim()}</span>
-                          ) : null}
-                        </span>
-                      )}
-                      renderOption={(p, { selected }) => (
-                        <span className={`tt-inv-preview__bank-dd-opt${selected ? ' tt-inv-preview__bank-dd-opt--selected' : ''}`}>
-                          <span className="tt-inv-preview__bank-dd-opt-title">
-                            {profileDisplayTitle(p, 'Без названия')}
-                            {p.isDefault ? (
-                              <span className="tt-inv-preview__bank-dd-opt-badge">по умолчанию</span>
-                            ) : null}
-                          </span>
-                          <span className="tt-inv-preview__bank-dd-opt-meta">
-                            {[p.accountCurrency, p.bankName, p.accountNumber].map((x) => x.trim()).filter(Boolean).join(' · ')}
-                          </span>
-                        </span>
-                      )}
-                      onSelect={(p) => applyBankProfile(p, { userInitiated: true })}
-                      placeholder="Выберите реквизиты"
-                      emptyListText="Нет реквизитов"
-                      noMatchText="Ничего не найдено"
-                      disabled={!coverModel}
-                      portalDropdown
-                      portalZIndex={12000}
-                      portalMinWidth={280}
-                      portalDropdownClassName="tt-inv-preview__bank-dd-menu"
-                      aria-labelledby="tt-inv-bank-select-lbl"
-                    />
-                  </div>
-                ) : null}
+              </div>
+
+              <div className="tt-inv-bar__actions">
                 <button
                   type="button"
-                  className="tt-inv-preview__pdf-toolbar-edit-btn"
-                  onClick={() => void handleSaveActivePageEdits()}
-                  disabled={!coverModel || !docLoaded || saveBusy || downloadBusy != null}
-                  title="Сохранить правки документа (включая состав страниц)"
-                >
-                  {saveBusy ? 'Сохранение…' : 'Сохранить'}
-                </button>
-                <button
-                  type="button"
-                  className={`tt-inv-preview__pdf-toolbar-edit-btn${isEditingActivePage ? ' tt-inv-preview__pdf-toolbar-edit-btn--active' : ''}`}
+                  className={`tt-inv-bar__btn${isEditingActivePage ? ' tt-inv-bar__btn--primary' : ''}`}
                   onClick={togglePageEdit}
                   disabled={!coverModel || !docLoaded}
                   aria-pressed={isEditingActivePage}
                   title={editMode ? 'Сохранить и завершить редактирование' : `Редактировать страницу ${activePage}`}
                 >
-                  {editMode ? 'Готово' : docLoaded ? 'Редактировать' : 'Загрузка…'}
+                  <BarIcon name={editMode ? 'check' : 'edit'} />
+                  <span>{editMode ? 'Готово' : docLoaded ? 'Редактировать' : 'Загрузка…'}</span>
                 </button>
-                <span className={`tt-inv-preview__save-state is-${saveState.kind}`} role="status" aria-live="polite">
-                  {saveState.kind === 'saving'
-                    ? 'Сохранение…'
-                    : saveState.kind === 'saved' && saveState.at
-                      ? `Сохранено ${saveState.at.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}`
-                      : saveState.kind === 'error'
-                        ? 'Не сохранено'
-                        : ''}
+                <BarMenu label="Параметры" icon="sliders" disabled={!coverModel}>
+                  {() => (
+                    <div className="tt-inv-menu__panel">
+                      <div className="tt-inv-menu__field">
+                        <span className="tt-inv-menu__label">Язык письма</span>
+                        <div className="tt-inv-preview__lang-toggle" role="group" aria-label="Язык документа">
+                          <button
+                            type="button"
+                            className={`tt-inv-preview__lang-btn${coverLanguage === 'ENG' ? ' tt-inv-preview__lang-btn--active' : ''}`}
+                            aria-pressed={coverLanguage === 'ENG'}
+                            onClick={() => setCoverLanguage('ENG')}
+                          >
+                            English
+                          </button>
+                          <button
+                            type="button"
+                            className={`tt-inv-preview__lang-btn${coverLanguage === 'RU' ? ' tt-inv-preview__lang-btn--active' : ''}`}
+                            aria-pressed={coverLanguage === 'RU'}
+                            onClick={() => setCoverLanguage('RU')}
+                          >
+                            Русский
+                          </button>
+                        </div>
+                      </div>
+                      {bankProfiles.length > 0 ? (
+                        <div className="tt-inv-menu__field">
+                          <span className="tt-inv-menu__label" id="tt-inv-bank-select-lbl">Банковские реквизиты</span>
+                          <SearchableSelect<FirmBankingProfile>
+                            className="tt-inv-preview__bank-dd"
+                            buttonClassName="tt-inv-preview__bank-dd-btn"
+                            value={selectedBankProfileId}
+                            items={bankProfiles}
+                            getOptionValue={(p) => p.id}
+                            getOptionLabel={(p) => {
+                                const title = profileDisplayTitle(p, 'Без названия');
+                                const bits = [title];
+                                if (p.isDefault)
+                                    bits.push('по умолчанию');
+                                if (p.accountCurrency.trim())
+                                    bits.push(p.accountCurrency.trim());
+                                return bits.join(' · ');
+                            }}
+                            getSearchText={(p) => [
+                                p.title,
+                                p.bankName,
+                                p.accountCurrency,
+                                p.accountNumber,
+                                p.swift,
+                            ].filter(Boolean).join(' ')}
+                            renderButtonContent={(p) => (
+                              <span className="tt-inv-preview__bank-dd-btn-text">
+                                <span className="tt-inv-preview__bank-dd-btn-title">
+                                  {profileDisplayTitle(p, 'Без названия')}
+                                </span>
+                                {p.accountCurrency.trim() ? (
+                                  <span className="tt-inv-preview__bank-dd-btn-meta">{p.accountCurrency.trim()}</span>
+                                ) : null}
+                              </span>
+                            )}
+                            renderOption={(p, { selected }) => (
+                              <span className={`tt-inv-preview__bank-dd-opt${selected ? ' tt-inv-preview__bank-dd-opt--selected' : ''}`}>
+                                <span className="tt-inv-preview__bank-dd-opt-title">
+                                  {profileDisplayTitle(p, 'Без названия')}
+                                  {p.isDefault ? (
+                                    <span className="tt-inv-preview__bank-dd-opt-badge">по умолчанию</span>
+                                  ) : null}
+                                </span>
+                                <span className="tt-inv-preview__bank-dd-opt-meta">
+                                  {[p.accountCurrency, p.bankName, p.accountNumber].map((x) => x.trim()).filter(Boolean).join(' · ')}
+                                </span>
+                              </span>
+                            )}
+                            onSelect={(p) => applyBankProfile(p, { userInitiated: true })}
+                            placeholder="Выберите реквизиты"
+                            emptyListText="Нет реквизитов"
+                            noMatchText="Ничего не найдено"
+                            portalDropdown
+                            portalZIndex={12000}
+                            portalMinWidth={280}
+                            portalDropdownClassName="tt-inv-preview__bank-dd-menu"
+                            aria-labelledby="tt-inv-bank-select-lbl"
+                          />
+                        </div>
+                      ) : null}
+                      <label className="tt-inv-menu__check">
+                        <input
+                          type="checkbox"
+                          checked={showInitiatorName}
+                          onChange={(e) => {
+                              dirtyRef.current += 1;
+                              setDirtyTick(dirtyRef.current);
+                              setShowInitiatorName(e.target.checked);
+                          }}
+                        />
+                        <span>
+                          <strong>Показать имя инициатора</strong>
+                          <small>Имя после /, * или = в заметке уходит в отдельный столбец time report.</small>
+                        </span>
+                      </label>
+                    </div>
+                  )}
+                </BarMenu>
+                <BarMenu label="Ещё" icon="more" iconOnly>
+                  {(close) => (
+                    <>
+                      <button type="button" role="menuitem" className="tt-inv-menu__item"
+                        disabled={!coverModel || !docLoaded || saveBusy || downloadBusy != null}
+                        onClick={() => {
+                            close();
+                            void handleSaveActivePageEdits();
+                        }}>
+                        <strong>{saveBusy ? 'Сохранение…' : 'Сохранить сейчас'}</strong>
+                        <small>Правки и состав страниц сохраняются и сами</small>
+                      </button>
+                    </>
+                  )}
+                </BarMenu>
+              </div>
+
+              <div className="tt-inv-bar__view">
+                <div className="tt-inv-bar__zoom" role="group" aria-label="Масштаб страницы документа">
+                  <button type="button" className="tt-inv-bar__zoom-btn" onClick={zoomOut} disabled={sheetZoomPct <= SHEET_ZOOM_MIN} aria-label="Уменьшить масштаб" title="Уменьшить">−</button>
+                  <BarMenu label={<span aria-live="polite">{sheetZoomPct}%</span>} align="right" buttonClassName="tt-inv-bar__zoom-val">
+                    {(close) => (
+                      <>
+                        <button type="button" role="menuitem" className="tt-inv-menu__item tt-inv-menu__item--compact" onClick={() => {
+                            close();
+                            zoomFitWidth();
+                        }}>По ширине окна</button>
+                        <button type="button" role="menuitem" className="tt-inv-menu__item tt-inv-menu__item--compact" onClick={() => {
+                            close();
+                            zoomReset();
+                        }}>Реальный размер (100%)</button>
+                      </>
+                    )}
+                  </BarMenu>
+                  <button type="button" className="tt-inv-bar__zoom-btn" onClick={zoomIn} disabled={sheetZoomPct >= SHEET_ZOOM_MAX} aria-label="Увеличить масштаб" title="Увеличить">+</button>
+                </div>
+                <span className="tt-inv-bar__pages" aria-live="polite" title="Текущая страница">
+                  {activePage}&nbsp;/&nbsp;{pageCount}
                 </span>
-                <label className="tt-inv-preview__show-name" title="Имя инициатора услуг стоит в заметке после символа /, * или =. Галочка вырезает его в отдельный столбец.">
-                  <input
-                    type="checkbox"
-                    checked={showInitiatorName}
-                    disabled={!coverModel}
-                    onChange={(e) => {
-                        dirtyRef.current += 1;
-                        setDirtyTick(dirtyRef.current);
-                        setShowInitiatorName(e.target.checked);
-                    }}
-                  />
-                  Показать имя
-                </label>
-              </div>
-              <div className="tt-inv-preview__pdf-toolbar-zoom" role="group" aria-label="Масштаб страницы документа">
-                <button
-                  type="button"
-                  className="tt-inv-preview__pdf-toolbar-zoom-btn"
-                  onClick={zoomOut}
-                  disabled={sheetZoomPct <= SHEET_ZOOM_MIN}
-                  aria-label="Уменьшить масштаб страницы"
-                  title="Уменьшить"
-                >
-                  −
-                </button>
-                <span className="tt-inv-preview__pdf-toolbar-zoom-val" aria-live="polite">{sheetZoomPct}%</span>
-                <button
-                  type="button"
-                  className="tt-inv-preview__pdf-toolbar-zoom-btn"
-                  onClick={zoomIn}
-                  disabled={sheetZoomPct >= SHEET_ZOOM_MAX}
-                  aria-label="Увеличить масштаб страницы"
-                  title="Увеличить"
-                >
-                  +
-                </button>
-                <button
-                  type="button"
-                  className="tt-inv-preview__pdf-toolbar-zoom-btn tt-inv-preview__pdf-toolbar-zoom-btn--narrow"
-                  onClick={zoomReset}
-                  title="Масштаб 100%"
-                >
-                  100%
-                </button>
-                <button
-                  type="button"
-                  className="tt-inv-preview__pdf-toolbar-zoom-btn tt-inv-preview__pdf-toolbar-zoom-btn--narrow"
-                  onClick={zoomFitWidth}
-                  title="Подогнать ширину листа к окну просмотра"
-                >
-                  По ширине
-                </button>
-              </div>
-              <div className="tt-inv-preview__pdf-toolbar-pages" aria-live="polite">
-                страница {activePage}&nbsp;/&nbsp;{pageCount}
               </div>
             </div>
             <div ref={sheetStackRef} className="tt-inv-preview__sheet-stack" aria-label="Документ, прокрутка колёсиком мыши или жестами">
