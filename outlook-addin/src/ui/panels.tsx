@@ -306,7 +306,7 @@ export function FileBar({ target, item, options, setOptions, busy, alreadyHere, 
   const count = (options.thread || options.message ? 1 : 0) + options.attachments.length;
 
   return (
-    <div className="kf-filebar" role="region" aria-label="Сохранение">
+    <div className={`kf-filebar${target ? '' : ' is-empty'}`} role="region" aria-label="Сохранение">
       <div className="kf-filebar__target">
         {target ? (
           <>
@@ -315,10 +315,11 @@ export function FileBar({ target, item, options, setOptions, busy, alreadyHere, 
             <button type="button" className="kf-iconbtn" aria-label="Сбросить выбор" onClick={onClear}><Icon name="close" size={13} /></button>
           </>
         ) : (
-          <p className="kf-filebar__placeholder">Выберите папку в дереве или подсказку выше</p>
+          <p className="kf-filebar__placeholder"><Icon name="folder" size={14} />Выберите папку, куда сохранить письмо</p>
         )}
       </div>
 
+      {target ? (<>
       <div className="kf-filebar__what kf-seg" role="group" aria-label="Что сохранить">
         <label className={`kf-chip${options.message && !options.thread ? ' is-on' : ''}`}>
           <input type="radio" name="kf-what" checked={options.message && !options.thread} onChange={() => setOptions({ ...options, message: true, thread: false })} />
@@ -432,6 +433,7 @@ export function FileBar({ target, item, options, setOptions, busy, alreadyHere, 
         ) : null}
       </div>
       {alreadyHere ? <p className="kf-filebar__note">Письмо уже есть в этом matter — копию Kosta не создаст. Вложения и всю переписку сохранить можно: переписка обновится новой версией.</p> : null}
+      </>) : null}
     </div>
   );
 }

@@ -60,6 +60,8 @@ if (!container)
 const root = createRoot(container);
 
 function start(host: Office.HostType | null): void {
+  if (window.__kfStarted)
+    return;
   window.__kfStarted = true;
   window.__kfStage = `запущено (${host ?? 'без хоста'})`;
   container!.replaceChildren();
@@ -68,7 +70,20 @@ function start(host: Office.HostType | null): void {
 }
 
 if (typeof Office !== 'undefined' && typeof Office.onReady === 'function') {
-  Office.onReady((info) => start(info.host ?? null)).catch((error: unknown) => {
+  const fallback = window.setTimeout(() => {
+    let host: Office.HostType | null = null;
+    try {
+      if (Office.context?.mailbox)
+        host = Office.HostType.Outlook;
+    } catch {
+    }
+    start(host);
+  }, 8000);
+  Office.onReady((info) => {
+    window.clearTimeout(fallback);
+    start(info.host ?? null);
+  }).catch((error: unknown) => {
+    window.clearTimeout(fallback);
     window.__kfStage = `Office.onReady отклонён: ${String(error)}`;
     window.__kfFatal?.('Office не готов', 'Office не смог запустить надстройку. Закройте и снова откройте панель.');
   });

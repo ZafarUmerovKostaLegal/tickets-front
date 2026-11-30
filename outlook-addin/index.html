@@ -22,7 +22,11 @@
             note('Не загрузилось: ' + (target.src || target.href));
             return;
           }
-          note('Ошибка: ' + (event && event.message ? event.message : 'error'));
+          var message = event && event.message ? String(event.message) : 'error';
+          var file = event && event.filename ? String(event.filename) : '';
+          note('Ошибка: ' + message);
+          if (/(^|\s)Sys\./.test(message) || /appsforoffice|office\.js|outlook-web|\.officeapps\./i.test(file))
+            return;
           if (!window.__kfStarted)
             window.__kfFatal('Kosta File не запустился', 'Обновите панель. Если ошибка повторяется, пришлите этот текст администратору.');
         }, true);

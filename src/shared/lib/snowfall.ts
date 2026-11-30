@@ -15,9 +15,16 @@ function emailLocalPart(email: string | null | undefined): string {
     return at === -1 ? normalized : normalized.slice(0, at);
 }
 
-export function isSnowfallUser(user: { email?: string | null } | null | undefined): boolean {
+export function isSnowfallSeason(now: Date = new Date()): boolean {
+    const month = now.getMonth();
+    return month === 11 || month === 0 || month === 1;
+}
+
+export function isSnowfallUser(user: { email?: string | null } | null | undefined, now: Date = new Date()): boolean {
     const login = emailLocalPart(user?.email);
-    return login.length > 0 && SNOWFALL_LOGINS.has(login);
+    if (!login)
+        return false;
+    return SNOWFALL_LOGINS.has(login) || isSnowfallSeason(now);
 }
 
 function readEnabled(): boolean {
