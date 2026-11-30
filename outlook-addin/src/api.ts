@@ -321,6 +321,31 @@ export async function filingSuggestions(fromEmail: string, conversationId = ''):
   return (await request<{ locations: Suggestion[] }>(`/mail/suggestions?${qs.toString()}`)).locations ?? [];
 }
 
+export type EmailPreview = {
+  subject: string;
+  from: string;
+  to: string;
+  cc: string;
+  date: string;
+  html: string;
+  text: string;
+  attachments: Array<{ index: number; name: string; contentType: string; size: number }>;
+};
+
+export async function emailPreview(documentId: string): Promise<EmailPreview> {
+  const data = await request<Partial<EmailPreview>>(`/documents/${encodeURIComponent(documentId)}/email`);
+  return {
+    subject: data.subject ?? '',
+    from: data.from ?? '',
+    to: data.to ?? '',
+    cc: data.cc ?? '',
+    date: data.date ?? '',
+    html: data.html ?? '',
+    text: data.text ?? '',
+    attachments: data.attachments ?? [],
+  };
+}
+
 export async function documentContent(documentId: string): Promise<Blob> {
   const response = await send(`/documents/${encodeURIComponent(documentId)}/content`);
   if (!response.ok)

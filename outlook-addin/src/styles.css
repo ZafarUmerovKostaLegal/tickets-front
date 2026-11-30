@@ -1066,3 +1066,13 @@ body[data-theme='dark'] .kf-hint__pop { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.
 .kf-filebar .kf-seg { background: transparent; border-color: transparent; padding: 0; gap: 4px; }
 .kf-filebar .kf-seg .kf-chip { border-color: var(--border); background: transparent; }
 .kf-filebar .kf-seg .kf-chip.is-on { border-color: var(--accent-border); background: var(--accent-soft); box-shadow: none; }
+
+.kf-mailview { z-index: 15; }
+.kf-mailview__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.kf-mailview__meta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 10px; margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: 12.5px; }
+.kf-mailview__meta dt { color: var(--text-faint); }
+.kf-mailview__meta dd { margin: 0; color: var(--text); overflow-wrap: anywhere; }
+.kf-mailview__files { list-style: none; margin: 0; padding: 6px 10px; display: grid; gap: 2px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.kf-mailview__files li { display: flex; align-items: center; gap: 7px; min-height: 26px; font-size: 12.5px; color: var(--text-dim); }
+.kf-mailview__files .kf-icon { color: var(--text-faint); }
+.kf-mailview__body { display: block; width: 100%; min-height: 120px; border: 1px solid var(--border); border-radius: 12px; background: #fff; flex: none; }

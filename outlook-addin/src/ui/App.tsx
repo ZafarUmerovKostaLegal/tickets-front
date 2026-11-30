@@ -36,6 +36,7 @@ import { FolderTree, type DocState, type FolderState } from './FolderTree';
 import { Icon } from './icons';
 import { DocList, FileBar, MailStatus, PlaceList, recentToPlaces, Section, Suggestions, Toast, TreeDoc, type FileOptions } from './panels';
 import { Brand, SettingsSheet, SignInScreen } from './screens';
+import { MailViewer } from './MailViewer';
 
 const ASSET_BASE = import.meta.env.BASE_URL || '/';
 
@@ -126,6 +127,7 @@ export function App({ host }: { host: Office.HostType | null }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [mailView, setMailView] = useState<{ id: string; name: string; hubUrl: string } | null>(null);
   const [rules, setRules] = useState<FilingRule[]>([]);
   const [mailbox, setMailbox] = useState<MailboxDto | null>(null);
   const [serverReady, setServerReady] = useState(true);
@@ -607,8 +609,15 @@ export function App({ host }: { host: Office.HostType | null }) {
     }
   };
 
-  const openDoc = (doc: { matterId: string; folderId: string | null; id?: string; documentId?: string }) => {
-    openInBrowser(hubDocumentUrl(HUB_ORIGIN, { matterId: doc.matterId, folderId: doc.folderId, documentId: doc.documentId ?? doc.id }));
+  const openDoc = (doc: { matterId: string; folderId: string | null; id?: string; documentId?: string; name?: string; documentName?: string }) => {
+    const documentId = doc.documentId ?? doc.id;
+    const hubUrl = hubDocumentUrl(HUB_ORIGIN, { matterId: doc.matterId, folderId: doc.folderId, documentId });
+    const name = doc.name ?? doc.documentName ?? '';
+    if (documentId && /\.eml$/i.test(name)) {
+      setMailView({ id: documentId, name, hubUrl });
+      return;
+    }
+    openInBrowser(hubUrl);
   };
 
   const attachDoc = (doc: DocRow) => void run(async () => {
@@ -937,6 +946,15 @@ export function App({ host }: { host: Office.HostType | null }) {
             </button>
           </div>
         </div>
+      ) : null}
+
+      {mailView ? (
+        <MailViewer
+          documentId={mailView.id}
+          name={mailView.name}
+          onClose={() => setMailView(null)}
+          onOpenHub={() => openInBrowser(mailView.hubUrl)}
+        />
       ) : null}
 
       {settingsOpen ? (
