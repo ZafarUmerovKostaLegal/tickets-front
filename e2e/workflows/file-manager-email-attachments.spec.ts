@@ -110,4 +110,41 @@ test.describe('@e2e Файловый менеджер: вложения пись
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
     });
+    test('без «Управления» файлы только смотрят: «Открыть» — на весь экран, скачать нельзя', async ({ page, loginAs }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await loginAs('employee');
+        const pdf = { ...letter, id: 'pdf2', name: 'Contract.pdf', kind: 'pdf', contentType: 'application/pdf', sizeBytes: 600 };
+        const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+        await page.route('**/api/v1/files/clients', (route) => json(route, {
+            viewer: { userId: 2, name: 'Lawyer L', canManage: false },
+            clients: [{ id: 'c1', name: 'Acme', matters: [{ id: 'm1', clientId: 'c1', name: 'Project Falcon', code: 'KL-104', closed: false, level: 'edit', mine: true, favorite: false }] }],
+            requestable: [],
+        }));
+        await page.route('**/api/v1/files/access-requests**', (route) => json(route, { requests: [] }));
+        await page.route('**/api/v1/files/matters/m1/browse**', (route) => json(route, {
+            matter: { id: 'm1', name: 'Project Falcon', code: 'KL-104', closed: false, level: 'edit', favorite: false },
+            client: { id: 'c1', name: 'Acme' }, folderId: null, path: [], folders: [], documents: [pdf],
+        }));
+        await page.route('**/api/v1/files/documents/pdf2', (route) => json(route, {
+            document: pdf, level: 'edit', canManageAccess: false, path: [],
+            versions: [{ version: 1, sizeBytes: 600, createdAt: '2026-11-01T10:00:00Z', createdBy: 'Lawyer L', comment: '' }], activity: [],
+        }));
+        await page.route('**/api/v1/files/documents/pdf2/content**', (route) => route.fulfill({
+            status: 200, contentType: 'application/pdf',
+            body: ['%PDF-1.4', '1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/MediaBox[0 0 200 200]/Parent 2 0 R>>endobj', 'trailer<</Root 1 0 R>>', '%%EOF'].join('\n'),
+        }));
+        await page.goto('/files?view=matter&matter=m1&doc=pdf2');
+        const actions = page.locator('.fm-pane__actions');
+        await expect(actions.getByRole('button', { name: 'Открыть' })).toBeVisible({ timeout: 30_000 });
+        await expect(actions).not.toContainText('Скачать');
+        await expect(page.locator('.fm-pane iframe.fm-pv--pdf')).toHaveAttribute('src', /toolbar=0/, { timeout: 30_000 });
+        await actions.getByRole('button', { name: 'Открыть' }).click();
+        const dialog = page.getByRole('dialog', { name: 'Contract.pdf' });
+        await expect(dialog.locator('iframe.fm-pv--pdf')).toHaveAttribute('src', /^blob:.*toolbar=0/);
+        if (SHOTS)
+            await page.screenshot({ path: `${SHOTS}/pdf-view-only.png` });
+        await page.keyboard.press('Escape');
+        await page.getByRole('tab', { name: /Версии/ }).click();
+        await expect(page.locator('.fm-versions')).not.toContainText('Скачать');
+    });
 });

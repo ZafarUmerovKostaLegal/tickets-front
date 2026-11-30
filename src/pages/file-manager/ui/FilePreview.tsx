@@ -33,6 +33,7 @@ export type PreviewSource = {
     attachmentFolders?: () => Promise<AttachmentFolder[]>;
     attachmentDefaultFolderId?: string | null;
     openSaved?: (saved: SavedAttachment) => void;
+    noDownload?: boolean;
 };
 
 function useAsync<T>(run: (() => Promise<T>) | null, deps: unknown[]): { data: T | null; error: string } {
@@ -126,7 +127,7 @@ function PdfPreview({ source }: { source: PreviewSource }) {
         return <Note>{error}</Note>;
     if (!url)
         return <Loading />;
-    return <iframe className="fm-pv fm-pv--pdf" src={`${url}#view=FitH`} title={source.name} />;
+    return <iframe className="fm-pv fm-pv--pdf" src={`${url}#${source.noDownload ? 'toolbar=0&navpanes=0&' : ''}view=FitH`} title={source.name} />;
 }
 
 function MediaPreview({ source, kind }: { source: PreviewSource; kind: 'pdf' | 'image' | 'video' | 'audio' }) {
@@ -141,9 +142,9 @@ function MediaPreview({ source, kind }: { source: PreviewSource; kind: 'pdf' | '
     if (kind === 'image')
         return <div className="fm-pv fm-pv--image"><img src={url} alt={source.name} /></div>;
     if (kind === 'video')
-        return <div className="fm-pv fm-pv--media"><video src={url} controls preload="metadata">{tr('preview.none')}</video></div>;
+        return <div className="fm-pv fm-pv--media"><video src={url} controls controlsList={source.noDownload ? 'nodownload' : undefined} preload="metadata">{tr('preview.none')}</video></div>;
     if (kind === 'audio')
-        return <div className="fm-pv fm-pv--audio"><audio src={url} controls preload="metadata" /></div>;
+        return <div className="fm-pv fm-pv--audio"><audio src={url} controls controlsList={source.noDownload ? 'nodownload' : undefined} preload="metadata" /></div>;
     return <iframe className="fm-pv fm-pv--pdf" src={url} title={source.name} />;
 }
 
@@ -215,7 +216,7 @@ function ArchivePreview({ source }: { source: PreviewSource }) {
                 <div className="fm-pv__bar">
                     <button type="button" className="fm-btn" onClick={() => setOpened(null)}><Icon name="back" />{tr('preview.backToArchive')}</button>
                     <strong title={opened.name}>{opened.name}</strong>
-                    <button type="button" className="fm-btn" onClick={() => void opened.blob().then((blob) => saveBlob(blob, opened.name))}><Icon name="download" />{tr('preview.download')}</button>
+                    {source.noDownload ? null : <button type="button" className="fm-btn" onClick={() => void opened.blob().then((blob) => saveBlob(blob, opened.name))}><Icon name="download" />{tr('preview.download')}</button>}
                 </div>
                 <FilePreview source={opened} />
             </div>
@@ -262,7 +263,7 @@ function ArchivePreview({ source }: { source: PreviewSource }) {
                                 if (row.dir)
                                     setFolder(row.path);
                                 else if (row.entry && source.entry)
-                                    setOpened(source.entry(row.entry.index, row.name.split('/').pop() ?? row.name, row.entry.size));
+                                    setOpened({ ...source.entry(row.entry.index, row.name.split('/').pop() ?? row.name, row.entry.size), noDownload: source.noDownload });
                             }}
                         >
                             <Icon name={row.dir ? 'folder' : row.entry?.encrypted ? 'lock' : 'template'} />
@@ -353,7 +354,7 @@ function EmailView({ source }: { source: PreviewSource }) {
                                         <Icon name={busy ? 'clock' : 'upload'} />
                                         <span>{busy ? tr('preview.attachmentSaving') : tr('preview.attachmentSave')}</span>
                                     </button>
-                                ) : (
+                                ) : source.noDownload ? null : (
                                     <button type="button" className="fm-att__btn" aria-label={tr('preview.download')} title={tr('preview.download')}
                                         onClick={() => void source.emailAttachment?.(item.index).then((blob) => saveBlob(blob, item.name))}>
                                         <Icon name="download" />

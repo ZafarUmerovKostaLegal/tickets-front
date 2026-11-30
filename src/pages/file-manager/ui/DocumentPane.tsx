@@ -11,7 +11,6 @@ import { FmSelect } from './fmSelect';
 import type { SavedAttachment } from '../lib/previewKinds';
 import { documentSource } from './previewSources';
 import { ConfirmModal, FileBadge, Icon, LevelBadge, Modal, StateBlock, saveBlob, useAction, useFm, useLoad } from './fmShared';
-import { inertObjectUrl } from '@shared/lib/inertBlob';
 import { PANE_MIN, usePaneResize } from '../lib/usePaneResize';
 
 export const DOC_TYPES = ['agreement', 'correspondence', 'pleading', 'memo', 'corporate', 'poa', 'evidence', 'invoice', 'other'] as const;
@@ -220,13 +219,14 @@ export function DocumentPane({ documentId, viewerId, folders = [], onChanged, on
     const editable = Boolean(data && canEdit(data.level));
     const [fullscreen, setFullscreen] = useState(false);
     const previewSource = useMemo(
-        () => (data ? documentSource(data.document, undefined, { canSave: editable, onSaved: onAttachmentSaved, onOpen: onOpenSaved }) : null),
+        () => (data ? { ...documentSource(data.document, undefined, { canSave: editable, onSaved: onAttachmentSaved, onOpen: onOpenSaved }), noDownload: data.level !== 'manage' } : null),
         // eslint-disable-next-line react-hooks/exhaustive-deps -- rebuild only when the document itself changes
-        [data?.document.id, data?.document.version, editable],
+        [data?.document.id, data?.document.version, editable, data?.level],
     );
     const mine = doc?.checkedOutById === viewerId;
     const lockedByOther = Boolean(doc && doc.checkedOutById !== null && !mine);
     const canOverride = data?.level === 'manage';
+    const canDownload = data?.level === 'manage';
 
     const download = async (version?: number) => {
         if (!doc)
@@ -246,28 +246,6 @@ export function DocumentPane({ documentId, viewerId, folders = [], onChanged, on
         const blob = await act(() => filesApi.contentBlob(doc.id, { version }));
         if (blob)
             await saveBlob(blob, version && version !== doc.version ? `v${version} ${doc.name}` : doc.name);
-    };
-
-    const openInTab = async () => {
-        if (!doc)
-            return;
-        const popup = window.open('', '_blank');
-        if (popup)
-            popup.opener = null;
-        if (doc.sizeBytes > PREVIEW_LIMIT) {
-            const url = await act(() => filesApi.link(doc.id, { inline: true }));
-            if (url && popup)
-                popup.location.href = url;
-            else
-                popup?.close();
-            return;
-        }
-        const blob = await act(() => filesApi.contentBlob(doc.id, { inline: true }));
-        if (!blob || !popup) {
-            popup?.close();
-            return;
-        }
-        popup.location.href = inertObjectUrl(blob, doc.name);
     };
 
     const copyLink = async () => {
@@ -323,10 +301,13 @@ export function DocumentPane({ documentId, viewerId, folders = [], onChanged, on
                             </div>
                         ) : null}
                         <div className="fm-pane__actions">
-                            {doc.kind !== 'email' ? (
-                                <button type="button" className="fm-btn fm-btn--primary" onClick={() => download()}><Icon name="download" />{tr('pane.download')}</button>
+                            <button type="button" className="fm-btn fm-btn--primary" onClick={() => {
+                                setTab('preview');
+                                setFullscreen(true);
+                            }}><Icon name="eye" />{tr('pane.open')}</button>
+                            {canDownload && doc.kind !== 'email' ? (
+                                <button type="button" className="fm-btn" onClick={() => download()}><Icon name="download" />{tr('pane.download')}</button>
                             ) : null}
-                            <button type="button" className="fm-btn" onClick={openInTab}><Icon name="eye" />{tr('pane.open')}</button>
                             {onOpenAccess && data.canManageAccess ? (
                                 <button type="button" className="fm-btn" onClick={() => onOpenAccess(doc.id)}>
                                     <Icon name="key" />{tr('docAccess.button')}
@@ -385,7 +366,7 @@ export function DocumentPane({ documentId, viewerId, folders = [], onChanged, on
                                             <Icon name="panes" />{tr('preview.fullscreen')}
                                         </button>
                                     </div>
-                                    {previewSource ? <FilePreview source={previewSource} onDownload={() => void download()} /> : null}
+                                    {previewSource ? <FilePreview source={previewSource} onDownload={canDownload ? () => void download() : undefined} /> : null}
                                 </>
                             ) : null}
                             {tab === 'properties' ? (
@@ -403,7 +384,7 @@ export function DocumentPane({ documentId, viewerId, folders = [], onChanged, on
                                             <p>{formatDateTime(version.createdAt, locale)} · {version.createdBy}</p>
                                             {version.comment ? <blockquote>{version.comment}</blockquote> : null}
                                             <div className="fm-versions__actions">
-                                                <button type="button" className="fm-link" onClick={() => download(version.version)}>{tr('pane.download')}</button>
+                                                {canDownload ? <button type="button" className="fm-link" onClick={() => download(version.version)}>{tr('pane.download')}</button> : null}
                                                 {editable && version.version !== doc.version && !lockedByOther ? (
                                                     <button type="button" className="fm-link" onClick={() => setConfirm({ version: version.version })}>{tr('pane.restore')}</button>
                                                 ) : null}
@@ -452,7 +433,7 @@ export function DocumentPane({ documentId, viewerId, folders = [], onChanged, on
             {fullscreen && previewSource ? (
                 <Modal title={previewSource.name} onClose={() => setFullscreen(false)} wide className="fm-pv-full">
                     <div className="fm-pv-full__body">
-                        <FilePreview source={previewSource} onDownload={() => void download()} />
+                        <FilePreview source={previewSource} onDownload={canDownload ? () => void download() : undefined} />
                     </div>
                 </Modal>
             ) : null}
