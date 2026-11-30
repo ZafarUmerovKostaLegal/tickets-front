@@ -179,7 +179,7 @@
   font-size: inherit;
   color: #64748b;
   white-space: pre-wrap;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 .tt-inv-li__muted-dash {
@@ -190,7 +190,7 @@
   margin: 0;
   font-size: inherit;
   color: #0f172a;
-  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 
 @media (max-width: 620px) {
@@ -533,4 +533,11 @@
 .tt-inv-li__disclaimer-toggle:focus-visible {
   border-color: #94a3b8;
   color: #334155;
+}
+
+.tt-inv-li__panel--bill,
+.tt-inv-li__panel--right,
+.tt-inv-li__svc-table td {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }

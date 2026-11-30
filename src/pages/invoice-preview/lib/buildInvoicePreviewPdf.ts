@@ -116,23 +116,10 @@ function wrapTextBlock(
     color: PdfRgb,
     lineGap: number,
 ): number {
-    const words = text.split(/\s+/).filter(Boolean);
-    let line = '';
     let cy = y;
-    for (const w of words) {
-        const trial = line ? `${line} ${w}` : w;
-        if (font.widthOfTextAtSize(trial, size) <= maxWidth) {
-            line = trial;
-        }
-        else {
-            if (line) {
-                page.drawText(line, { x, y: cy, size, font, color });
-                cy -= lineGap;
-            }
-            line = w;
-        }
-    }
-    if (line) {
+    if (!text.trim())
+        return cy;
+    for (const line of splitTextLines(text, maxWidth, size, font)) {
         page.drawText(line, { x, y: cy, size, font, color });
         cy -= lineGap;
     }
@@ -195,7 +182,29 @@ function splitTextLinesKeepingBreaks(text: string, maxWidth: number, size: numbe
     return lines.length ? lines : [''];
 }
 
-function splitTextLines(text: string, maxWidth: number, size: number, font: PDFFont): string[] {
+function breakLongWord(word: string, maxWidth: number, size: number, font: PDFFont): string[] {
+    const parts: string[] = [];
+    let rest = word;
+    while (rest && font.widthOfTextAtSize(rest, size) > maxWidth) {
+        let fit = 1;
+        while (fit < rest.length && font.widthOfTextAtSize(rest.slice(0, fit + 1), size) <= maxWidth)
+            fit += 1;
+        let cut = fit;
+        for (let i = fit; i > Math.floor(fit / 2); i -= 1) {
+            if (/[._\-/,;:\])]/.test(rest[i - 1] ?? '')) {
+                cut = i;
+                break;
+            }
+        }
+        parts.push(rest.slice(0, cut));
+        rest = rest.slice(cut);
+    }
+    if (rest)
+        parts.push(rest);
+    return parts;
+}
+
+export function splitTextLines(text: string, maxWidth: number, size: number, font: PDFFont): string[] {
     const words = text.split(/\s+/).filter(Boolean);
     const lines: string[] = [];
     let line = '';
@@ -203,12 +212,13 @@ function splitTextLines(text: string, maxWidth: number, size: number, font: PDFF
         const trial = line ? `${line} ${w}` : w;
         if (font.widthOfTextAtSize(trial, size) <= maxWidth) {
             line = trial;
+            continue;
         }
-        else {
-            if (line)
-                lines.push(line);
-            line = w;
-        }
+        if (line)
+            lines.push(line);
+        const pieces = breakLongWord(w, maxWidth, size, font);
+        lines.push(...pieces.slice(0, -1));
+        line = pieces[pieces.length - 1] ?? '';
     }
     if (line)
         lines.push(line);
