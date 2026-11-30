@@ -88,9 +88,9 @@ export function mineTaskFromApi(row: ApiTask): MineTask | null {
     };
 }
 
-export async function listLegalHubTasks(): Promise<MineTask[] | null> {
+async function fetchTaskList(view: 'team' | 'mine'): Promise<MineTask[] | null> {
     try {
-        const response = await apiFetch('/api/v1/legal-hub/tasks?view=team');
+        const response = await apiFetch(`/api/v1/legal-hub/tasks?view=${view}`, { skipGetDedupe: true });
         if (!response.ok)
             return null;
         const body = await response.json() as { items?: unknown };
@@ -104,6 +104,10 @@ export async function listLegalHubTasks(): Promise<MineTask[] | null> {
     catch {
         return null;
     }
+}
+
+export async function listLegalHubTasks(): Promise<MineTask[] | null> {
+    return (await fetchTaskList('team')) ?? fetchTaskList('mine');
 }
 
 export async function createLegalHubTask(input: {

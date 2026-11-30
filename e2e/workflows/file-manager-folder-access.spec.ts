@@ -178,6 +178,17 @@ test.describe('@e2e Файловый менеджер: доступ к папк�
         await expect(drawer.locator('.fm-faccess__row', { hasText: 'Bekzod K' })).toContainText('Временно отключён');
         if (SHOTS)
             await page.screenshot({ path: `${SHOTS}/fa-1440-light.png` });
+        const body = drawer.locator('.fm-faccess__body');
+        const scroll = await body.evaluate((el) => {
+            el.scrollTop = el.scrollHeight;
+            return { overflow: getComputedStyle(el).overflowY, top: el.scrollTop, room: el.scrollHeight - el.clientHeight };
+        });
+        expect(scroll.overflow).toBe('auto');
+        expect(scroll.top).toBe(scroll.room);
+        await expect(drawer.locator('.fm-faccess__add')).toBeInViewport();
+        if (SHOTS)
+            await page.screenshot({ path: `${SHOTS}/fa-1440-scrolled.png` });
+        await body.evaluate((el) => { el.scrollTop = 0; });
 
         const lawyer = drawer.locator('.fm-faccess__row', { hasText: 'Lawyer L' });
         await expect(lawyer.getByRole('radio', { name: 'Свои файлы' })).toHaveAttribute('aria-checked', 'true');

@@ -95,8 +95,17 @@ body[data-theme='dark'] .fm-faccess {
 .fm-faccess__body {
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   gap: 0.75rem;
   padding: 0.85rem 0.9rem 1.2rem;
+}
+
+.fm-faccess__body > * {
+  flex-shrink: 0;
 }
 
 .fm-faccess__actions {

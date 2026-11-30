@@ -16,6 +16,7 @@ import { LegalHubViewProvider, useLegalHubView } from './legalHubView';
 import { folderSwatchClass, LegalHubProjectSettings } from './LegalHubProjectSettings';
 import { fetchLegalHubBoard, saveLegalHubFolders } from './legalHubBoardApi';
 import { listLegalHubTasks } from './legalHubTaskApi';
+import { notificationTypeKey, subscribeNotificationPush } from '@entities/notification/wsClient';
 import {
     buildSidebarEntries,
     clientGroupKey,
@@ -198,6 +199,7 @@ function IconPin({ docked }: { docked: boolean }) {
 }
 
 const SIDEBAR_COLLAPSED_KEY = 'lh-sidebar-collapsed';
+const TASKS_REFRESH_MS = 30_000;
 const SIDEBAR_DOCKED_KEY = 'lh-sidebar-docked';
 const SIDE_PIN_KEY = 'lh-sidebar-pin-top';
 
@@ -271,15 +273,38 @@ function LegalHubPageBody() {
     const [tasksLoading, setTasksLoading] = useState(true);
     useEffect(() => {
         let cancelled = false;
-        void listLegalHubTasks().then((items) => {
-            if (!cancelled && items)
-                setHubTasks(items);
-        }).finally(() => {
-            if (!cancelled)
-                setTasksLoading(false);
+        let inFlight = false;
+        const load = () => {
+            if (inFlight)
+                return;
+            inFlight = true;
+            void listLegalHubTasks().then((items) => {
+                if (!cancelled && items)
+                    setHubTasks(items);
+            }).finally(() => {
+                inFlight = false;
+                if (!cancelled)
+                    setTasksLoading(false);
+            });
+        };
+        load();
+        const refresh = () => {
+            if (document.visibilityState === 'visible')
+                load();
+        };
+        const timer = window.setInterval(refresh, TASKS_REFRESH_MS);
+        window.addEventListener('focus', refresh);
+        document.addEventListener('visibilitychange', refresh);
+        const unsubscribe = subscribeNotificationPush((item) => {
+            if (notificationTypeKey(item).startsWith('legal_hub'))
+                load();
         });
         return () => {
             cancelled = true;
+            window.clearInterval(timer);
+            window.removeEventListener('focus', refresh);
+            document.removeEventListener('visibilitychange', refresh);
+            unsubscribe();
         };
     }, []);
     const [projectDisplay, setProjectDisplay] = useState<ProjectDisplaySettings>(EMPTY_PROJECT_DISPLAY);
