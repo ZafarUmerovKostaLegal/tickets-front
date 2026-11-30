@@ -23,7 +23,7 @@ import {
 import { isMobileOutlook, loginWithCode, loginWithHub, logoutHub, signInSilently, signinDetails, type PairingTicket } from '../auth/authApi';
 import { officeHost, officePlatform, officeVersion, reportSigninProblem, startPresence } from '../presence';
 import { clearLegacyOutlookTokens, type AuthProfile } from '../auth/session';
-import { filterClients, folderPath, locationKey, mergeSuggestions, type SuggestedLocation } from '../explorer';
+import { filedElsewhere, filterClients, folderPath, locationKey, mergeSuggestions, type SuggestedLocation } from '../explorer';
 import { fileDropped, fileMail, fileOfficeDocument, ruleTarget, type FileResult } from '../filing';
 import { attachToDraft, insertLinkInDraft, onOutlookDrop, openInBrowser, readItemInfo, type ItemInfo } from '../mailbox';
 import { hubDocumentUrl, locationLabel } from '../naming';
@@ -338,10 +338,10 @@ export function App({ host }: { host: Office.HostType | null }) {
     if (phase !== 'ready')
       return;
     expanded.forEach((key) => {
-      if (key.startsWith('m:') && latest.current.folders[key.slice(2)] === undefined)
+      if (key.startsWith('m:') && folders[key.slice(2)] === undefined)
         void loadFolders(key.slice(2));
     });
-  }, [phase, expanded, loadFolders]);
+  }, [phase, expanded, folders, loadFolders]);
 
   useEffect(() => {
     if (phase !== 'ready')
@@ -722,6 +722,7 @@ export function App({ host }: { host: Office.HostType | null }) {
     ...favorites.folders.map((f) => `folder:${f.id}`),
   ]);
   const alreadyHere = Boolean(target && filings.some((f) => f.sameMessage && f.kind === 'email' && f.matterId === target.matterId));
+  const elsewhere = target ? filedElsewhere(filings, target.matterId) : [];
   const sub = isDocument ? hostLabel(host ?? undefined) : compose ? 'Новое письмо' : item ? 'Письмо' : 'Выберите письмо';
 
   const favoritePlaces = [
@@ -805,6 +806,8 @@ export function App({ host }: { host: Office.HostType | null }) {
             onPick={pick}
             onQuickFile={(location) => {
               pick(location);
+              if (filedElsewhere(filings, location.matterId).length)
+                return;
               saveTo(location, { message: true, thread: false, attachments: [] });
             }}
           />
@@ -845,6 +848,7 @@ export function App({ host }: { host: Office.HostType | null }) {
                 autoExpand={Boolean(filter.trim())}
                 expanded={expanded}
                 onToggle={toggle}
+                onRetryFolders={(matterId) => void loadFolders(matterId, true)}
                 folders={folders}
                 selectedKey={selectedKey}
                 dropKey={dropKey}
@@ -928,6 +932,7 @@ export function App({ host }: { host: Office.HostType | null }) {
           setOptions={setOptions}
           busy={busy}
           alreadyHere={alreadyHere}
+          elsewhere={elsewhere}
           onSave={() => target && saveTo(target)}
           onClear={() => setTarget(null)}
           onRule={addRule}

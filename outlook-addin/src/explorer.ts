@@ -136,6 +136,16 @@ export function reasonLabel(location: SuggestedLocation, sender: string): string
   }
 }
 
+export function filedElsewhere(filings: readonly Filing[], matterId: string): Filing[] {
+  const seen = new Set<string>();
+  return filings.filter((f) => {
+    if (!f.sameMessage || f.kind === 'attachment' || f.matterId === matterId || seen.has(f.matterId))
+      return false;
+    seen.add(f.matterId);
+    return true;
+  });
+}
+
 export function filedSummary(filings: readonly Filing[]): { message: Filing[]; thread: Filing[] } {
   const message = filings.filter((f) => f.sameMessage);
   const ownDocs = new Set(message.map((f) => f.documentId));

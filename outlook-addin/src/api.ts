@@ -60,6 +60,7 @@ export type Filing = Location & {
   filedBy: string;
   filedAt: string | null;
   visible?: boolean;
+  matterAccess?: boolean;
 };
 
 export type SuggestionReason = 'conversation' | 'sender' | 'domain' | 'recent';
@@ -168,9 +169,21 @@ export async function listClients(options: { force?: boolean } = {}): Promise<Cl
   return rows;
 }
 
-export function browse(matterId: string, folderId: string | null = null): Promise<BrowseResponse> {
+const BROWSE_TIMEOUT_MS = 20_000;
+
+export async function browse(matterId: string, folderId: string | null = null): Promise<BrowseResponse> {
   const qs = folderId ? `?folderId=${encodeURIComponent(folderId)}` : '';
-  return request<BrowseResponse>(`/matters/${encodeURIComponent(matterId)}/browse${qs}`);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), BROWSE_TIMEOUT_MS);
+  try {
+    return await request<BrowseResponse>(`/matters/${encodeURIComponent(matterId)}/browse${qs}`, { signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted)
+      throw new Error('Сервер не ответил вовремя');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function createFolder(matterId: string, name: string, parentId: string | null): Promise<{ id: string }> {

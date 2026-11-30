@@ -130,15 +130,18 @@ export function MailStatus({ item, filings, loading, onOpen }: {
               {message.map((filing) => (
                 <li key={`${filing.documentId}-${filing.kind}`}>
                   <button type="button" className="kf-filed__row"
+                    disabled={filing.matterAccess === false}
                     onClick={() => onOpen(filing.visible === false ? { ...filing, documentId: '' } : filing)}
-                    title={filing.visible === false ? 'Сохранил коллега — доступ к письму открывает партнёр. Откроется папка.' : 'Открыть в Kosta Hub'}>
+                    title={filing.matterAccess === false ? 'Сохранил коллега в проекте, к которому у вас нет доступа' : filing.visible === false ? 'Сохранил коллега — доступ к письму открывает партнёр. Откроется папка.' : 'Открыть в Kosta Hub'}>
                     <Icon name={filing.kind === 'thread' ? 'thread' : filing.kind === 'attachment' ? 'clip' : 'mail'} size={14} />
-                    <LocationText location={filing} compact />
+                    {filing.matterAccess === false
+                      ? <span className="kf-loc"><span className="kf-loc__matter">{filing.matterCode ? <span className="kf-code">{filing.matterCode}</span> : null}{filing.matterName}</span></span>
+                      : <LocationText location={filing} compact />}
                     <span className="kf-filed__meta">
                       {filing.filedBy} · {formatDate(filing.filedAt)}
-                      {filing.visible === false ? ' · доступ у партнёра' : ''}
+                      {filing.matterAccess === false ? ' · нет доступа к проекту' : filing.visible === false ? ' · доступ у партнёра' : ''}
                     </span>
-                    <Icon name="open" size={13} className="kf-filed__open" />
+                    {filing.matterAccess === false ? null : <Icon name="open" size={13} className="kf-filed__open" />}
                   </button>
                 </li>
               ))}
@@ -273,13 +276,14 @@ export type FileOptions = {
   comment: string;
 };
 
-export function FileBar({ target, item, options, setOptions, busy, alreadyHere, onSave, onClear, onRule, ruleFor }: {
+export function FileBar({ target, item, options, setOptions, busy, alreadyHere, elsewhere = [], onSave, onClear, onRule, ruleFor }: {
   target: Location | null;
   item: ItemInfo;
   options: FileOptions;
   setOptions: (next: FileOptions) => void;
   busy: boolean;
   alreadyHere: boolean;
+  elsewhere?: Filing[];
   onSave: () => void;
   onClear: () => void;
   onRule: (match: string, autoFile: boolean) => void;
@@ -304,6 +308,7 @@ export function FileBar({ target, item, options, setOptions, busy, alreadyHere, 
   const onlyAttachments = !options.message && !options.thread;
   const nothing = !options.message && !options.thread && !options.attachments.length;
   const count = (options.thread || options.message ? 1 : 0) + options.attachments.length;
+  const warnElsewhere = !alreadyHere && (options.message || options.thread) && elsewhere.length > 0;
 
   return (
     <div className={`kf-filebar${target ? '' : ' is-empty'}`} role="region" aria-label="Сохранение">
@@ -413,7 +418,7 @@ export function FileBar({ target, item, options, setOptions, busy, alreadyHere, 
       <div className="kf-filebar__actions">
         <button type="button" className="kf-btn kf-btn--primary kf-btn--wide" disabled={!target || busy || nothing} onClick={onSave}>
           <Icon name="upload" size={15} />
-          {busy ? 'Сохраняем…' : count > 1 ? `Сохранить (${count})` : 'Сохранить'}
+          {busy ? 'Сохраняем…' : warnElsewhere ? 'Сохранить и сюда' : count > 1 ? `Сохранить (${count})` : 'Сохранить'}
         </button>
         <button type="button" className={`kf-iconbtn kf-iconbtn--box${more ? ' is-on' : ''}`} aria-label="Комментарий" title="Комментарий" aria-pressed={more} onClick={() => setMore(!more)}>
           <Icon name="doc" size={15} />
@@ -432,6 +437,18 @@ export function FileBar({ target, item, options, setOptions, busy, alreadyHere, 
           </button>
         ) : null}
       </div>
+      {warnElsewhere ? (
+        <p className="kf-filebar__note kf-filebar__note--warn" role="status">
+          Письмо уже сохранено в{' '}
+          {elsewhere.map((filing, index) => (
+            <span key={filing.matterId}>
+              {index ? ', ' : ''}<strong>{filing.matterCode ? `${filing.matterCode} · ` : ''}{filing.matterName}</strong>
+              {filing.filedBy ? ` (${filing.filedBy})` : ''}
+            </span>
+          ))}
+          . Сохраните и сюда, только если оно нужно в обоих проектах.
+        </p>
+      ) : null}
       {alreadyHere ? <p className="kf-filebar__note">Письмо уже есть в этом matter — копию Kosta не создаст. Вложения и всю переписку сохранить можно: переписка обновится новой версией.</p> : null}
       </>) : null}
     </div>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ClientNode, Filing, Suggestion } from './api';
-import { buildFolderTree, filedSummary, filterClients, folderPath, mergeSuggestions, reasonLabel } from './explorer';
+import { buildFolderTree, filedElsewhere, filedSummary, filterClients, folderPath, mergeSuggestions, reasonLabel } from './explorer';
 import { hubDocumentUrl, locationLabel, messageFileName } from './naming';
 import { normalizeRecentTargets } from './settings';
 
@@ -145,5 +145,22 @@ describe('own matters filter', () => {
     expect(rows.map((c) => c.id)).toEqual(['c1', 'c2']);
     expect(rows[0]!.matters.map((m) => m.id)).toEqual(['m1']);
     expect(filterClients(firm, 'Advice')).toEqual([]);
+  });
+});
+
+describe('filedElsewhere', () => {
+  const row = (matterId: string, extra: Partial<Filing> = {}): Filing => ({
+    matterId, matterName: matterId, matterCode: '', clientId: '', clientName: '', folderId: null, folderPath: [],
+    messageId: 'm1', conversationId: 'c1', sameMessage: true, kind: 'email', documentId: '', documentName: '',
+    version: 0, filedBy: 'Iroda T', filedAt: null, ...extra,
+  });
+
+  it('находит письмо, сохранённое в другом проекте, по одному разу на проект', () => {
+    const found = filedElsewhere([row('a'), row('a', { kind: 'thread' }), row('b', { matterAccess: false }), row('target')], 'target');
+    expect(found.map((f) => f.matterId)).toEqual(['a', 'b']);
+  });
+
+  it('не считает вложения и другие письма переписки', () => {
+    expect(filedElsewhere([row('a', { kind: 'attachment' }), row('b', { sameMessage: false })], 'target')).toEqual([]);
   });
 });

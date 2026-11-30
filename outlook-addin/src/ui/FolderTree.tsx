@@ -23,6 +23,7 @@ type Props = {
   autoExpand: boolean;
   expanded: ReadonlySet<string>;
   onToggle: (key: string) => void;
+  onRetryFolders?: (matterId: string) => void;
   folders: Readonly<Record<string, FolderState>>;
   selectedKey: string | null;
   dropKey: string | null;
@@ -284,7 +285,12 @@ export function FolderTree(props: Props) {
           <ul role="group" className="kf-tree__group">
             {creating?.matterId === matter.id && creating.parentId === null ? newFolderInput(1) : null}
             {state === 'loading' || state === undefined ? <li className="kf-tree__hint">Загрузка папок…</li> : null}
-            {state && !Array.isArray(state) && state !== 'loading' ? <li className="kf-tree__hint is-error">{state.error}</li> : null}
+            {state && !Array.isArray(state) && state !== 'loading' ? (
+              <li className="kf-tree__hint is-error">
+                {state.error}
+                {props.onRetryFolders ? <> · <button type="button" className="kf-link" onClick={() => props.onRetryFolders!(matter.id)}>Повторить</button></> : null}
+              </li>
+            ) : null}
             {rows ? renderFolders(client, matter, rows, buildFolderTree(rows), 1) : null}
             {rows && !rows.length ? <li className="kf-tree__hint">Папок нет — сохраните в корень или создайте папку</li> : null}
             {rows && props.files && Array.isArray(props.files.docs[lkey]) && props.files.docs[lkey].length ? renderDocs(lkey, 1) : null}
