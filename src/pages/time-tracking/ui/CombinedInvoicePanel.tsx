@@ -166,6 +166,16 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
             .sort((a, b) => a.name.localeCompare(b.name, 'ru')),
         [confirmedPeriodByProject, projects],
     );
+    const [confirmedQuery, setConfirmedQuery] = useState('');
+    const visibleConfirmed = useMemo(() => {
+        const words = confirmedQuery.trim().toLocaleLowerCase('ru').split(/\s+/).filter(Boolean);
+        if (!words.length)
+            return confirmedProjects;
+        return confirmedProjects.filter((project) => {
+            const text = `${project.name} ${project.code ?? ''} ${clientName.get(project.client_id) ?? ''}`.toLocaleLowerCase('ru');
+            return words.every((word) => text.includes(word));
+        });
+    }, [clientName, confirmedProjects, confirmedQuery]);
     const suggestions = useMemo(() => {
         const q = query.trim().toLocaleLowerCase('ru');
         if (!q)
@@ -684,9 +694,18 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
                 </div>
                 {projectSource === 'confirmed' ? (
                     <>
+                        <input
+                            type="search"
+                            className="tt-inv-dialog__control tt-inv-combined__confirmed-search"
+                            value={confirmedQuery}
+                            onChange={(event) => setConfirmedQuery(event.target.value)}
+                            placeholder="Найти проект, код или клиента"
+                            aria-label="Поиск по подтверждённым проектам"
+                            disabled={confirmedLoading || projects.length === 0}
+                        />
                         <div className="tt-inv-combined__confirmed-tools">
-                            <span>{confirmedProjects.filter((project) => projectIds.includes(project.id)).length} из {confirmedProjects.length}</span>
-                            <button type="button" className="tt-inv-combined__link" onClick={() => applyConfirmedIds([...new Set([...projectIds, ...confirmedProjects.map((project) => project.id)])])} disabled={confirmedProjects.length === 0}>Выбрать все</button>
+                            <span>{confirmedProjects.filter((project) => projectIds.includes(project.id)).length} из {confirmedProjects.length}{confirmedQuery.trim() ? ` · найдено ${visibleConfirmed.length}` : ''}</span>
+                            <button type="button" className="tt-inv-combined__link" onClick={() => applyConfirmedIds([...new Set([...projectIds, ...visibleConfirmed.map((project) => project.id)])])} disabled={visibleConfirmed.length === 0}>{confirmedQuery.trim() ? 'Выбрать найденные' : 'Выбрать все'}</button>
                             <button type="button" className="tt-inv-combined__link" onClick={() => applyConfirmedIds(projectIds.filter((id) => !confirmedPeriodByProject.has(id)))} disabled={!confirmedProjects.some((project) => projectIds.includes(project.id))}>Снять выбор</button>
                         </div>
                         <ul className="tt-inv-combined__confirmed">
@@ -694,7 +713,9 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
                                 <li className="tt-inv-combined__suggest-empty">Проекты загружаются…</li>
                             ) : confirmedProjects.length === 0 ? (
                                 <li className="tt-inv-combined__suggest-empty">Нет проектов с полным подтверждением партнёров</li>
-                            ) : confirmedProjects.map((project) => {
+                            ) : visibleConfirmed.length === 0 ? (
+                                <li className="tt-inv-combined__suggest-empty">Ничего не найдено</li>
+                            ) : visibleConfirmed.map((project) => {
                                 const checked = projectIds.includes(project.id);
                                 const period = confirmedPeriodByProject.get(project.id);
                                 return (

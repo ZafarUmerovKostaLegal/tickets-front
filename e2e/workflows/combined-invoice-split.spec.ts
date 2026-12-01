@@ -82,6 +82,45 @@ test.describe('@e2e Сводный счёт: сумма одного отчёт�
         await expect(page).toHaveURL(/\/time-tracking\?tab=invoices/);
     });
 
+    test('поиск по подтверждённым проектам', async ({ page, loginAs }) => {
+        await page.setViewportSize({ width: 1440, height: 1000 });
+        await loginAs('partner');
+        const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+        const extra = [
+            { ...PROJECT, id: 'p-nn', client_id: 'c-uz', name: 'НорНикель-Доберсек признание', code: '' },
+            { ...PROJECT, id: 'p-adb', client_id: 'c-boc', name: 'ADB - RFQ/RFP', code: 'KL-DBRF-19/02' },
+        ];
+        await page.route('**/api/v1/time-tracking/clients', (route) => json(route, CLIENTS));
+        await page.route(/\/api\/v1\/time-tracking\/clients\/[^/]+\/projects(\?.*)?$/, (route) => json(route, []));
+        await page.route('**/api/v1/time-tracking/projects?**', (route) => json(route, [PROJECT, ...extra]));
+        const confirmation = (projectId: string) => ({
+            id: `r-${projectId}`, snapshotId: 's', projectId, dateFrom: '2026-11-01', dateTo: '2026-11-30', title: '', status: 'fully_confirmed',
+            reviewPriority: 'green', submittedByAuthUserId: 1, requiredPartnerAuthUserIds: [], pendingPartnerAuthUserIds: [],
+        });
+        await page.route('**/api/v1/time-tracking/reports/partner-confirmations/confirmed**', (route) => json(route, ['p-boc', 'p-nn', 'p-adb'].map(confirmation)));
+        await page.goto('/time-tracking/invoices/new');
+        await page.getByRole('tab', { name: 'Сводный счёт' }).click({ timeout: 90_000 });
+        const panel = page.locator('.tt-inv-combined');
+        await panel.getByRole('tab', { name: 'Подтверждённые' }).click();
+        const list = panel.locator('.tt-inv-combined__confirmed > li');
+        await expect(list).toHaveCount(3);
+        const search = panel.getByRole('searchbox', { name: 'Поиск по подтверждённым проектам' });
+        await search.fill('dbrf');
+        await expect(list).toHaveCount(1);
+        await expect(list.first()).toContainText('ADB - RFQ/RFP');
+        await search.fill('uzbek никель');
+        await expect(list).toHaveCount(1);
+        await expect(list.first()).toContainText('НорНикель');
+        await panel.getByRole('button', { name: 'Выбрать найденные' }).click();
+        await expect(panel.locator('.tt-inv-combined__confirmed-tools')).toContainText('1 из 3 · найдено 1');
+        if (SHOTS)
+            await panel.locator('.tt-inv-combined__pick').screenshot({ path: `${SHOTS}/confirmed-search.png` });
+        await search.fill('zzz');
+        await expect(list.first()).toHaveText('Ничего не найдено');
+        await search.fill('');
+        await expect(list).toHaveCount(3);
+    });
+
     test('на телефоне строки компаний не вылезают за экран', async ({ page, loginAs }) => {
         await page.setViewportSize({ width: 390, height: 900 });
         await loginAs('partner');

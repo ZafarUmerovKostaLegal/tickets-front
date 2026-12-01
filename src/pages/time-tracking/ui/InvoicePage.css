@@ -1175,3 +1175,8 @@
     font-size: 16px;
   }
 }
+
+.tt-inv-combined__confirmed-search {
+  width: 100%;
+  margin: 0.55rem 0 0.45rem;
+}
