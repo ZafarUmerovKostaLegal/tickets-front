@@ -964,3 +964,119 @@ body[data-theme='dark'] .vac-yr-cal__run:hover,
 body[data-theme='dark'] .vac-yr-cal__run--on {
   background: color-mix(in srgb, var(--app-accent, #4f46e5) 12%, var(--app-surface, #1e293b));
 }
+
+.vac-yr-cal__tip {
+  position: fixed;
+  z-index: 1400;
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--app-surface, #fff);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22);
+  color: var(--app-text, #0f172a);
+  font-size: 0.78rem;
+  pointer-events: none;
+  box-sizing: border-box;
+  animation: vac-yr-tip-in 0.12s ease-out;
+}
+
+@keyframes vac-yr-tip-in {
+  from { opacity: 0; transform: translateY(3px); }
+}
+
+.vac-yr-cal__tip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.vac-yr-cal__tip-head strong {
+  font-size: 0.9rem;
+}
+
+.vac-yr-cal__tip-head span,
+.vac-yr-cal__tip-label,
+.vac-yr-cal__tip-more,
+.vac-yr-cal__tip-free {
+  color: var(--app-muted, #64748b);
+}
+
+.vac-yr-cal__tip-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.vac-yr-cal__tip-self,
+.vac-yr-cal__tip-list li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0.45rem;
+}
+
+.vac-yr-cal__tip-self i,
+.vac-yr-cal__tip-list i {
+  width: 8px;
+  height: 8px;
+  margin-top: 0.3rem;
+  border-radius: 50%;
+}
+
+.vac-yr-cal__tip-self b {
+  display: block;
+}
+
+.vac-yr-cal__tip-clash {
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, #dc2626 10%, transparent);
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.vac-yr-cal__tip-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vac-yr-cal__tip-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.vac-yr-cal__tip-list em {
+  grid-column: 2;
+  font-style: normal;
+  font-size: 0.72rem;
+  color: var(--app-muted, #64748b);
+}
+
+.vac-yr-cal__tip-more,
+.vac-yr-cal__tip-free {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vac-yr-cal__tip {
+    animation: none;
+  }
+}
+
+body[data-theme='dark'] .vac-yr-cal__tip {
+  background: var(--app-surface, #1e293b);
+  border-color: var(--app-border, #334155);
+  color: var(--app-text, #e2e8f0);
+}
+
+body[data-theme='dark'] .vac-yr-cal__tip-clash {
+  color: #fca5a5;
+}

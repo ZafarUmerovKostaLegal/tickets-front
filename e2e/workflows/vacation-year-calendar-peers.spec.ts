@@ -62,6 +62,19 @@ test.describe('@e2e Отпуска: календарь года показыва
             const seal = await dialog.locator('.vac-yr-cal__side-seal').evaluate((el) => getComputedStyle(el).display);
             expect(seal).not.toBe('block');
 
+            if (width === 1440) {
+                const clashCell = dialog.locator('.vac-yr-cal__month--request .vac-yr-cal__cell--clash').first();
+                await clashCell.hover();
+                const tip = page.getByRole('tooltip');
+                await expect(tip).toContainText('21.10.2026');
+                await expect(tip).toContainText('Пересечение: ещё 1 коллега не на месте');
+                await expect(tip).toContainText('Anna Karimova');
+                await expect(tip).toContainText('Отсутствие по болезни');
+                await page.screenshot({ path: `${SHOTS}/vac-year-tip.png` });
+                await page.mouse.move(5, 5);
+                await expect(tip).toHaveCount(0);
+            }
+
             await month.getByRole('button', { name: 'Предыдущий месяц' }).click();
             await expect(month).toContainText('Сентябрь · коллеги');
             expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -69,4 +82,32 @@ test.describe('@e2e Отпуска: календарь года показыва
             await dialog.locator('.vac-yr-cal__side').screenshot({ path: `${SHOTS}/vac-year-side-${width}.png` });
         });
     }
+
+    test('фильтры во «Все заявки»', async ({ page, loginAs }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await loginAs('partner');
+        const json = (route: Route, body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+        const make = (id: number, name: string, from: string, to: string, extra: Record<string, unknown> = {}) => ({
+            ...REQUEST, id, employee_user_id: id, employee_full_name: name, date_from: from, date_to: to, ...extra,
+        });
+        await page.route('**/api/v1/vacations/leave-requests**', (route) => json(route, { items: [
+            make(174, 'Shahzodbek Mirzayev', '2027-12-24', '2027-12-30'),
+            make(173, 'Kumushkhon Abdumutalimova', '2027-06-01', '2027-06-14', { status: 'pending', partner_user_id: 9, partner_full_name: 'Nail Hassanov' }),
+            make(172, 'Sevara Abdusaidova', '2027-10-04', '2027-10-10'),
+        ] }));
+        await page.goto('/vacation-schedule?tab=all');
+        const cards = page.locator('.vac-lr-panel__list > li');
+        await expect(cards).toHaveCount(3, { timeout: 90_000 });
+        await page.getByRole('searchbox', { name: 'Поиск по сотруднику' }).fill('sevara');
+        await expect(cards).toHaveCount(1);
+        await expect(page.locator('.vac-lr-panel__more-meta')).toContainText('Показано 1 из 3');
+        await page.getByRole('button', { name: 'Сбросить' }).click();
+        await expect(cards).toHaveCount(3);
+        await page.locator('.vac-lr-panel__pick', { hasText: 'Курирующий' }).getByRole('button').first().click();
+        await page.getByRole('option', { name: 'Nail Hassanov' }).click();
+        await expect(cards).toHaveCount(1);
+        await expect(cards.first()).toContainText('Kumushkhon');
+        await expect(page.locator('.vac-lr-panel__chip', { hasText: 'Утверждённые' })).toContainText('0');
+        await page.screenshot({ path: `${SHOTS}/vac-filters.png` });
+    });
 });

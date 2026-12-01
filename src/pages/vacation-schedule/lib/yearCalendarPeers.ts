@@ -116,3 +116,15 @@ export function summarizePeers(byIso: Record<string, PeerDay[]>, from: string, t
     }
     return out.sort((a, b) => (a.ranges[0]?.from ?? '').localeCompare(b.ranges[0]?.from ?? '') || a.name.localeCompare(b.name, 'ru'));
 }
+
+/** The continuous stretch of one colleague's absence around a day (same kind, day by day). */
+export function peerRunAround(byIso: Record<string, PeerDay[]>, authId: number, iso: string): { from: string; to: string } {
+    const has = (day: string) => (byIso[day] ?? []).some((peer) => peer.authId === authId);
+    let from = iso;
+    let to = iso;
+    for (let guard = 0; guard < 370 && has(addDays(from, -1)); guard += 1)
+        from = addDays(from, -1);
+    for (let guard = 0; guard < 370 && has(addDays(to, 1)); guard += 1)
+        to = addDays(to, 1);
+    return { from, to };
+}

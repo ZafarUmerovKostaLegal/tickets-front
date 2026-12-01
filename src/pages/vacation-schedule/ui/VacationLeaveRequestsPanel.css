@@ -513,3 +513,96 @@ body[data-theme='dark'] .vac-lr-card__days {
 body[data-theme='dark'] .vac-lr-card__reason {
   background: var(--app-surface-soft, #0f172a);
 }
+
+.vac-lr-panel__more {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.4fr) repeat(4, minmax(140px, 1fr)) auto;
+  align-items: end;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+}
+
+.vac-lr-panel__search,
+.vac-lr-panel__pick {
+  display: grid;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.vac-lr-panel__search > span,
+.vac-lr-panel__pick > span {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--app-muted, #64748b);
+}
+
+.vac-lr-panel__search input {
+  min-height: 2.6rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--field-border, var(--app-border, #e2e8f0));
+  border-radius: 10px;
+  background: var(--field-bg, var(--app-surface, #fff));
+  color: var(--app-text, #0f172a);
+  font: inherit;
+  font-size: 0.875rem;
+  box-sizing: border-box;
+}
+
+.vac-lr-panel__pick.is-set > span {
+  color: var(--app-accent, #4f46e5);
+}
+
+.vac-lr-panel__more-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.35rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--app-muted, #64748b);
+  white-space: nowrap;
+}
+
+.vac-lr-panel__reset {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--app-surface, #fff);
+  color: var(--app-text, #0f172a);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+  .vac-lr-panel__more {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .vac-lr-panel__search {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 640px) {
+  .vac-lr-panel__more {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vac-lr-panel__search input {
+    font-size: 16px;
+  }
+
+  .vac-lr-panel__more-meta {
+    grid-column: 1 / -1;
+  }
+}
+
+body[data-theme='dark'] .vac-lr-panel__reset {
+  background: var(--app-surface, #1e293b);
+  border-color: var(--app-border, #334155);
+  color: var(--app-text, #e2e8f0);
+}

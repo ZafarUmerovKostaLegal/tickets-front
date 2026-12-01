@@ -8,6 +8,14 @@ import {
     type VacationLeaveRequestStatus,
 } from '@entities/vacation';
 import { useCurrentUser } from '@shared/hooks';
+import { SearchableSelect } from '@shared/ui';
+import {
+    EMPTY_LEAVE_FILTERS,
+    filterLeaveRequests,
+    leaveFilterOptions,
+    leaveFiltersActive,
+    type LeaveRequestFilters,
+} from '../lib/leaveRequestFilters';
 import {
     leaveApprovalWaitingFor,
     leaveRequestAvailableActions,
@@ -45,6 +53,42 @@ type Props = {
     onScheduleMayHaveChanged?: () => void;
 };
 
+type Option = { id: string; label: string };
+
+function FilterPick({ label, value, options, allLabel, onChange }: {
+    label: string;
+    value: string;
+    options: Option[];
+    allLabel: string;
+    onChange: (id: string) => void;
+}) {
+    const items = useMemo(() => [{ id: '', label: allLabel }, ...options], [options, allLabel]);
+    return (
+        <div className={`vac-lr-panel__pick${value ? ' is-set' : ''}`}>
+            <span>{label}</span>
+            <SearchableSelect
+                portalDropdown
+                portalZIndex={40}
+                aria-label={label}
+                placeholder={allLabel}
+                emptyListText={allLabel}
+                noMatchText="Ничего не найдено"
+                value={value}
+                items={items}
+                getOptionValue={(item) => item.id}
+                getOptionLabel={(item) => item.label}
+                getSearchText={(item) => item.label}
+                onSelect={(item) => onChange(item.id)}
+            />
+        </div>
+    );
+}
+
+const SORT_OPTIONS: Option[] = [
+    { id: 'submitted', label: 'Сначала новые заявки' },
+    { id: 'start', label: 'По дате начала' },
+];
+
 const FILTERS: ReadonlyArray<{ value: VacationLeaveRequestStatus; label: string }> = [
     { value: 'pending', label: 'У курирующего' },
     { value: 'pending_final', label: 'У управляющего' },
@@ -61,6 +105,7 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [reloadTick, setReloadTick] = useState(0);
+    const [filters, setFilters] = useState<LeaveRequestFilters>(EMPTY_LEAVE_FILTERS);
     const [decisionState, setDecisionState] = useState<{
         request: VacationLeaveRequestApi;
         decision: 'approve' | 'decline';
@@ -129,6 +174,16 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
         };
     }, []);
 
+    const showFilters = mode !== 'mine';
+    const filtered = useMemo(() => (showFilters ? filterLeaveRequests(items, filters) : items), [items, filters, showFilters]);
+    const options = useMemo(() => leaveFilterOptions(items), [items]);
+    const kindOptions = useMemo(
+        () => options.kinds.map((kind) => ({ id: kind, label: leaveKindLabel(kind, kinds) })),
+        [options.kinds, kinds],
+    );
+    const filtersOn = showFilters && leaveFiltersActive(filters);
+    const setFilter = <K extends keyof LeaveRequestFilters>(key: K) => (value: LeaveRequestFilters[K]) => setFilters((current) => ({ ...current, [key]: value }));
+
     const counts = useMemo(() => {
         const acc: Record<VacationLeaveRequestStatus, number> = {
             pending: 0,
@@ -137,14 +192,14 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
             declined: 0,
             cancelled: 0,
         };
-        for (const it of items)
+        for (const it of filtered)
             acc[it.status] += 1;
         return acc;
-    }, [items]);
+    }, [filtered]);
 
     const visibleItems = useMemo(
-        () => items.filter((it) => leaveRequestMatchesInboxFilter(it, status, mode)),
-        [items, mode, status],
+        () => filtered.filter((it) => leaveRequestMatchesInboxFilter(it, status, mode)),
+        [filtered, mode, status],
     );
 
     const handleAuthorActionApplied = useCallback((next: VacationLeaveRequestApi) => {
@@ -235,6 +290,37 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
                 </button>
             </div>
 
+            {showFilters ? (
+                <div className="vac-lr-panel__more" aria-label="Фильтры заявок">
+                    <label className="vac-lr-panel__search">
+                        <span>Поиск</span>
+                        <input
+                            type="search"
+                            value={filters.query}
+                            placeholder="Сотрудник, email или №"
+                            aria-label="Поиск по сотруднику"
+                            onChange={(e) => setFilter('query')(e.target.value)}
+                        />
+                    </label>
+                    <FilterPick label="Тип" value={filters.kind} options={kindOptions} allLabel="Все типы" onChange={setFilter('kind')} />
+                    <FilterPick label="Курирующий" value={filters.partner} options={options.partners} allLabel="Все партнёры" onChange={setFilter('partner')} />
+                    <FilterPick label="Месяц" value={filters.month} options={options.months} allLabel="Любой месяц" onChange={setFilter('month')} />
+                    <FilterPick
+                        label="Порядок"
+                        value={filters.sort === 'submitted' ? '' : filters.sort}
+                        options={SORT_OPTIONS.slice(1)}
+                        allLabel={SORT_OPTIONS[0]!.label}
+                        onChange={(id) => setFilter('sort')(id === 'start' ? 'start' : 'submitted')}
+                    />
+                    <div className="vac-lr-panel__more-meta">
+                        <span>Показано {visibleItems.length} из {items.length}</span>
+                        {filtersOn ? (
+                            <button type="button" className="vac-lr-panel__reset" onClick={() => setFilters(EMPTY_LEAVE_FILTERS)}>Сбросить</button>
+                        ) : null}
+                    </div>
+                </div>
+            ) : null}
+
             {error && (
                 <p className="vac-lr-panel__error" role="alert">{error}</p>
             )}
@@ -243,7 +329,9 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
                 <p className="vac-lr-panel__status">Загрузка заявок…</p>
             ) : visibleItems.length === 0 ? (
                 <p className="vac-lr-panel__empty">
-                    {status !== 'any'
+                    {filtersOn
+                        ? 'По выбранным фильтрам заявок нет.'
+                        : status !== 'any'
                         ? 'Нет заявок в этом статусе.'
                         : isMine
                             ? 'У вас пока нет заявок. Нажмите «+» в шапке, чтобы подать новую.'

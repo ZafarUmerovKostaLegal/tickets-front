@@ -209,6 +209,14 @@ function PlayTab({ mine, onRevealed }: { mine: SantaMine; onRevealed: (receiver:
     );
 }
 
+/** "300000" → "300 000"; text with words ("300 000 сум") is left as typed. */
+export function groupDigits(value: string): string {
+    if (!/^[\d\s]*$/.test(value))
+        return value;
+    const digits = value.replace(/\D/g, '');
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
 function userName(row: TimeTrackingUserRow): string {
     return (row.display_name || row.email || '').trim();
 }
@@ -289,7 +297,7 @@ function AdminTab({ onChanged }: { onChanged: () => void }) {
                 </label>
                 <label className="santa__field">
                     <span>{t('homeHub.santaBudgetField')}</span>
-                    <input value={budget} maxLength={120} placeholder="300 000 сум" onChange={(e) => setBudget(e.target.value)} />
+                    <input value={budget} maxLength={120} inputMode="numeric" placeholder="300 000 сум" onChange={(e) => setBudget(groupDigits(e.target.value))} />
                 </label>
                 <div className="santa__field">
                     <span>{t('homeHub.santaExchangeField')}</span>
@@ -393,11 +401,14 @@ export function SecretSantaModal({ onClose }: { onClose: () => void }) {
         };
     }, [tick, t]);
 
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
+
     useEffect(() => {
         closeRef.current?.focus();
         const onKey = (event: KeyboardEvent) => {
             if (event.key === 'Escape')
-                onClose();
+                onCloseRef.current();
         };
         document.addEventListener('keydown', onKey);
         const overflow = document.body.style.overflow;
@@ -406,7 +417,7 @@ export function SecretSantaModal({ onClose }: { onClose: () => void }) {
             document.removeEventListener('keydown', onKey);
             document.body.style.overflow = overflow;
         };
-    }, [onClose]);
+    }, []);
 
     const game = mine?.game ?? null;
     return createPortal(

@@ -9,7 +9,7 @@ import {
     type VacationLeaveRequestApi,
     type VacationLeaveRequestKind,
 } from '@entities/vacation';
-import { peerDaysByIso, summarizePeers, teammatesOf, type PeerDay, type PeerSummary } from '../lib/yearCalendarPeers';
+import { peerDaysByIso, peerRunAround, summarizePeers, teammatesOf, type PeerDay, type PeerSummary } from '../lib/yearCalendarPeers';
 import {
     apiAbsenceKindToUi,
     VACATION_ABSENCE_LEGEND,
@@ -213,6 +213,8 @@ export function VacationLeaveYearCalendarModal({
     const [peerDays, setPeerDays] = useState<Record<string, PeerDay[]>>({});
     const [peerScope, setPeerScope] = useState<'team' | 'all' | 'none'>('none');
     const [showPeers, setShowPeers] = useState(true);
+    const [hover, setHover] = useState<{ iso: string; x: number; top: number; bottom: number } | null>(null);
+    const canHover = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: hover)').matches;
     const monthRefs = useRef<Array<HTMLElement | null>>([]);
 
     useEffect(() => {
@@ -489,7 +491,7 @@ export function VacationLeaveYearCalendarModal({
                 </header>
 
                 <div className="vac-yr-cal__layout">
-                    <div className="vac-yr-cal__main">
+                    <div className="vac-yr-cal__main" onScroll={hover ? () => setHover(null) : undefined}>
                         {loading && <p className="vac-yr-cal__status">Загрузка календаря…</p>}
                         {error && <p className="vac-yr-cal__err" role="alert">{error}</p>}
                         {!loading && !error && !scheduleFound && (
@@ -601,11 +603,17 @@ export function VacationLeaveYearCalendarModal({
                                                                     setSelectedIso(cell.iso);
                                                                     setFocusMonth(monthIndex);
                                                                 }}
+                                                                onMouseEnter={canHover && (mark || peers.length > 0) ? (event) => {
+                                                                    const rect = event.currentTarget.getBoundingClientRect();
+                                                                    setHover({ iso: cell.iso!, x: rect.left + rect.width / 2, top: rect.top, bottom: rect.bottom });
+                                                                } : undefined}
+                                                                onMouseLeave={canHover ? () => setHover(null) : undefined}
+                                                                aria-describedby={hover?.iso === cell.iso ? 'vac-yr-cal-tip' : undefined}
                                                                 style={mark ? {
                                                                     background: VACATION_KIND_COLORS[mark.kind],
                                                                     color: vacationKindSealUsesDarkInk(mark.kind) ? '#1e293b' : '#fff',
                                                                 } : undefined}
-                                                                title={[
+                                                                aria-label={[
                                                                     formatRuDate(cell.iso),
                                                                     mark ? `${vacationKindHumanLabel(mark.kind)}${mark.inRequest ? ' · заявка' : ''}` : '',
                                                                     peers.length > 0 ? `Нет на месте: ${peers.map((p) => p.name).join(', ')}` : '',
@@ -808,7 +816,81 @@ export function VacationLeaveYearCalendarModal({
                     </aside>
                 </div>
             </div>
+            {hover ? (
+                <DayTip
+                    hover={hover}
+                    titleName={titleName}
+                    mark={visibleMarks[hover.iso]}
+                    peers={visiblePeers[hover.iso] ?? []}
+                    runOf={(authId) => peerRunAround(peerDays, authId, hover.iso)}
+                />
+            ) : null}
         </div>,
         document.body,
+    );
+}
+
+const WEEKDAY_LONG = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+
+function DayTip({ hover, titleName, mark, peers, runOf }: {
+    hover: { iso: string; x: number; top: number; bottom: number };
+    titleName: string;
+    mark: DayMark | undefined;
+    peers: PeerDay[];
+    runOf: (authId: number) => { from: string; to: string };
+}) {
+    const width = 280;
+    const below = hover.top < 260;
+    const left = Math.min(Math.max(8, hover.x - width / 2), window.innerWidth - width - 8);
+    const style = below
+        ? { left, top: hover.bottom + 8, width }
+        : { left, bottom: window.innerHeight - hover.top + 8, width };
+    const weekday = WEEKDAY_LONG[new Date(Number(hover.iso.slice(0, 4)), Number(hover.iso.slice(5, 7)) - 1, Number(hover.iso.slice(8, 10))).getDay()];
+    const clash = Boolean(mark) && peers.length > 0;
+    return (
+        <div id="vac-yr-cal-tip" role="tooltip" className={`vac-yr-cal__tip${below ? ' is-below' : ''}`} style={style}>
+            <div className="vac-yr-cal__tip-head">
+                <strong>{formatRuDate(hover.iso)}</strong>
+                <span>{weekday}</span>
+            </div>
+            {mark ? (
+                <div className="vac-yr-cal__tip-self">
+                    <i style={{ background: VACATION_KIND_COLORS[mark.kind] }} aria-hidden />
+                    <span>
+                        <b>{titleName}</b>
+                        {vacationKindHumanLabel(mark.kind)}{mark.inRequest ? ' · по этой заявке' : ''}
+                    </span>
+                </div>
+            ) : null}
+            {clash ? (
+                <p className="vac-yr-cal__tip-clash">
+                    Пересечение: ещё {peers.length} {peers.length === 1 ? 'коллега' : peers.length < 5 ? 'коллеги' : 'коллег'} не на месте
+                </p>
+            ) : null}
+            {peers.length > 0 ? (
+                <>
+                    <span className="vac-yr-cal__tip-label">{mark ? 'Также отсутствуют' : 'Отсутствуют'}</span>
+                    <ul className="vac-yr-cal__tip-list">
+                        {peers.slice(0, 8).map((peer) => {
+                            const run = runOf(peer.authId);
+                            return (
+                                <li key={peer.authId}>
+                                    <i style={{ background: VACATION_KIND_COLORS[peer.kind] }} aria-hidden />
+                                    <span className="vac-yr-cal__tip-name">{peer.name}</span>
+                                    <em>
+                                        {vacationKindHumanLabel(peer.kind)}
+                                        {' · '}
+                                        {run.from === run.to ? formatRuDate(run.from) : formatRuRange(run.from, run.to)}
+                                    </em>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    {peers.length > 8 ? <p className="vac-yr-cal__tip-more">и ещё {peers.length - 8}</p> : null}
+                </>
+            ) : (
+                <p className="vac-yr-cal__tip-free">Коллеги на месте</p>
+            )}
+        </div>
     );
 }

@@ -21,3 +21,13 @@ describe('isSantaPilot', () => {
         expect(isSantaPilot(null)).toBe(false);
     });
 });
+
+describe('groupDigits', () => {
+    it('разбивает сумму на разряды и не трогает текст', async () => {
+        const { groupDigits } = await import('./SecretSantaModal');
+        expect(groupDigits('300000')).toBe('300 000');
+        expect(groupDigits('1 2345')).toBe('12 345');
+        expect(groupDigits('')).toBe('');
+        expect(groupDigits('300 000 сум')).toBe('300 000 сум');
+    });
+});
