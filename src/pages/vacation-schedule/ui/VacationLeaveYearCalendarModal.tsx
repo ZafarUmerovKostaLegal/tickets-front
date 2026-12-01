@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { listTimeTrackingTeams } from '@entities/time-tracking';
 import {
     getVacationScheduleEmployee,
+    listVacationAbsenceDays,
+    listVacationLeaveRequests,
     listVacationScheduleEmployees,
     type VacationLeaveRequestApi,
     type VacationLeaveRequestKind,
 } from '@entities/vacation';
+import { peerDaysByIso, summarizePeers, teammatesOf, type PeerDay, type PeerSummary } from '../lib/yearCalendarPeers';
 import {
     apiAbsenceKindToUi,
     VACATION_ABSENCE_LEGEND,
@@ -156,6 +160,33 @@ function runEdge(iso: string, marks: Record<string, DayMark>): 'single' | 'start
     return 'mid';
 }
 
+function PeerList({ people, clash, onPick }: {
+    people: PeerSummary[];
+    clash: (person: PeerSummary) => boolean;
+    onPick: (iso: string) => void;
+}) {
+    return (
+        <ul className="vac-yr-cal__peer-list">
+            {people.map((person) => (
+                <li key={person.authId} className={clash(person) ? 'is-clash' : ''}>
+                    <div className="vac-yr-cal__peer-name">
+                        <strong>{person.name}</strong>
+                        <b>{person.days}</b>
+                    </div>
+                    <div className="vac-yr-cal__peer-ranges">
+                        {person.ranges.map((range) => (
+                            <button key={range.from} type="button" onClick={() => onPick(range.from)} title={vacationKindHumanLabel(range.kind)}>
+                                <i style={{ background: VACATION_KIND_COLORS[range.kind] }} aria-hidden />
+                                {range.from === range.to ? formatRuDate(range.from) : formatRuRange(range.from, range.to)}
+                            </button>
+                        ))}
+                    </div>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 export function VacationLeaveYearCalendarModal({
     open,
     request,
@@ -179,6 +210,9 @@ export function VacationLeaveYearCalendarModal({
     const [hiddenKinds, setHiddenKinds] = useState<Set<VacationAbsenceKind>>(() => new Set());
     const [selectedIso, setSelectedIso] = useState<string | null>(null);
     const [focusMonth, setFocusMonth] = useState<number | null>(null);
+    const [peerDays, setPeerDays] = useState<Record<string, PeerDay[]>>({});
+    const [peerScope, setPeerScope] = useState<'team' | 'all' | 'none'>('none');
+    const [showPeers, setShowPeers] = useState(true);
     const monthRefs = useRef<Array<HTMLElement | null>>([]);
 
     useEffect(() => {
@@ -227,9 +261,18 @@ export function VacationLeaveYearCalendarModal({
 
         void (async () => {
             try {
-                const employees = await listVacationScheduleEmployees(year);
+                const [employees, absenceDays, teams, requests] = await Promise.all([
+                    listVacationScheduleEmployees(year),
+                    listVacationAbsenceDays(year).catch(() => []),
+                    listTimeTrackingTeams().catch(() => null),
+                    listVacationLeaveRequests({ scope: 'all', status: 'any' }).catch(() => []),
+                ]);
                 if (cancelled)
                     return;
+                const mates = teams ? teammatesOf(request.employee_user_id, teams) : new Set<number>();
+                const peers = mates.size > 0 ? mates : null;
+                setPeerScope(mates.size > 0 ? 'team' : absenceDays.length > 0 ? 'all' : 'none');
+                setPeerDays(peerDaysByIso({ authId: request.employee_user_id, year, peers, employees, absenceDays, requests }));
                 const row = employees.find((e) => e.auth_user_id === request.employee_user_id);
                 const map: Record<string, DayMark> = {};
 
@@ -336,6 +379,27 @@ export function VacationLeaveYearCalendarModal({
 
     const today = todayIso();
 
+    const visiblePeers = showPeers ? peerDays : {};
+    const yearOverlaps = useMemo(
+        () => summarizePeers(peerDays, `${year}-01-01`, `${year}-12-31`, (iso) => Boolean(visibleMarks[iso])),
+        [peerDays, visibleMarks, year],
+    );
+    const clashDays = useMemo(() => Object.keys(peerDays).filter((iso) => visibleMarks[iso]).length, [peerDays, visibleMarks]);
+    const sideMonth = focusMonth ?? requestMonth;
+    const monthPeers = useMemo(() => {
+        const from = isoDay(year, sideMonth, 1);
+        const to = isoDay(year, sideMonth, daysInMonth(year, sideMonth));
+        return summarizePeers(peerDays, from, to);
+    }, [peerDays, year, sideMonth]);
+    const selectedPeers = selectedIso ? peerDays[selectedIso] ?? [] : [];
+    const clashes = (person: PeerSummary) => person.ranges.some((range) => {
+        for (let iso = range.from; iso <= range.to; iso = addDaysIso(iso, 1)) {
+            if (visibleMarks[iso])
+                return true;
+        }
+        return false;
+    });
+
     const scrollToMonth = (monthIndex: number) => {
         setFocusMonth(monthIndex);
         monthRefs.current[monthIndex]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -441,6 +505,19 @@ export function VacationLeaveYearCalendarModal({
                                         <i />
                                         Период заявки
                                     </span>
+                                    {peerScope !== 'none' ? (
+                                        <button
+                                            type="button"
+                                            className={`vac-yr-cal__legend-item vac-yr-cal__legend-btn vac-yr-cal__legend-item--peers${showPeers ? '' : ' vac-yr-cal__legend-item--off'}`}
+                                            onClick={() => setShowPeers((v) => !v)}
+                                            aria-pressed={showPeers}
+                                            title={peerScope === 'team' ? 'Коллеги по командам сотрудника' : 'Все сотрудники'}
+                                        >
+                                            <i aria-hidden />
+                                            {peerScope === 'team' ? 'Коллеги по команде' : 'Другие сотрудники'}
+                                            <b title="Дней, когда отсутствуют и сотрудник, и коллеги">{clashDays}</b>
+                                        </button>
+                                    ) : null}
                                     {usedKinds.map((k) => {
                                         const hidden = hiddenKinds.has(k.kind);
                                         return (
@@ -479,7 +556,11 @@ export function VacationLeaveYearCalendarModal({
                                                 ].join('')}
                                             >
                                                 <div className="vac-yr-cal__month-head">
-                                                    <h3 className="vac-yr-cal__month-title">{VACATION_MONTH_NAMES[monthIndex]}</h3>
+                                                    <h3 className="vac-yr-cal__month-title">
+                                                        <button type="button" onClick={() => setFocusMonth(monthIndex)} aria-pressed={isFocus}>
+                                                            {VACATION_MONTH_NAMES[monthIndex]}
+                                                        </button>
+                                                    </h3>
                                                     <span className={`vac-yr-cal__month-count${monthCount > 0 ? '' : ' vac-yr-cal__month-count--empty'}`}>
                                                         {monthCount > 0 ? monthCount : ''}
                                                     </span>
@@ -499,6 +580,7 @@ export function VacationLeaveYearCalendarModal({
                                                         const edge = mark ? runEdge(cell.iso, visibleMarks) : null;
                                                         const isToday = cell.iso === today;
                                                         const selected = cell.iso === selectedIso;
+                                                        const peers = visiblePeers[cell.iso] ?? [];
                                                         const classes = [
                                                             'vac-yr-cal__cell',
                                                             weekend ? ' vac-yr-cal__cell--weekend' : '',
@@ -507,6 +589,8 @@ export function VacationLeaveYearCalendarModal({
                                                             edge ? ` vac-yr-cal__cell--${edge}` : '',
                                                             isToday ? ' vac-yr-cal__cell--today' : '',
                                                             selected ? ' vac-yr-cal__cell--selected' : '',
+                                                            peers.length > 0 ? ' vac-yr-cal__cell--peers' : '',
+                                                            peers.length > 0 && mark ? ' vac-yr-cal__cell--clash' : '',
                                                         ].join('');
                                                         return (
                                                             <button
@@ -521,11 +605,14 @@ export function VacationLeaveYearCalendarModal({
                                                                     background: VACATION_KIND_COLORS[mark.kind],
                                                                     color: vacationKindSealUsesDarkInk(mark.kind) ? '#1e293b' : '#fff',
                                                                 } : undefined}
-                                                                title={mark
-                                                                    ? `${formatRuDate(cell.iso)} · ${vacationKindHumanLabel(mark.kind)}${mark.inRequest ? ' · заявка' : ''}`
-                                                                    : formatRuDate(cell.iso)}
+                                                                title={[
+                                                                    formatRuDate(cell.iso),
+                                                                    mark ? `${vacationKindHumanLabel(mark.kind)}${mark.inRequest ? ' · заявка' : ''}` : '',
+                                                                    peers.length > 0 ? `Нет на месте: ${peers.map((p) => p.name).join(', ')}` : '',
+                                                                ].filter(Boolean).join(' · ')}
                                                             >
                                                                 {cell.day}
+                                                                {peers.length > 0 ? <span className="vac-yr-cal__peer-dot" aria-hidden>{peers.length}</span> : null}
                                                             </button>
                                                         );
                                                     })}
@@ -630,6 +717,20 @@ export function VacationLeaveYearCalendarModal({
                                     ) : (
                                         <p className="vac-yr-cal__side-empty">Отметок нет</p>
                                     )}
+                                    {selectedPeers.length > 0 ? (
+                                        <div className="vac-yr-cal__peers">
+                                            <span className="vac-yr-cal__peers-label">Также нет на месте</span>
+                                            <ul>
+                                                {selectedPeers.map((peer) => (
+                                                    <li key={peer.authId}>
+                                                        <i style={{ background: VACATION_KIND_COLORS[peer.kind] }} aria-hidden />
+                                                        <span>{peer.name}</span>
+                                                        <em>{vacationKindHumanLabel(peer.kind)}</em>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    ) : null}
                                     {selectedRun && selectedRun.days > 1 ? (
                                         <p className="vac-yr-cal__side-run">
                                             {formatRuRange(selectedRun.from, selectedRun.to)}
@@ -642,6 +743,39 @@ export function VacationLeaveYearCalendarModal({
                                 <p className="vac-yr-cal__side-empty">Кликните по дню в календаре</p>
                             )}
                         </section>
+
+                        {peerScope !== 'none' ? (
+                            <section className="vac-yr-cal__side-card" aria-label="Коллеги в выбранном месяце">
+                                <div className="vac-yr-cal__side-head">
+                                    <button type="button" className="vac-yr-cal__side-step" aria-label="Предыдущий месяц" disabled={sideMonth === 0} onClick={() => setFocusMonth(sideMonth - 1)}>‹</button>
+                                    <h3 className="vac-yr-cal__side-title">{VACATION_MONTH_NAMES[sideMonth]} · коллеги</h3>
+                                    <button type="button" className="vac-yr-cal__side-step" aria-label="Следующий месяц" disabled={sideMonth === 11} onClick={() => setFocusMonth(sideMonth + 1)}>›</button>
+                                </div>
+                                {monthPeers.length === 0 ? (
+                                    <p className="vac-yr-cal__side-empty">Коллеги в этом месяце на месте</p>
+                                ) : (
+                                    <PeerList people={monthPeers} clash={clashes} onPick={(iso) => setSelectedIso(iso)} />
+                                )}
+                            </section>
+                        ) : null}
+
+                        {peerScope !== 'none' ? (
+                            <section className="vac-yr-cal__side-card" aria-label="Пересечения за год">
+                                <h3 className="vac-yr-cal__side-title">Пересечения за {year}</h3>
+                                {yearOverlaps.length === 0 ? (
+                                    <p className="vac-yr-cal__side-empty">Отсутствия сотрудника ни с кем не пересекаются</p>
+                                ) : (
+                                    <PeerList
+                                        people={yearOverlaps}
+                                        clash={() => true}
+                                        onPick={(iso) => {
+                                            setSelectedIso(iso);
+                                            scrollToMonth(Number(iso.slice(5, 7)) - 1);
+                                        }}
+                                    />
+                                )}
+                            </section>
+                        ) : null}
 
                         <section className="vac-yr-cal__side-card">
                             <h3 className="vac-yr-cal__side-title">Периоды за {year}</h3>

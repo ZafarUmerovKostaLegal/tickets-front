@@ -1,0 +1,111 @@
+import type { Route } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
+import { loginAsUser } from '../fixtures/auth';
+import { USERS } from '../fixtures/users';
+
+const PILOT = 'zumerov@kostalegal.com';
+
+const SHOTS = process.env.FM_SHOTS_DIR ?? 'test-results';
+const GAME = { title: 'Тайный Санта 2026', budget: '300 000 сум', exchangeOn: '2026-12-25', status: 'drawn' };
+const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+test.describe('@e2e Тайный Санта по клику на ёлку', () => {
+    test.setTimeout(150_000);
+    test.beforeEach(async ({ page }) => {
+        await page.clock.setFixedTime(new Date('2026-12-01T12:00:00'));
+    });
+
+    for (const width of [1440, 390]) {
+        test(`рулетка крутится и показывает подопечного (${width}px)`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await loginAsUser(page, { user: { ...USERS.employee, email: PILOT } });
+            let reveals = 0;
+            await page.route('**/api/v1/kosta-daily/secret-santa', (route) => json(route, {
+                game: GAME, isAdmin: false, participant: true, revealed: false, receiver: null,
+                wheel: ['Nail Hassanov', 'Iroda T', 'Anna Karimova', 'Zafar Umerov', 'Olga P'],
+            }));
+            await page.route('**/api/v1/kosta-daily/secret-santa/reveal', (route) => {
+                reveals += 1;
+                return json(route, { receiver: 'Алина Каримова' });
+            });
+            await page.goto('/home');
+            await page.getByRole('button', { name: 'Тайный Санта' }).filter({ visible: true }).first().click({ timeout: 60_000 });
+            const dialog = page.getByRole('dialog', { name: 'Тайный Санта 2026' });
+            await expect(dialog).toContainText('Бюджет: 300 000 сум');
+            await expect(dialog.locator('.santa__clock-cell')).toHaveCount(4);
+            await expect(dialog.locator('.santa__wheel.is-blurred')).toBeVisible();
+            if (width === 1440)
+                await dialog.screenshot({ path: `${SHOTS}/santa-before.png` });
+
+            await dialog.getByRole('button', { name: 'Узнать' }).click();
+            await expect(dialog.getByRole('button', { name: 'Крутим…' })).toBeDisabled();
+            await expect(dialog.locator('.santa__result-name')).toHaveText('Алина Каримова', { timeout: 15_000 });
+            await expect(dialog.locator('.santa__wheel g.is-win text')).toHaveText('Алина Каримова');
+            expect(reveals).toBe(1);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+            await dialog.screenshot({ path: `${SHOTS}/santa-after-${width}.png` });
+            await page.keyboard.press('Escape');
+            await expect(dialog).toHaveCount(0);
+        });
+    }
+
+    test('пока игра открыта только zumerov', async ({ page, loginAs }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        let calls = 0;
+        await page.route('**/api/v1/kosta-daily/secret-santa**', (route) => {
+            calls += 1;
+            return json(route, {}, 404);
+        });
+        await loginAs('admin');
+        await page.goto('/home');
+        const tree = page.locator('.hub-tree');
+        await expect(tree).toBeVisible({ timeout: 60_000 });
+        await expect(tree).toHaveAttribute('aria-label', 'Нарядить ёлку заново');
+        await tree.click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Тайный Санта' })).toHaveCount(0);
+        expect(calls).toBe(0);
+    });
+
+    test('админ собирает участников и проводит жеребьёвку', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await loginAsUser(page, { user: { ...USERS.admin, email: PILOT } });
+        const saved: unknown[] = [];
+        let status = 'draft';
+        const admin = () => ({
+            game: { ...GAME, status }, revealedCount: 0,
+            participants: [{ userId: 11, name: 'Anna Karimova' }, { userId: 12, name: 'Nail Hassanov' }],
+        });
+        await page.route('**/api/v1/kosta-daily/secret-santa', (route) => json(route, {
+            game: { ...GAME, status }, isAdmin: true, participant: false, revealed: false, receiver: null, wheel: [],
+        }));
+        await page.route('**/api/v1/kosta-daily/secret-santa/admin', (route) => {
+            if (route.request().method() === 'PUT')
+                saved.push(route.request().postDataJSON());
+            return json(route, admin());
+        });
+        await page.route('**/api/v1/kosta-daily/secret-santa/admin/draw', (route) => {
+            status = 'drawn';
+            return json(route, admin());
+        });
+        await page.route('**/api/v1/time-tracking/users**', (route) => json(route, [
+            { id: 11, email: 'anna@kostalegal.com', display_name: 'Anna Karimova', position: 'Associate', is_blocked: false, is_archived: false },
+            { id: 12, email: 'nail@kostalegal.com', display_name: 'Nail Hassanov', position: 'Partner', is_blocked: false, is_archived: false },
+            { id: 13, email: 'olga@kostalegal.com', display_name: 'Olga Petrova', position: 'Junior Associate', is_blocked: false, is_archived: false },
+            { id: 14, email: 'old@kostalegal.com', display_name: 'Archived User', is_blocked: false, is_archived: true },
+        ]));
+        await page.goto('/home');
+        await page.getByRole('button', { name: 'Тайный Санта' }).filter({ visible: true }).first().click({ timeout: 60_000 });
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('tab', { name: 'Настройки' }).click();
+        await expect(dialog.locator('.santa__people-list li')).toHaveCount(3);
+        await expect(dialog).toContainText('Участники: 2');
+        await dialog.getByLabel('Olga Petrova').check();
+        await dialog.getByRole('button', { name: 'Провести жеребьёвку' }).click();
+        await page.getByRole('alertdialog').getByRole('button').last().click();
+        await expect(dialog).toContainText('Жеребьёвка проведена · узнали 0 из 2');
+        expect(saved[0]).toMatchObject({ budget: '300 000 сум', exchangeOn: '2026-12-25' });
+        expect((saved[0] as { participants: unknown[] }).participants).toHaveLength(3);
+        await dialog.screenshot({ path: `${SHOTS}/santa-admin.png` });
+    });
+});
