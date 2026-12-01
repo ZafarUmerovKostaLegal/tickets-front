@@ -4,7 +4,6 @@ export const TIME_REPORT_PDF_ROWS_MID_CHUNK = 24;
 
 export const TIME_REPORT_PDF_ROWS_LAST_CHUNK = 16;
 
-const MIN_DENSE_MID_CHUNK = 6;
 const LAST_SLACK = 3;
 
 function textLines(text: string, charsPerLine: number): number {
@@ -69,18 +68,10 @@ export function splitDetailRowsForPagedTimeReport(
             break;
         }
 
-        let take = Math.min(MID, Math.max(0, remaining - LAST));
-        while (take > 1 && unitSum(units, i, take) > MID)
-            take -= 1;
-        if (take < 1) {
-            take = 1;
-            while (i + take < n && unitSum(units, i, take + 1) <= MID)
-                take += 1;
-        }
-        if (take > 0 && take < MIN_DENSE_MID_CHUNK && remainingUnits <= lastBudget) {
-            chunks.push(trimmed.slice(i));
-            break;
-        }
+        let take = 0;
+        while (take < remaining - 1 && unitSum(units, i, take + 1) <= MID)
+            take += 1;
+        take = Math.max(1, take);
 
         chunks.push(trimmed.slice(i, i + take));
         i += take;

@@ -47,7 +47,7 @@ type Status = { text: string; kind: '' | 'ok' | 'error' } | null;
 const HUB_ORIGIN = window.location.origin;
 const UI_KEY = 'kosta.addin.ui';
 
-type UiState = { tab: Tab; expanded: string[]; hideClosed: boolean; showHidden?: boolean };
+type UiState = { tab: Tab; expanded: string[]; showHidden?: boolean };
 
 function readUi(): UiState {
   try {
@@ -55,11 +55,10 @@ function readUi(): UiState {
     return {
       tab: raw.tab === 'search' || raw.tab === 'saved' ? raw.tab : 'tree',
       expanded: Array.isArray(raw.expanded) ? raw.expanded.filter((x) => typeof x === 'string').slice(0, 200) : [],
-      hideClosed: raw.hideClosed !== false,
       showHidden: raw.showHidden === true,
     };
   } catch {
-    return { tab: 'tree', expanded: [], hideClosed: true };
+    return { tab: 'tree', expanded: [] };
   }
 }
 
@@ -110,7 +109,6 @@ export function App({ host }: { host: Office.HostType | null }) {
   const ui = useRef(readUi());
   const [tab, setTab] = useState<Tab>(ui.current.tab);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(ui.current.expanded));
-  const [hideClosed, setHideClosed] = useState(ui.current.hideClosed);
   const [showHidden, setShowHidden] = useState(Boolean(ui.current.showHidden));
   const [hidden, setHidden] = useState(() => ({ clients: getSettings().hiddenClients, matters: getSettings().hiddenMatters }));
   const hiddenSets = useMemo(() => ({ clients: new Set(hidden.clients), matters: new Set(hidden.matters) }), [hidden]);
@@ -169,8 +167,8 @@ export function App({ host }: { host: Office.HostType | null }) {
   const compose = item?.mode === 'compose';
 
   useEffect(() => {
-    writeUi({ tab, expanded: [...expanded], hideClosed, showHidden });
-  }, [tab, expanded, hideClosed, showHidden]);
+    writeUi({ tab, expanded: [...expanded], showHidden });
+  }, [tab, expanded, showHidden]);
 
   const profileId = profile?.id ?? null;
   useEffect(() => {
@@ -726,7 +724,7 @@ export function App({ host }: { host: Office.HostType | null }) {
         }} />
     );
 
-  const filtered = filterClients(clients, filter, { hideClosed, hiddenClients: hiddenSets.clients, hiddenMatters: hiddenSets.matters, showHidden });
+  const filtered = filterClients(clients, filter, { hideClosed: true, hiddenClients: hiddenSets.clients, hiddenMatters: hiddenSets.matters, showHidden });
   const hiddenCount = hidden.clients.length + hidden.matters.length;
   const selectedKey = target ? locationKey(target) : null;
   const favoriteSet = new Set([
@@ -846,10 +844,6 @@ export function App({ host }: { host: Office.HostType | null }) {
               />
               {filter ? <button type="button" className="kf-iconbtn" aria-label="Очистить" onClick={() => setFilter('')}><Icon name="close" size={13} /></button> : null}
             </div>
-            <label className="kf-check kf-check--small">
-              <input type="checkbox" checked={!hideClosed} onChange={(event) => setHideClosed(!event.target.checked)} />
-              Показывать закрытые matters
-            </label>
             {hiddenCount ? (
               <label className="kf-check kf-check--small">
                 <input type="checkbox" checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} />

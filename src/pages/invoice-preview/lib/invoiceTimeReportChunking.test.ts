@@ -38,10 +38,11 @@ describe('splitDetailRowsForPagedTimeReport', () => {
         expect(over[over.length - 1]).toBeLessThanOrEqual(TIME_REPORT_PDF_ROWS_LAST_CHUNK + 5);
     });
 
-    it('keeps the summary page within capacity and mid pages dense', () => {
+    it('fills pages to capacity instead of leaving them half empty', () => {
         expect(chunkSizes(19)).toEqual([19]);
-        expect(chunkSizes(24)).toEqual([8, 16]);
-        expect(chunkSizes(25)).toEqual([9, 16]);
+        expect(chunkSizes(24)).toEqual([23, 1]);
+        expect(chunkSizes(25)).toEqual([24, 1]);
+        expect(chunkSizes(40)).toEqual([24, 16]);
     });
 
     it('respects mid-page capacity on longer reports', () => {
