@@ -28,6 +28,8 @@ type Props = {
   selectedKey: string | null;
   dropKey: string | null;
   favorites: ReadonlySet<string>;
+  hidden?: { clients: ReadonlySet<string>; matters: ReadonlySet<string> };
+  onHide?: (kind: 'client' | 'matter', id: string, hide: boolean) => void;
   onSelect: (location: Location) => void;
   onFavorite: (kind: 'matter' | 'folder', id: string, matterId: string, on: boolean) => void;
   onCreateFolder: (matterId: string, parentId: string | null, name: string) => Promise<void>;
@@ -231,11 +233,13 @@ export function FolderTree(props: Props) {
     const selected = props.selectedKey === lkey;
     const writable = canWrite(matter);
     const favorite = props.favorites.has(`matter:${matter.id}`);
+    const matterHidden = Boolean(props.hidden?.matters.has(matter.id));
+    const dimmed = matterHidden || Boolean(props.hidden?.clients.has(client.id));
     const dropping = props.dropKey === lkey || nativeDrop === lkey;
     return (
       <li key={matter.id} role="none">
         <div
-          className={`kf-tree__row kf-tree__row--matter${selected ? ' is-selected' : ''}${dropping ? ' is-drop' : ''}${matter.closed ? ' is-closed' : ''}`}
+          className={`kf-tree__row kf-tree__row--matter${selected ? ' is-selected' : ''}${dropping ? ' is-drop' : ''}${matter.closed ? ' is-closed' : ''}${dimmed ? ' is-hidden' : ''}`}
           style={{ paddingLeft: '18px' }}
           data-drop-matter={writable ? matter.id : undefined}
           {...dropHandlers(location, writable)}
@@ -279,6 +283,17 @@ export function FolderTree(props: Props) {
             >
               <Icon name={favorite ? 'starOn' : 'star'} size={14} />
             </button>
+            {props.onHide ? (
+              <button
+                type="button"
+                className={`kf-iconbtn${matterHidden ? ' is-on' : ''}`}
+                title={matterHidden ? 'Вернуть в список' : 'Скрыть из списка'}
+                aria-label={matterHidden ? `Вернуть matter «${matter.name}» в список` : `Скрыть matter «${matter.name}»`}
+                onClick={() => props.onHide!('matter', matter.id, !matterHidden)}
+              >
+                <Icon name={matterHidden ? 'eye' : 'eyeOff'} size={14} />
+              </button>
+            ) : null}
           </span>
         </div>
         {open ? (
@@ -305,9 +320,10 @@ export function FolderTree(props: Props) {
       {props.clients.map((client) => {
         const key = `c:${client.id}`;
         const open = props.autoExpand || props.expanded.has(key);
+        const clientHidden = Boolean(props.hidden?.clients.has(client.id));
         return (
           <li key={client.id} role="none">
-            <div className="kf-tree__row kf-tree__row--client">
+            <div className={`kf-tree__row kf-tree__row--client${clientHidden ? ' is-hidden' : ''}`}>
               <button type="button" className="kf-tree__twist" aria-label={open ? 'Свернуть клиента' : 'Развернуть клиента'} aria-expanded={open} onClick={() => props.onToggle(key)}>
                 <Icon name="chevron" size={12} className={open ? 'is-open' : ''} />
               </button>
@@ -316,6 +332,19 @@ export function FolderTree(props: Props) {
                 <span className="kf-tree__name">{client.name}</span>
                 <span className="kf-tree__count">{client.matters.length}</span>
               </button>
+              {props.onHide ? (
+                <span className="kf-tree__tools">
+                  <button
+                    type="button"
+                    className={`kf-iconbtn${clientHidden ? ' is-on' : ''}`}
+                    title={clientHidden ? 'Вернуть клиента в список' : 'Скрыть клиента со всеми matters'}
+                    aria-label={clientHidden ? `Вернуть клиента «${client.name}» в список` : `Скрыть клиента «${client.name}»`}
+                    onClick={() => props.onHide!('client', client.id, !clientHidden)}
+                  >
+                    <Icon name={clientHidden ? 'eye' : 'eyeOff'} size={14} />
+                  </button>
+                </span>
+              ) : null}
             </div>
             {open ? <ul role="group" className="kf-tree__group">{client.matters.map((matter) => renderMatter(client, matter))}</ul> : null}
           </li>

@@ -51,7 +51,7 @@ export function isOwnMatter(matter: ClientNode['matters'][number]): boolean {
 export function filterClients(
   clients: readonly ClientNode[],
   query: string,
-  options: { hideClosed?: boolean } = {},
+  options: { hideClosed?: boolean; hiddenClients?: ReadonlySet<string>; hiddenMatters?: ReadonlySet<string>; showHidden?: boolean } = {},
 ): ClientNode[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
   const out: ClientNode[] = [];
@@ -62,8 +62,10 @@ export function filterClients(
       && isOwnMatter(m)
     ));
     if (!words.length) {
-      if (matters.length)
-        out.push({ ...client, matters });
+      const clientHidden = Boolean(options.hiddenClients?.has(client.id));
+      const shown = options.showHidden ? matters : clientHidden ? [] : matters.filter((m) => !options.hiddenMatters?.has(m.id));
+      if (shown.length)
+        out.push({ ...client, matters: shown });
       continue;
     }
     const clientText = norm(client.name);

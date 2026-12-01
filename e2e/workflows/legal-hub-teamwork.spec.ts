@@ -54,6 +54,10 @@ function makeHub() {
             const task = tasks.find((row) => row.id === action[1])!;
             const body = request.postDataJSON() as { action: string; userId?: number; comment?: string };
             actions.push({ id: task.id, body });
+            if (body.action === 'approve' && task.id === 't3')
+                return json({ detail: 'Это действие сейчас недоступно для задачи' }, 409);
+            if (body.action === 'approve')
+                Object.assign(task, { boardColumn: 'done', approval: true });
             const kind = { take: 'taken', submit: 'submitted', approve: 'approved', return: 'returned', reassign: 'reassigned' }[body.action] ?? body.action;
             (history[task.id] ??= []).push({ id: `h${actions.length}`, kind, actor: 'Пётр Партнёров', text: '', createdAt: NOW });
             if (body.action === 'take')
@@ -119,6 +123,36 @@ test.describe('@e2e Legal Hub: командная работа', () => {
             { action: 'take' },
             { action: 'submit', userId: 11 },
         ]);
+    });
+
+    test('карточку можно перетащить в «Утверждено» — это «Принять работу»', async ({ page, loginAs }) => {
+        await page.addInitScript(() => {
+            try {
+                localStorage.setItem('lh-board-view', 'board');
+            }
+            catch {
+            }
+        });
+        await loginAs('partner');
+        const hub = await openHub(page);
+        const done = page.locator('.lh-my__col[data-col="done"]');
+        const card = (title: string) => page.locator('.lh-my__card', { hasText: title });
+        await expect(card('Board minutes')).toBeVisible({ timeout: 30_000 });
+        await expect(done).toBeVisible();
+        if (await done.evaluate((el) => el.classList.contains('is-folded')))
+            await done.locator('.lh-my__fold-spine').click();
+        await expect(done).not.toHaveClass(/is-folded/);
+
+        await card('Board minutes').dragTo(done);
+        await expect(done.locator('.lh-my__card', { hasText: 'Board minutes' })).toBeVisible();
+        await expect(page.getByText('Работа принята — задача в «Утверждено»')).toBeVisible();
+        expect(hub.actions).toEqual([{ id: 't2', body: { action: 'approve' } }]);
+        await expect(done.locator('.lh-my__card', { hasText: 'Board minutes' })).toHaveAttribute('draggable', 'false');
+
+        await card('Lease memo').dragTo(done);
+        await expect(page.getByText(/Не удалось утвердить задачу/)).toBeVisible();
+        await expect(page.locator('.lh-my__col[data-col="progress"]').locator('.lh-my__card', { hasText: 'Lease memo' })).toBeVisible();
+        await expect(done.locator('.lh-my__card', { hasText: 'Lease memo' })).toHaveCount(0);
     });
 
     test('карта проектов и статистика команды', async ({ page, loginAs }) => {

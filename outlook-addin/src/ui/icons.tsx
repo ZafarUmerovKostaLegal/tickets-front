@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 type IconName =
   | 'chevron' | 'folder' | 'folderOpen' | 'matter' | 'client' | 'star' | 'starOn' | 'plus' | 'search'
   | 'refresh' | 'settings' | 'check' | 'mail' | 'thread' | 'clip' | 'open' | 'close' | 'link' | 'doc'
-  | 'spark' | 'clock' | 'pin' | 'back' | 'upload' | 'logout' | 'rule' | 'trash';
+  | 'spark' | 'clock' | 'pin' | 'back' | 'upload' | 'logout' | 'rule' | 'trash' | 'eye' | 'eyeOff';
 
 const PATHS: Record<IconName, ReactElement> = {
   chevron: <path d="M6 4l4 4-4 4" />,
@@ -32,6 +32,8 @@ const PATHS: Record<IconName, ReactElement> = {
   upload: <path d="M8 11V3M4.5 6.5L8 3l3.5 3.5M3 13h10" />,
   logout: <path d="M6 13.5H3.5a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1H6M10.5 11l3-3-3-3M13.5 8H6" />,
   rule: <path d="M3 4h10M3 8h6M3 12h4M11 10l1.5 1.5L15 9" />,
+  eye: <><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z" /><circle cx="8" cy="8" r="1.8" /></>,
+  eyeOff: <><path d="M2.5 2.5l11 11M6.6 3.7A6.6 6.6 0 0 1 8 3.5c4.1 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.9 2.4M10.4 11.9A6 6 0 0 1 8 12.5C3.9 12.5 1.5 8 1.5 8a11.3 11.3 0 0 1 2.6-3.1" /><path d="M6.7 6.7a1.8 1.8 0 0 0 2.6 2.6" /></>,
   trash: <path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5a1 1 0 0 0 1 .9h3.8a1 1 0 0 0 1-.9l.6-8.5" />,
 };
 

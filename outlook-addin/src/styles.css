@@ -1092,3 +1092,8 @@ body[data-theme='dark'] .kf-hint__pop { box-shadow: 0 12px 28px rgba(0, 0, 0, 0.
 }
 
 .kf-filed__row:disabled { cursor: default; opacity: 1; }
+
+.kf-tree__row.is-hidden > .kf-tree__label,
+.kf-tree__row.is-hidden > .kf-tree__twist {
+  opacity: 0.5;
+}

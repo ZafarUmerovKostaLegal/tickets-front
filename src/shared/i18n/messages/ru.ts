@@ -507,7 +507,10 @@ export const ruMessages: Messages = {
         cardWorkflow: 'Проверка и согласование…',
         cardMenuAria: 'Действия с карточкой',
         cardMoveFailed: 'Не удалось переместить задачу — карточка возвращена на место',
-        cardMoveLocked: 'На проверку и в «Утверждено» задачи попадают через действия в карточке',
+        cardMoveLocked: 'На проверку задачи попадают через действия в карточке',
+        cardApproved: 'Работа принята — задача в «Утверждено»',
+        cardDoneLocked: 'Утверждённую задачу возвращают на доработку из карточки — с комментарием',
+        cardApproveDenied: 'Не удалось утвердить задачу — карточка возвращена.',
         boardResetColumns: 'Стандартный порядок колонок',
         stripTitle: 'Этап проекта',
         stripOpenMap: 'Все проекты на карте',
@@ -1793,6 +1796,9 @@ export type Messages = {
         cardMenuAria: string;
         cardMoveFailed: string;
         cardMoveLocked: string;
+        cardApproved: string;
+        cardDoneLocked: string;
+        cardApproveDenied: string;
         boardResetColumns: string;
         stripTitle: string;
         stripOpenMap: string;

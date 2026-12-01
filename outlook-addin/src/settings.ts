@@ -31,6 +31,8 @@ export type AddinSettings = {
   pinTipDismissed: boolean;
   collapsed: boolean;
   recentTargets: RecentTarget[];
+  hiddenClients: string[];
+  hiddenMatters: string[];
 };
 
 const KEY = 'kosta.file.addin.settings';
@@ -54,9 +56,27 @@ const defaults: AddinSettings = {
   pinTipDismissed: false,
   collapsed: false,
   recentTargets: [],
+  hiddenClients: [],
+  hiddenMatters: [],
 };
 
 export const MAX_RECENT_TARGETS = 12;
+
+export const MAX_HIDDEN = 500;
+
+export function normalizeHiddenIds(value: unknown): string[] {
+  if (!Array.isArray(value))
+    return [];
+  const out = new Set<string>();
+  for (const item of value) {
+    const id = typeof item === 'string' ? item.trim() : '';
+    if (id && id.length <= 100)
+      out.add(id);
+    if (out.size >= MAX_HIDDEN)
+      break;
+  }
+  return [...out];
+}
 
 export function isAllowedApiBase(value: string): boolean {
   try {
@@ -169,6 +189,8 @@ export function parseSettings(raw: unknown, fallback: AddinSettings = defaults):
     pinTipDismissed: typeof parsed.pinTipDismissed === 'boolean' ? parsed.pinTipDismissed : fallback.pinTipDismissed,
     collapsed: typeof parsed.collapsed === 'boolean' ? parsed.collapsed : fallback.collapsed,
     recentTargets: Array.isArray(parsed.recentTargets) ? normalizeRecentTargets(parsed.recentTargets) : fallback.recentTargets,
+    hiddenClients: Array.isArray(parsed.hiddenClients) ? normalizeHiddenIds(parsed.hiddenClients) : fallback.hiddenClients,
+    hiddenMatters: Array.isArray(parsed.hiddenMatters) ? normalizeHiddenIds(parsed.hiddenMatters) : fallback.hiddenMatters,
   };
 }
 

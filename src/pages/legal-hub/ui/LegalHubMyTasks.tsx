@@ -5,7 +5,7 @@ import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
 import { DatePicker, SearchableSelect, showToast } from '@shared/ui';
 import { ProjectStageStrip } from './LegalHubProjectMap';
-import type { ProjectStage } from './legalHubTeamApi';
+import { runTaskAction, type ProjectStage } from './legalHubTeamApi';
 import { useSetLegalHubChrome } from './legalHubChrome';
 import { LegalHubTaskDrawer } from './LegalHubTaskDrawer';
 import { dueText, legalHubSectionUrl } from './legalHubShared';
@@ -45,7 +45,7 @@ export type MineTask = HubTask & {
 };
 
 const COLUMNS: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'associate', 'partner', 'changes', 'done'];
-const DROPPABLE: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'changes'];
+const DROPPABLE: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'changes', 'done'];
 const LOCKED: BoardColumn[] = ['associate', 'partner'];
 const QUICK_ADD: BoardColumn[] = ['todo', 'progress'];
 
@@ -605,6 +605,14 @@ export function LegalHubMyTasks({
         };
     };
     const moveTask = (id: string, column: string, remember = true) => {
+        const source = latest.current.find((task) => task.id === id);
+        if (remember && source && columnOf(source) === 'done' && column !== 'done') {
+            showToast({ message: t('legalHub.cardDoneLocked') });
+            setDragging(null);
+            setCardMenu(null);
+            setOpenId(id);
+            return;
+        }
         if (isBuiltin(column) && !DROPPABLE.includes(column)) {
             showToast({ message: t('legalHub.cardMoveLocked') });
             setDragging(null);
@@ -633,6 +641,22 @@ export function LegalHubMyTasks({
             return;
         const builtin = isBuiltin(column);
         const previous = before as MineTask | null;
+        if (column === 'done') {
+            moveHistory.current.delete(id);
+            void runTaskAction(id, 'approve').then(({ task }) => {
+                if (task)
+                    replaceTasks(latest.current.map((item) => item.id === id ? { ...item, ...task } : item));
+                showToast({ message: t('legalHub.cardApproved'), variant: 'success' });
+            }).catch((error: unknown) => {
+                if (previous)
+                    replaceTasks(latest.current.map((item) => item.id === id ? previous : item));
+                const reason = error instanceof Error && error.message ? error.message : '';
+                showToast({ message: `${t('legalHub.cardApproveDenied')}${reason ? ` ${reason}` : ''}`, variant: 'error' });
+            });
+            setDragging(null);
+            setCardMenu(null);
+            return;
+        }
         void patchLegalHubTask(id, {
             boardColumn: column,
             status: builtin ? statusOf(column) : undefined,
@@ -1385,7 +1409,7 @@ function BoardColumnView({ id, title, hint, review, cards, showProject, collapse
                             key={task.id}
                             task={task}
                             showProject={showProject}
-                            draggable={droppable && !columnDrag}
+                            draggable={droppable && !columnDrag && id !== 'done'}
                             lifting={dragging === task.id}
                             onDragStart={() => onDragStart(task.id)}
                             onDragEnd={onDragEnd}

@@ -47,7 +47,7 @@ type Status = { text: string; kind: '' | 'ok' | 'error' } | null;
 const HUB_ORIGIN = window.location.origin;
 const UI_KEY = 'kosta.addin.ui';
 
-type UiState = { tab: Tab; expanded: string[]; hideClosed: boolean };
+type UiState = { tab: Tab; expanded: string[]; hideClosed: boolean; showHidden?: boolean };
 
 function readUi(): UiState {
   try {
@@ -56,6 +56,7 @@ function readUi(): UiState {
       tab: raw.tab === 'search' || raw.tab === 'saved' ? raw.tab : 'tree',
       expanded: Array.isArray(raw.expanded) ? raw.expanded.filter((x) => typeof x === 'string').slice(0, 200) : [],
       hideClosed: raw.hideClosed !== false,
+      showHidden: raw.showHidden === true,
     };
   } catch {
     return { tab: 'tree', expanded: [], hideClosed: true };
@@ -110,6 +111,15 @@ export function App({ host }: { host: Office.HostType | null }) {
   const [tab, setTab] = useState<Tab>(ui.current.tab);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(ui.current.expanded));
   const [hideClosed, setHideClosed] = useState(ui.current.hideClosed);
+  const [showHidden, setShowHidden] = useState(Boolean(ui.current.showHidden));
+  const [hidden, setHidden] = useState(() => ({ clients: getSettings().hiddenClients, matters: getSettings().hiddenMatters }));
+  const hiddenSets = useMemo(() => ({ clients: new Set(hidden.clients), matters: new Set(hidden.matters) }), [hidden]);
+  const toggleHidden = (kind: 'client' | 'matter', id: string, hide: boolean) => {
+    const current = kind === 'client' ? getSettings().hiddenClients : getSettings().hiddenMatters;
+    const next = hide ? [...new Set([...current, id])] : current.filter((item) => item !== id);
+    const saved = saveSettings(kind === 'client' ? { hiddenClients: next } : { hiddenMatters: next });
+    setHidden({ clients: saved.hiddenClients, matters: saved.hiddenMatters });
+  };
   const [filter, setFilter] = useState('');
 
   const [clients, setClients] = useState<ClientNode[]>([]);
@@ -159,8 +169,8 @@ export function App({ host }: { host: Office.HostType | null }) {
   const compose = item?.mode === 'compose';
 
   useEffect(() => {
-    writeUi({ tab, expanded: [...expanded], hideClosed });
-  }, [tab, expanded, hideClosed]);
+    writeUi({ tab, expanded: [...expanded], hideClosed, showHidden });
+  }, [tab, expanded, hideClosed, showHidden]);
 
   const profileId = profile?.id ?? null;
   useEffect(() => {
@@ -171,6 +181,7 @@ export function App({ host }: { host: Office.HostType | null }) {
 
   const refreshSettings = useCallback(() => {
     setRecent(getSettings().recentTargets);
+    setHidden({ clients: getSettings().hiddenClients, matters: getSettings().hiddenMatters });
   }, []);
 
   const reloadRules = useCallback(async () => {
@@ -715,7 +726,8 @@ export function App({ host }: { host: Office.HostType | null }) {
         }} />
     );
 
-  const filtered = filterClients(clients, filter, { hideClosed });
+  const filtered = filterClients(clients, filter, { hideClosed, hiddenClients: hiddenSets.clients, hiddenMatters: hiddenSets.matters, showHidden });
+  const hiddenCount = hidden.clients.length + hidden.matters.length;
   const selectedKey = target ? locationKey(target) : null;
   const favoriteSet = new Set([
     ...favorites.matters.map((m) => `matter:${m.id}`),
@@ -838,6 +850,12 @@ export function App({ host }: { host: Office.HostType | null }) {
               <input type="checkbox" checked={!hideClosed} onChange={(event) => setHideClosed(!event.target.checked)} />
               Показывать закрытые matters
             </label>
+            {hiddenCount ? (
+              <label className="kf-check kf-check--small">
+                <input type="checkbox" checked={showHidden} onChange={(event) => setShowHidden(event.target.checked)} />
+                Показывать скрытые ({hiddenCount})
+              </label>
+            ) : null}
             {clients.length && !filtered.length && !filter.trim() ? (
               <p className="kf-empty">У вас пока нет доступных matters. Попросите партнёра добавить вас в команду проекта.</p>
             ) : null}
@@ -853,6 +871,8 @@ export function App({ host }: { host: Office.HostType | null }) {
                 selectedKey={selectedKey}
                 dropKey={dropKey}
                 favorites={favoriteSet}
+                hidden={hiddenSets}
+                onHide={toggleHidden}
                 onSelect={pick}
                 onFavorite={(kind, id, matterId, on) => void toggleFavorite(kind, id, matterId, on)}
                 onCreateFolder={createFolderIn}

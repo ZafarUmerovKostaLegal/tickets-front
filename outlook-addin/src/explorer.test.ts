@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ClientNode, Filing, Suggestion } from './api';
 import { buildFolderTree, filedElsewhere, filedSummary, filterClients, folderPath, mergeSuggestions, reasonLabel } from './explorer';
 import { hubDocumentUrl, locationLabel, messageFileName } from './naming';
-import { normalizeRecentTargets } from './settings';
+import { normalizeRecentTargets, parseSettings } from './settings';
 
 const folders = [
   { id: 'b', parentId: null, name: 'Correspondence', documents: 0 },
@@ -51,6 +51,22 @@ describe('filterClients', () => {
 
   it('treats ё as е and searches client names', () => {
     expect(filterClients(clients, 'елка').map((c) => c.id)).toEqual(['c2']);
+  });
+
+  it('прячет скрытых клиентов и matters, но поиск их находит', () => {
+    const hidden = { hiddenClients: new Set(['c2']), hiddenMatters: new Set(['m1']) };
+    expect(filterClients(clients, '', hidden).map((c) => [c.id, c.matters.map((m) => m.id)])).toEqual([['c1', ['m2']]]);
+    expect(filterClients(clients, '', { ...hidden, hideClosed: true })).toEqual([]);
+    expect(filterClients(clients, '', { ...hidden, showHidden: true }).map((c) => c.id)).toEqual(['c1', 'c2']);
+    expect(filterClients(clients, 'аренда', hidden).map((c) => c.id)).toEqual(['c2']);
+  });
+});
+
+describe('скрытые в настройках', () => {
+  it('сохраняются без дублей и мусора', () => {
+    const parsed = parseSettings({ hiddenClients: ['c1', 'c1', ' c2 ', 5, ''], hiddenMatters: 'x' });
+    expect(parsed.hiddenClients).toEqual(['c1', 'c2']);
+    expect(parsed.hiddenMatters).toEqual([]);
   });
 });
 
