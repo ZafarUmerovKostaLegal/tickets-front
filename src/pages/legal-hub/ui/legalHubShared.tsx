@@ -5,7 +5,7 @@ import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
 import { MOCK_DONE_IDS, TASK_PROJECTS, type HubTask } from './legalHubTasks';
 
-export type LegalHubNavId = 'myTasks' | 'reviewQueue' | 'projects' | 'allTeam';
+export type LegalHubNavId = 'myTasks' | 'reviewQueue' | 'projects' | 'allTeam' | 'daily';
 
 export function legalHubSectionUrl(section: LegalHubNavId): string {
     return section === 'myTasks' ? routes.legalHub : `${routes.legalHub}?view=${section}`;

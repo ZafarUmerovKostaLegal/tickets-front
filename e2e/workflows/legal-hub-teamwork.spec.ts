@@ -71,6 +71,16 @@ function makeHub() {
             return json(detail(tasks.find((row) => row.id === one[1])!));
         if (path === '/tasks')
             return json({ items: tasks.map((task) => ({ ...task, priority: 'normal', createdAt: NOW, updatedAt: NOW })) });
+        if (path === '/daily') {
+            return json({ date: url.searchParams.get('date'), people: [
+                { userId: ME, name: 'Пётр Партнёров', events: [] },
+                { userId: 11, name: 'Анна Юрист', events: [
+                    { id: 'e1', kind: 'taken', text: '', at: '2026-11-18T05:10:00Z', taskId: 't1', taskTitle: 'SPA review', projectLabel: 'Project Falcon' },
+                    { id: 'e2', kind: 'comment', text: 'Отправила клиенту комментарии по разделу 4', at: '2026-11-18T09:40:00Z', taskId: 't1', taskTitle: 'SPA review', projectLabel: 'Project Falcon' },
+                ] },
+                { userId: 12, name: 'Иван Младший', events: [] },
+            ] });
+        }
         if (path === '/summary')
             return json({ mine: tasks.length, review: 0, team: tasks.length });
         if (path.startsWith('/board'))
@@ -169,6 +179,33 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(table.locator('tbody tr:not(.lh-tasks__group)')).toHaveCount(1);
         await page.screenshot({ path: 'test-results/legal-hub-team-details.png', fullPage: true });
     });
+
+    for (const width of [1440, 390]) {
+        test(`дневная статистика команды (${width}px)`, async ({ page, loginAs }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await loginAs('partner');
+            await page.route('**/api/v1/time-tracking/teams/mine/daily**', (route) => route.fulfill({ json: { people: [
+                { authUserId: 11, entries: [
+                    { id: 'te1', hours: 2.5, projectName: 'Project Falcon', clientName: 'Acme LLC', taskName: 'Drafting', description: 'Подготовка SPA, раздел 4 — гарантии и заверения' },
+                    { id: 'te2', hours: 0.75, projectName: 'Warehouse lease', clientName: 'Beta', taskName: 'Calls', description: 'Звонок с арендодателем' },
+                ] },
+                { authUserId: ME, entries: [{ id: 'te3', hours: 1, projectName: 'Project Falcon', clientName: 'Acme LLC', taskName: 'Review', description: 'Проверка SPA' }] },
+            ] } }));
+            await openHub(page, '/legal-hub?view=daily');
+            const anna = page.getByRole('article', { name: 'Анна Юрист' });
+            await expect(anna).toBeVisible({ timeout: 30_000 });
+            await expect(anna).toContainText('3.25 ч');
+            await expect(anna).toContainText('Принята в работу');
+            await expect(anna).toContainText('Отправила клиенту комментарии по разделу 4');
+            await expect(page.getByRole('article', { name: 'Пётр Партнёров' })).toContainText('1.00 ч');
+            await expect(page.getByRole('region', { name: 'Без активности' })).toContainText('Иван Младший');
+            await expect(page.locator('.lh-daily__totals')).toContainText('Активных сотрудников: 2 · 4.25 ч · действий: 2');
+            expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+            await page.screenshot({ path: `test-results/legal-hub-daily-${width}.png`, fullPage: true });
+            await page.getByRole('button', { name: 'Предыдущий день' }).click();
+            await expect(page.getByRole('button', { name: 'Сегодня', exact: true })).toBeVisible();
+        });
+    }
 
     test('карта проектов и статистика команды', async ({ page, loginAs }) => {
         await loginAs('partner');

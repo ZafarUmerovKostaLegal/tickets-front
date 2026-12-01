@@ -30,6 +30,8 @@ import {
 } from './legalHubProjectDisplay';
 import './LegalHubPage.css';
 import './LegalHubTeamwork.css';
+import { LegalHubDailyActivity } from './LegalHubDailyActivity';
+import { LEGAL_HUB_ASSOCIATE_RANK } from './legalHubRank';
 import './LegalHubBoard.css';
 import './LegalHubSidebar.css';
 
@@ -109,6 +111,16 @@ function IconMap() {
             <path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1Z" fill="currentColor" fillOpacity={0.35} />
             <path d="m15.6 8.4-2.1 5.1-5.1 2.1 2.1-5.1Z" />
             <path d="M12 3.5v1.6M12 18.9v1.6M3.5 12h1.6M18.9 12h1.6" />
+        </Svg>
+    );
+}
+
+function IconDaily() {
+    return (
+        <Svg>
+            <rect x="3.5" y="5" width="17" height="15" rx="2.5" {...DUO} />
+            <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+            <path d="M3.5 9.5h17M8 3v4M16 3v4M8 13.5h3M8 16.5h6" />
         </Svg>
     );
 }
@@ -233,10 +245,11 @@ const SECTION_HINT: Record<LegalHubNavId, TranslationKey> = {
     reviewQueue: 'legalHub.queueHint',
     projects: 'legalHub.projectsHint',
     allTeam: 'legalHub.teamHint',
+    daily: 'legalHub.dailyHint',
 };
 
 function parseSection(value: unknown): LegalHubNavId | null {
-    if (value === 'myTasks' || value === 'reviewQueue' || value === 'projects' || value === 'allTeam')
+    if (value === 'myTasks' || value === 'reviewQueue' || value === 'projects' || value === 'allTeam' || value === 'daily')
         return value;
     return null;
 }
@@ -249,7 +262,8 @@ function sectionFromState(state: unknown): LegalHubNavId | null {
 
 function LegalHubPageBody() {
     const { t } = useI18n();
-    const { people, memberIds, projects, userId, viewAs, setViewAsId } = useLegalHubView();
+    const { people, memberIds, projects, userId, viewAs, setViewAsId, me } = useLegalHubView();
+    const canSeeDaily = me != null && me.rank <= LEGAL_HUB_ASSOCIATE_RANK;
     const actorId = viewAs?.id ?? userId;
     const canOpenProject = useCallback((id: string) => {
         const project = projects.find((row) => row.id === id);
@@ -362,6 +376,8 @@ function LegalHubPageBody() {
             ? 'legalHub.projects'
             : navSection === 'allTeam'
                 ? 'legalHub.allTeam'
+                : navSection === 'daily'
+                    ? 'legalHub.daily'
                 : 'legalHub.myTasks';
     const viewedTasks = useMemo(
         () => (viewAs == null ? null : tasksForMember(viewAs.id, memberIds)),
@@ -965,6 +981,21 @@ function LegalHubPageBody() {
                                             <span className="lh-side__item-label">{t('legalHub.allTeam')}</span>
                                         </button>
                                     </li>
+                                    {canSeeDaily ? (
+                                        <li>
+                                            <button
+                                                type="button"
+                                                className={`lh-side__item${navSection === 'daily' ? ' lh-side__item--active' : ''}`}
+                                                aria-current={navSection === 'daily' ? 'page' : undefined}
+                                                onClick={() => openSection('daily')}
+                                            >
+                                                <span className="lh-side__item-icon lh-side__tile" aria-hidden>
+                                                    <IconDaily />
+                                                </span>
+                                                <span className="lh-side__item-label">{t('legalHub.daily')}</span>
+                                            </button>
+                                        </li>
+                                    ) : null}
                                 </ul>
                             </nav>
                             <div className="lh-side__foot">
@@ -1182,6 +1213,7 @@ function LegalHubPageBody() {
                                     </div>
                                 ) : null}
                                 {section === 'allTeam' ? <LegalHubTeamBoard query={query} view={teamView} onViewChange={changeTeamView} /> : null}
+                                {section === 'daily' && canSeeDaily ? <LegalHubDailyActivity query={query} /> : null}
                             </HeadActionsContext.Provider>
                         )}
                     </main>

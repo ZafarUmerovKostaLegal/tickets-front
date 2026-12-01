@@ -516,6 +516,23 @@ export const ruMessages: Messages = {
         stripOpenMap: 'Все проекты на карте',
         boardShowArchive: 'Архив',
         teamHint: 'Загрузка, статусы и задачи каждого сотрудника',
+        daily: 'Дневная статистика',
+        dailyHint: 'Что делал каждый сотрудник команды в выбранный день',
+        dailyPrev: 'Предыдущий день',
+        dailyNext: 'Следующий день',
+        dailyToday: 'Сегодня',
+        dailyTime: 'Учёт времени',
+        dailyTasks: 'Задачи Legal Hub',
+        dailyNoTime: 'Время не внесено',
+        dailyNoTasks: 'Действий с задачами нет',
+        dailyIdle: 'Без активности',
+        dailyHours: '{hours} ч',
+        dailyActions: 'Действий: {count}',
+        dailyTotals: 'Активных сотрудников: {people} · {hours} ч · действий: {events}',
+        dailyEmpty: 'В ваших командах нет сотрудников для просмотра.',
+        dailyError: 'Не удалось загрузить статистику за день.',
+        dailyTimeDenied: 'Учёт времени недоступен — показаны только задачи.',
+        dailyBillable: 'оплачиваемое',
         viewAsBanner: 'Вы смотрите данные: {name}',
         viewAsReset: 'Вернуться к моим',
         navBadgeMyTasks: 'Требуют внимания: {count}',
@@ -1804,6 +1821,23 @@ export type Messages = {
         stripOpenMap: string;
         boardShowArchive: string;
         teamHint: string;
+        daily: string;
+        dailyHint: string;
+        dailyPrev: string;
+        dailyNext: string;
+        dailyToday: string;
+        dailyTime: string;
+        dailyTasks: string;
+        dailyNoTime: string;
+        dailyNoTasks: string;
+        dailyIdle: string;
+        dailyHours: string;
+        dailyActions: string;
+        dailyTotals: string;
+        dailyEmpty: string;
+        dailyError: string;
+        dailyTimeDenied: string;
+        dailyBillable: string;
         viewAsBanner: string;
         viewAsReset: string;
         navBadgeMyTasks: string;
