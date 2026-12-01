@@ -1009,3 +1009,169 @@
   .tt-inv-custom-billed__remove,
   .tt-inv-custom-billed__remove-spacer { grid-area: remove; align-self: start; margin-top: 1.35rem; }
 }
+
+.tt-inv-combined__split {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--app-surface-soft, #f8fafc);
+}
+
+.tt-inv-combined__split .tt-inv-combined__pick-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tt-inv-combined__split-list {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tt-inv-combined__split-list li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr) 6.5rem 8.5rem 2rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tt-inv-combined__split-no {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-accent, #4f46e5) 12%, transparent);
+  color: var(--app-accent, #4f46e5);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.tt-inv-combined__split-who {
+  min-width: 0;
+}
+
+.tt-inv-combined__split-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--app-text, #0f172a);
+  overflow-wrap: anywhere;
+}
+
+.tt-inv-combined__split-main small {
+  color: var(--app-muted, #64748b);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+.tt-inv-combined__split-pct {
+  position: relative;
+  display: block;
+}
+
+.tt-inv-combined__split-pct .tt-inv-dialog__control {
+  width: 100%;
+  padding-right: 1.6rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tt-inv-combined__split-pct span {
+  position: absolute;
+  top: 50%;
+  right: 0.6rem;
+  transform: translateY(-50%);
+  color: var(--app-muted, #64748b);
+  font-size: 0.82rem;
+  pointer-events: none;
+}
+
+.tt-inv-combined__split-sum {
+  text-align: right;
+  font-size: 0.86rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text, #0f172a);
+  white-space: nowrap;
+}
+
+.tt-inv-combined__split .tt-inv-combined__split-del {
+  width: 2rem;
+  height: 2rem;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--app-muted, #64748b);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .tt-inv-combined__split button.tt-inv-combined__split-del:hover {
+    border-color: var(--app-border, #e2e8f0);
+    color: var(--app-error, #dc2626);
+  }
+}
+
+.tt-inv-combined__split-error {
+  margin: 0;
+  color: var(--app-error, #dc2626);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.tt-inv-combined__split-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  color: var(--app-muted, #64748b);
+  font-size: 0.75rem;
+}
+
+.tt-inv-combined__split-add .tt-inv-combined__link:disabled {
+  color: var(--app-muted, #64748b);
+  cursor: default;
+  opacity: 0.7;
+}
+
+@media (max-width: 640px) {
+  .tt-inv-combined__split-list li {
+    grid-template-columns: 1.5rem minmax(0, 1fr) 2rem;
+    row-gap: 0.35rem;
+  }
+
+  .tt-inv-combined__split-who {
+    grid-column: 2 / 3;
+  }
+
+  .tt-inv-combined__split-pct {
+    grid-column: 2 / 3;
+    grid-row: 2;
+    max-width: 8rem;
+  }
+
+  .tt-inv-combined__split-sum {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    justify-self: end;
+  }
+
+  .tt-inv-combined__split-pct .tt-inv-dialog__control {
+    font-size: 16px;
+  }
+}

@@ -24,6 +24,11 @@ import {
     buildCombinedShares,
     withProjectCurrencyExpenseAmounts,
     formatCombinedShareNote,
+    equalPayerPercents,
+    formatPayerSplitNote,
+    MAX_SPLIT_PAYERS,
+    payerSplitProblem,
+    splitAmountByPercents,
     loadCombinedInvoiceTemplates,
     saveCombinedInvoiceTemplates,
     type CombinedAllocation,
@@ -41,7 +46,7 @@ import {
 type Props = {
     clients: TimeManagerClientRow[];
     projects: TimeManagerClientProjectRow[];
-    onCreated: (invoiceId: string) => void;
+    onCreated: (invoiceId: string, splitInvoiceIds?: string[]) => void;
     onError: (message: string) => void;
 };
 
@@ -73,6 +78,8 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
     const [templateName, setTemplateName] = useState('');
     const [loadNote, setLoadNote] = useState<string | null>(null);
     const [skipPartnerConfirmation, setSkipPartnerConfirmation] = useState(false);
+    const [extraPayers, setExtraPayers] = useState<string[]>([]);
+    const [payerPercents, setPayerPercents] = useState<string[] | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -180,6 +187,31 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
     const totalHours = time.reduce((sum, line) => sum + (line.billableHours ?? line.hours), 0);
     const totalFees = time.reduce((sum, line) => sum + line.billableAmount, 0);
     const totalExp = shares.reduce((sum, share) => sum + share.expenses, 0);
+    const splitOn = extraPayers.length > 0;
+    const payerIds = [payerId, ...extraPayers];
+    const percentValues = payerPercents
+        ? payerIds.map((_, index) => Number(String(payerPercents[index] ?? '').replace(',', '.')))
+        : equalPayerPercents(payerIds.length);
+    const grandTotal = Math.round((totalFees + totalExp) * 100) / 100;
+    const payerAmounts = splitAmountByPercents(grandTotal, payerPercents ? percentValues : payerIds.map(() => 1));
+    const splitProblem = splitOn
+        ? payerSplitProblem(payerIds.map((clientId, index) => ({ clientId, percent: percentValues[index] ?? 0 })))
+        : null;
+    const addPayer = () => {
+        setExtraPayers((prev) => (prev.length + 1 >= MAX_SPLIT_PAYERS ? prev : [...prev, '']));
+        setPayerPercents(null);
+    };
+    const setExtraPayer = (index: number, clientId: string) => {
+        setExtraPayers((prev) => prev.map((id, i) => (i === index ? clientId : id)));
+    };
+    const removeExtraPayer = (index: number) => {
+        setExtraPayers((prev) => prev.filter((_, i) => i !== index));
+        setPayerPercents(null);
+    };
+    const setPayerPercent = (index: number, value: string) => {
+        const base = payerPercents ?? equalPayerPercents(payerIds.length).map(String);
+        setPayerPercents(payerIds.map((_, i) => (i === index ? value : (base[i] ?? ''))));
+    };
 
     useEffect(() => {
         if (payerId)
@@ -326,6 +358,7 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
             projectIds,
             allocation,
             feeTitle,
+            ...(splitOn ? { splitPayers: payerIds.map((clientId, index) => ({ clientId, percent: percentValues[index] ?? 0 })) } : {}),
         }];
         setTemplates(next);
         saveCombinedInvoiceTemplates(next);
@@ -342,6 +375,12 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
         setProjectIds(template.projectIds.filter((projectId) => projects.some((project) => project.id === projectId)));
         setAllocation(template.allocation);
         setFeeTitle(template.feeTitle);
+        const split = template.splitPayers ?? [];
+        setExtraPayers(split.slice(1).map((payer) => payer.clientId));
+        const equal = equalPayerPercents(split.length);
+        setPayerPercents(split.length > 1 && split.some((payer, index) => Math.abs(payer.percent - (equal[index] ?? 0)) > 0.011)
+            ? split.map((payer) => String(payer.percent))
+            : null);
     };
 
     const removeTemplate = () => {
@@ -362,6 +401,10 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
             onError('Сначала нажмите «Загрузить часы».');
             return;
         }
+        if (splitProblem) {
+            onError(splitProblem);
+            return;
+        }
         setBusy(true);
         try {
             for (const project of selectedProjects) {
@@ -376,8 +419,20 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
                     throw error;
                 }
             }
-            const billedTotal = Math.round((totalFees + totalExp) * 100) / 100;
+            const billedTotal = grandTotal;
             const shareNote = formatCombinedShareNote(shares);
+            const splitRows = splitOn
+                ? payerIds.map((clientId, index) => ({
+                    clientId,
+                    name: clientName.get(clientId) ?? clientId,
+                    percent: percentValues[index] ?? 0,
+                    amount: payerAmounts[index] ?? 0,
+                }))
+                : [];
+            const noteFor = (index: number) => (splitOn
+                ? `${formatPayerSplitNote({ payers: splitRows, index, total: billedTotal, currency })}\n\n${shareNote}`
+                : shareNote);
+            const allocationNote = allocation === 'equal' ? 'Equal split' : 'Hours split';
             const expenseDates = expenses
                 .map((line) => String(line.expenseDate ?? '').trim().slice(0, 10))
                 .filter(Boolean);
@@ -414,10 +469,11 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
                 partnerBillingPeriodTo: to,
                 timeEntryIds: time.map((line) => line.id),
                 expenseIds: expenses.map((line) => line.id),
-                billedAmount: billedTotal,
+                billedAmount: splitOn ? splitRows[0]!.amount : billedTotal,
+                billedIncludesExpenses: true,
                 serviceDescription: feeTitle.trim() || 'Fees for services under several projects',
-                clientNote: shareNote,
-                internalNote: `${allocation === 'equal' ? 'Equal split' : 'Hours split'}\n${shareNote}`,
+                clientNote: noteFor(0),
+                internalNote: `${allocationNote}\n${noteFor(0)}`,
                 taxPercent: 0,
                 tax2Percent: 0,
                 discountPercent: 0,
@@ -429,7 +485,42 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
                     combinedReport: snapshot,
                 },
             });
-            onCreated(created.id);
+            if (!splitOn) {
+                onCreated(created.id);
+                return;
+            }
+            const splitIds: string[] = [];
+            const failed: string[] = [];
+            for (const [index, row] of splitRows.entries()) {
+                if (index === 0)
+                    continue;
+                try {
+                    const part = await createInvoice({
+                        clientId: row.clientId,
+                        issueDate,
+                        dueDate,
+                        invoiceNumber: null,
+                        currency,
+                        billedAmount: row.amount,
+                        serviceDescription: feeTitle.trim() || 'Fees for services under several projects',
+                        clientNote: noteFor(index),
+                        internalNote: `${allocationNote}\nTime and expenses are closed by the invoice of ${splitRows[0]!.name}.\n${noteFor(index)}`,
+                        taxPercent: 0,
+                        tax2Percent: 0,
+                        discountPercent: 0,
+                    });
+                    await patchInvoice(part.id, {
+                        documentOverrides: { v: 1, reportLayout: 'combined', combinedReport: snapshot },
+                    });
+                    splitIds.push(part.id);
+                }
+                catch (error: unknown) {
+                    failed.push(`${row.name}: ${error instanceof Error ? error.message : 'ошибка'}`);
+                }
+            }
+            if (failed.length)
+                onError(`Счёт для ${splitRows[0]!.name} создан, но не все доли выставлены:\n${failed.join('\n')}\nСоздайте недостающие счета вручную на указанные суммы.`);
+            onCreated(created.id, splitIds);
         }
         catch (error: unknown) {
             const raw = error instanceof Error ? error.message : 'Не удалось создать черновик.';
@@ -500,6 +591,73 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
                         aria-labelledby="tt-inv-combined-template-lbl"
                     />
                 </div>
+            </div>
+            {splitOn ? (
+                <div className="tt-inv-combined__split" role="group" aria-labelledby="tt-inv-combined-split-lbl">
+                    <div className="tt-inv-combined__pick-label">
+                        <span id="tt-inv-combined-split-lbl" className="tt-inv-dialog__label">Разделить сумму между компаниями</span>
+                        <button type="button" className="tt-inv-combined__link" onClick={() => setPayerPercents(null)} disabled={!payerPercents}>Поровну</button>
+                    </div>
+                    <ol className="tt-inv-combined__split-list">
+                        {payerIds.map((clientId, index) => (
+                            <li key={index}>
+                                <span className="tt-inv-combined__split-no" aria-hidden>{index + 1}</span>
+                                <div className="tt-inv-combined__split-who">
+                                    {index === 0 ? (
+                                        <span className="tt-inv-combined__split-main">
+                                            {clientName.get(clientId) ?? 'Выберите плательщика выше'}
+                                            <small>Плательщик · закрывает часы и расходы</small>
+                                        </span>
+                                    ) : (
+                                        <SearchableSelect<TimeManagerClientRow>
+                                            className="tsp-srch tt-inv-dialog-searchable"
+                                            buttonClassName="tsp-srch__btn tt-inv-dialog-searchable__btn"
+                                            portalDropdown
+                                            portalZIndex={12050}
+                                            portalMinWidth={320}
+                                            placeholder="Выберите компанию"
+                                            emptyListText="Нет клиентов"
+                                            noMatchText="Клиент не найден"
+                                            value={clientId}
+                                            items={clients.filter((client) => client.id === clientId || !payerIds.includes(client.id))}
+                                            getOptionValue={(client) => client.id}
+                                            getOptionLabel={(client) => client.name}
+                                            getSearchText={(client) => client.name}
+                                            onSelect={(client) => setExtraPayer(index - 1, client.id)}
+                                            aria-label={`Компания ${index + 1}`}
+                                        />
+                                    )}
+                                </div>
+                                <label className="tt-inv-combined__split-pct">
+                                    <input
+                                        className="tt-inv-dialog__control"
+                                        inputMode="decimal"
+                                        value={payerPercents ? (payerPercents[index] ?? '') : String(percentValues[index] ?? '')}
+                                        onChange={(event) => setPayerPercent(index, event.target.value)}
+                                        aria-label={`Доля компании ${index + 1}, %`}
+                                    />
+                                    <span aria-hidden>%</span>
+                                </label>
+                                <span className="tt-inv-combined__split-sum">
+                                    {time.length + expenses.length > 0 ? `${currency} ${(payerAmounts[index] ?? 0).toFixed(2)}` : null}
+                                </span>
+                                {index > 0 ? (
+                                    <button type="button" className="tt-inv-combined__split-del" aria-label={`Убрать компанию ${index + 1}`} onClick={() => removeExtraPayer(index - 1)}>×</button>
+                                ) : <span className="tt-inv-combined__split-del" aria-hidden />}
+                            </li>
+                        ))}
+                    </ol>
+                    {splitProblem ? <p className="tt-inv-combined__split-error" role="alert">{splitProblem}</p> : null}
+                    <p className="tt-inv-combined__pick-hint">
+                        На каждую компанию — отдельный счёт на её долю с общим отчётом о времени. Часы и расходы закрываются счётом первого плательщика.
+                    </p>
+                </div>
+            ) : null}
+            <div className="tt-inv-combined__split-add">
+                <button type="button" className="tt-inv-combined__link" onClick={addPayer} disabled={!payerId || payerIds.length >= MAX_SPLIT_PAYERS}>
+                    + {splitOn ? 'Добавить компанию' : 'Разделить сумму между компаниями'}
+                </button>
+                {!payerId && !splitOn ? <span>Сначала выберите плательщика</span> : null}
             </div>
             <label className="tt-inv-dialog__field tt-inv-combined__block">
                 <span className="tt-inv-dialog__label">Заголовок услуг</span>
@@ -634,6 +792,7 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
             <label className="tt-inv-dialog__field tt-inv-combined__block">
                 <span className="tt-inv-dialog__label">Номер</span>
                 <input className="tt-inv-dialog__control" value={number} onChange={(event) => setNumber(event.target.value)} placeholder="Пусто — номер назначит система" />
+                {splitOn ? <span className="tt-inv-combined__pick-hint">Номер — для счёта первого плательщика, остальным система назначит свои.</span> : null}
             </label>
             {loadNote ? <p className="tt-inv-page__section-desc" role="status">{loadNote}</p> : null}
             {!payerId ? <p className="tt-inv-page__section-desc">Сначала выберите плательщика вверху формы.</p> : null}
@@ -693,7 +852,7 @@ export function CombinedInvoicePanel({ clients, projects, onCreated, onError }: 
             <div className="tt-inv-combined__actions">
                 <button type="button" className="tt-reports__btn tt-reports__btn--outline" onClick={() => void loadLines()} disabled={loading}>{loading ? 'Загрузка…' : 'Загрузить часы'}</button>
                 <button type="button" className="tt-reports__btn tt-reports__btn--outline" onClick={() => setPreview(true)} disabled={time.length + expenses.length === 0}>Предпросмотр</button>
-                <button type="button" className="tt-reports__btn tt-reports__btn--accent" onClick={() => void createDraft()} disabled={busy || !payerId || time.length + expenses.length === 0}>{busy ? 'Создание…' : 'Создать черновик'}</button>
+                <button type="button" className="tt-reports__btn tt-reports__btn--accent" onClick={() => void createDraft()} disabled={busy || !payerId || time.length + expenses.length === 0 || Boolean(splitProblem)}>{busy ? 'Создание…' : splitOn ? `Создать ${payerIds.length} ${payerIds.length < 5 ? 'черновика' : 'черновиков'}` : 'Создать черновик'}</button>
             </div>
             <div className="tt-inv-combined__template">
                 <label className="tt-inv-dialog__field">

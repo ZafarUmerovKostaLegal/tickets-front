@@ -15,7 +15,15 @@ export type CombinedInvoiceTemplate = {
     projectIds: string[];
     allocation: CombinedAllocation;
     feeTitle: string;
+    splitPayers?: CombinedPayerShare[];
 };
+
+export type CombinedPayerShare = {
+    clientId: string;
+    percent: number;
+};
+
+export const MAX_SPLIT_PAYERS = 6;
 
 export type CombinedTimeLine = UnbilledTimeEntryDto & { projectId: string };
 export type CombinedExpenseLine = UnbilledExpenseEntryDto & { projectId: string };
@@ -55,6 +63,53 @@ export function saveCombinedInvoiceTemplates(items: CombinedInvoiceTemplate[]): 
 
 function roundMoney2(value: number): number {
     return Math.round(value * 100) / 100;
+}
+
+export function equalPayerPercents(count: number): number[] {
+    const n = Math.max(1, Math.floor(count));
+    const base = Math.floor(10000 / n) / 100;
+    return Array.from({ length: n }, (_, index) => (index === n - 1 ? roundMoney2(100 - base * (n - 1)) : base));
+}
+
+export function splitAmountByPercents(total: number, percents: readonly number[]): number[] {
+    const cents = Math.round(total * 100);
+    const sum = percents.reduce((acc, value) => acc + value, 0);
+    if (!percents.length || sum <= 0)
+        return [];
+    const parts = percents.map((value) => Math.floor((cents * value) / sum));
+    let rest = cents - parts.reduce((acc, value) => acc + value, 0);
+    for (let index = parts.length - 1; rest > 0; index = (index - 1 + parts.length) % parts.length) {
+        parts[index]! += 1;
+        rest -= 1;
+    }
+    return parts.map((value) => value / 100);
+}
+
+export function payerSplitProblem(payers: readonly CombinedPayerShare[]): string | null {
+    if (payers.some((payer) => !payer.clientId))
+        return 'Выберите компанию в каждой строке.';
+    if (new Set(payers.map((payer) => payer.clientId)).size !== payers.length)
+        return 'Одна компания выбрана дважды.';
+    if (payers.some((payer) => !Number.isFinite(payer.percent) || payer.percent <= 0))
+        return 'Доля каждой компании должна быть больше 0%.';
+    const sum = payers.reduce((acc, payer) => acc + payer.percent, 0);
+    if (Math.abs(sum - 100) > 0.011)
+        return `Сумма долей ${roundMoney2(sum)}% — должно быть 100%.`;
+    return null;
+}
+
+export function formatPayerSplitNote(input: {
+    payers: ReadonlyArray<{ name: string; percent: number; amount: number }>;
+    index: number;
+    total: number;
+    currency: string;
+}): string {
+    const own = input.payers[input.index];
+    const lines = [
+        `Split invoice ${input.index + 1} of ${input.payers.length}: ${own ? `${own.percent.toFixed(2)}% of the total ${input.currency} ${input.total.toFixed(2)}` : ''}`.trim(),
+        ...input.payers.map((payer, index) => `${index + 1}. ${payer.name}: ${payer.percent.toFixed(2)}% · ${input.currency} ${payer.amount.toFixed(2)}`),
+    ];
+    return lines.join('\n');
 }
 
 export function combinedExpenseAmount(

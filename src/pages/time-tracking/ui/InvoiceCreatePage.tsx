@@ -1187,7 +1187,14 @@ export function InvoiceCreatePage() {
               <CombinedInvoicePanel
                 clients={clients}
                 projects={activeProjectsAll}
-                onCreated={(invoiceId) => { void navigate(getInvoiceDetailUrl(invoiceId)); }}
+                onCreated={(invoiceId, splitInvoiceIds) => {
+                  if (splitInvoiceIds !== undefined) {
+                    void navigate(getInvoicesListUrl());
+                    void showAlert({ title: 'Сводный счёт', message: `Создано черновиков: ${splitInvoiceIds.length + 1} — по одному на каждую компанию.` });
+                    return;
+                  }
+                  void navigate(getInvoiceDetailUrl(invoiceId));
+                }}
                 onError={(message) => { void showAlert({ title: 'Сводный счёт', message }); }}
               />
             ) : (

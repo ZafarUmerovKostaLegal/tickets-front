@@ -209,6 +209,7 @@ export type InvoiceCreateInput = {
     skipPartnerInvoiceConfirmation?: boolean;
     deferPartnerConfirmation?: boolean;
     billedAmount?: number | null;
+    billedIncludesExpenses?: boolean;
     serviceDescription?: string | null;
     billedServiceLines?: Array<{ description: string; amount: number }> | null;
     extraFixedFeeAmount?: number | null;
