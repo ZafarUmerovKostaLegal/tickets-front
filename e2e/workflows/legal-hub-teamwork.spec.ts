@@ -155,6 +155,21 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(done.locator('.lh-my__card', { hasText: 'Lease memo' })).toHaveCount(0);
     });
 
+    test('«Вся команда → Детали» показывает реальные задачи команды', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        await openHub(page, '/legal-hub?view=allTeam');
+        await page.getByRole('button', { name: 'Детали', exact: true }).click({ timeout: 30_000 });
+        const table = page.locator('.lh-tasks');
+        await expect(table.locator('tbody tr:not(.lh-tasks__group)')).toHaveCount(3);
+        await expect(table.locator('.lh-tasks__group')).toHaveCount(2);
+        await expect(table).toContainText('Project Falcon');
+        await expect(table).toContainText('Lease memo');
+        await table.locator('.lh-tasks__filter').first().getByRole('button').first().click();
+        await page.getByRole('option', { name: 'Warehouse lease' }).click();
+        await expect(table.locator('tbody tr:not(.lh-tasks__group)')).toHaveCount(1);
+        await page.screenshot({ path: 'test-results/legal-hub-team-details.png', fullPage: true });
+    });
+
     test('карта проектов и статистика команды', async ({ page, loginAs }) => {
         await loginAs('partner');
         await openHub(page, '/legal-hub?view=projects');

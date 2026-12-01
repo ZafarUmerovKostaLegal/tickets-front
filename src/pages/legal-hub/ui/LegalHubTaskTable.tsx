@@ -3,20 +3,32 @@ import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
 import { SearchableSelect } from '@shared/ui';
 import { LegalHubTaskDrawer } from './LegalHubTaskDrawer';
+import { useLegalHubView } from './legalHubView';
 import {
-    HUB_TASKS,
     PERSON_LABEL,
-    PROJECT_LABEL,
-    TASK_PEOPLE,
     TASK_PRIORITIES,
-    TASK_PROJECTS,
     TASK_STATUSES,
     type HubTask,
-    type TaskPersonId,
     type TaskPriorityId,
     type TaskStatusId,
+    taskOwnerLabel,
     taskProjectName,
 } from './legalHubTasks';
+
+type Person = { code: string; name: string };
+
+function initialsOf(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?';
+}
+
+function projectKey(task: HubTask): string {
+    return task.projectId || taskProjectName(task);
+}
+
+function ownerKey(task: HubTask): string {
+    return task.assigneeId != null ? String(task.assigneeId) : task.owner;
+}
 
 type SortKey = 'project' | 'title' | 'workstream' | 'owner' | 'reviewer' | 'status' | 'priority' | 'review' | 'client' | 'minutes';
 
@@ -101,11 +113,11 @@ function taskSortValue(task: HubTask, key: SortKey, label: (task: HubTask, key: 
     if (key === 'review')
         return task.reviewOn;
     if (key === 'client')
-        return task.clientOn;
+        return task.clientOn || null;
     if (key === 'minutes')
         return task.minutes;
     if (key === 'reviewer')
-        return task.reviewer ? PERSON_LABEL[task.reviewer].name : null;
+        return label(task, key) || null;
     return label(task, key);
 }
 
@@ -169,7 +181,7 @@ function FilterSelect({ label, value, options, onChange }: {
 
 function DeadlineCell({ iso }: { iso: string | null }) {
     const { t, locale } = useI18n();
-    if (iso == null)
+    if (!iso)
         return <span className="lh-tasks__dash">—</span>;
     const delta = dayDelta(iso, new Date());
     const tone = delta < 0 ? 'hot' : delta <= 2 ? 'soon' : 'calm';
@@ -186,11 +198,11 @@ function DeadlineCell({ iso }: { iso: string | null }) {
     );
 }
 
-function PersonCell({ id, person }: { id: TaskPersonId | null; person?: { code: string; name: string } | null }) {
-    const shown = person ?? (id == null ? null : PERSON_LABEL[id]);
+function PersonCell({ person }: { person: Person | null }) {
+    const shown = person;
     if (shown == null)
         return <span className="lh-tasks__dash">—</span>;
-    const tone = person ? 'member' : id;
+    const tone = 'member';
     return (
         <span className="lh-tasks__person">
             <span className={`lh-tasks__avatar lh-tasks__avatar--${tone}`} aria-hidden>{shown.code}</span>
@@ -199,9 +211,9 @@ function PersonCell({ id, person }: { id: TaskPersonId | null; person?: { code: 
     );
 }
 
-export function LegalHubTaskTable({ query, tasks = HUB_TASKS, owner = null, title = null }: {
+export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: {
     query: string;
-    tasks?: HubTask[];
+    tasks: HubTask[];
     owner?: { code: string; name: string } | null;
     title?: string | null;
 }) {
@@ -215,25 +227,49 @@ export function LegalHubTaskTable({ query, tasks = HUB_TASKS, owner = null, titl
         names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
         return names.map((name) => ({ id: name, label: name }));
     }, [tasks]);
-    const projectOptions = TASK_PROJECTS.map((id) => ({ id, label: PROJECT_LABEL[id] }));
-    const peopleOptions = TASK_PEOPLE.map((id) => ({ id, label: PERSON_LABEL[id].name }));
+    const { staff } = useLegalHubView();
+    const staffById = useMemo(() => new Map(staff.map((person) => [person.id, person])), [staff]);
+    const ownerOf = (task: HubTask): Person => {
+        if (owner)
+            return owner;
+        const known = task.assigneeId != null && !task.assigneeName?.trim() ? staffById.get(task.assigneeId) : undefined;
+        if (known)
+            return { name: known.name, code: known.code || initialsOf(known.name) };
+        return taskOwnerLabel(task);
+    };
+    const reviewerOf = (task: HubTask): Person | null => {
+        if (task.reviewerId != null) {
+            const found = staffById.get(task.reviewerId);
+            const name = found?.name ?? `#${task.reviewerId}`;
+            return { name, code: found?.code || initialsOf(name) };
+        }
+        return task.reviewer && task.assigneeId == null ? PERSON_LABEL[task.reviewer] : null;
+    };
+    const options = (pairs: [string, string][]) => [...new Map(pairs).entries()]
+        .map(([id, label]) => ({ id, label }))
+        .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+    const projectOptions = options(tasks.map((task) => [projectKey(task), taskProjectName(task)]));
+    const peopleOptions = options(tasks.map((task) => [ownerKey(task), ownerOf(task).name]));
     const reviewerOptions = [
         { id: NO_REVIEWER, label: t('legalHub.taskNoReviewer') },
-        ...peopleOptions,
+        ...options(tasks.flatMap((task): [string, string][] => {
+            const reviewer = reviewerOf(task);
+            return reviewer && task.reviewerId != null ? [[String(task.reviewerId), reviewer.name]] : [];
+        })),
     ];
     const statusOptions = TASK_STATUSES.map((id) => ({ id, label: t(STATUS_LABEL[id]) }));
     const priorityOptions = TASK_PRIORITIES.map((id) => ({ id, label: t(PRIORITY_LABEL[id]) }));
     const labelOf = (task: HubTask, key: SortKey): string => {
         if (key === 'project')
-            return PROJECT_LABEL[task.project];
+            return taskProjectName(task);
         if (key === 'title')
             return task.title;
         if (key === 'workstream')
             return task.workstream;
         if (key === 'owner')
-            return owner?.name ?? PERSON_LABEL[task.owner].name;
+            return ownerOf(task).name;
         if (key === 'reviewer')
-            return task.reviewer ? PERSON_LABEL[task.reviewer].name : '';
+            return reviewerOf(task)?.name ?? '';
         if (key === 'status')
             return t(STATUS_LABEL[task.status]);
         if (key === 'priority')
@@ -243,15 +279,15 @@ export function LegalHubTaskTable({ query, tasks = HUB_TASKS, owner = null, titl
     const rows = useMemo(() => {
         const dir = sort.dir === 'asc' ? 1 : -1;
         const filtered = tasks.filter((task) => {
-            if (filters.project && task.project !== filters.project)
+            if (filters.project && projectKey(task) !== filters.project)
                 return false;
             if (filters.workstream && task.workstream !== filters.workstream)
                 return false;
-            if (!owner && filters.owner && task.owner !== filters.owner)
+            if (!owner && filters.owner && ownerKey(task) !== filters.owner)
                 return false;
-            if (filters.reviewer === NO_REVIEWER && task.reviewer != null)
+            if (filters.reviewer === NO_REVIEWER && reviewerOf(task) != null)
                 return false;
-            if (filters.reviewer && filters.reviewer !== NO_REVIEWER && task.reviewer !== filters.reviewer)
+            if (filters.reviewer && filters.reviewer !== NO_REVIEWER && String(task.reviewerId ?? '') !== filters.reviewer)
                 return false;
             if (filters.status && task.status !== filters.status)
                 return false;
@@ -259,9 +295,8 @@ export function LegalHubTaskTable({ query, tasks = HUB_TASKS, owner = null, titl
                 return false;
             if (!needle)
                 return true;
-            const reviewer = task.reviewer ? PERSON_LABEL[task.reviewer].name : '';
-            const ownerName = owner?.name ?? PERSON_LABEL[task.owner].name;
-            const haystack = `${PROJECT_LABEL[task.project]} ${task.title} ${task.workstream} ${ownerName} ${reviewer}`.toLowerCase();
+            const reviewer = reviewerOf(task)?.name ?? '';
+            const haystack = `${taskProjectName(task)} ${task.title} ${task.workstream} ${ownerOf(task).name} ${reviewer}`.toLowerCase();
             return haystack.includes(needle);
         });
         filtered.sort((a, b) => {
@@ -277,8 +312,8 @@ export function LegalHubTaskTable({ query, tasks = HUB_TASKS, owner = null, titl
             return compareText(String(left ?? ''), String(right ?? ''), dir);
         });
         return filtered;
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- labelOf depends only on owner and t
-    }, [filters, needle, owner, sort, t, tasks]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- labelOf depends only on owner, staff and t
+    }, [filters, needle, owner, sort, t, tasks, staffById]);
     const openTask = tasks.find((task) => task.id === openId) ?? null;
     const filtersOn = Object.values(filters).some(Boolean);
     const setFilter = (key: keyof Filters) => (id: string) => setFilters((current) => ({ ...current, [key]: id }));
@@ -356,7 +391,7 @@ export function LegalHubTaskTable({ query, tasks = HUB_TASKS, owner = null, titl
                                     <td>
                                         <span className={`lh-tasks__project lh-tasks__project--${task.project}`}>
                                             <IconFolder />
-                                            <span>{PROJECT_LABEL[task.project]}</span>
+                                            <span>{taskProjectName(task)}</span>
                                         </span>
                                     </td>
                                     <td className="lh-tasks__cell-title">
@@ -369,8 +404,8 @@ export function LegalHubTaskTable({ query, tasks = HUB_TASKS, owner = null, titl
                                         ) : null}
                                     </td>
                                     <td className="lh-tasks__muted">{task.workstream}</td>
-                                    <td><PersonCell id={task.owner} person={owner} /></td>
-                                    <td><PersonCell id={task.reviewer} /></td>
+                                    <td><PersonCell person={ownerOf(task)} /></td>
+                                    <td><PersonCell person={reviewerOf(task)} /></td>
                                     <td>
                                         <span className={`lh-tasks__pill lh-tasks__pill--${task.status}`}>{t(STATUS_LABEL[task.status])}</span>
                                     </td>
@@ -379,7 +414,7 @@ export function LegalHubTaskTable({ query, tasks = HUB_TASKS, owner = null, titl
                                     </td>
                                     <td><DeadlineCell iso={task.reviewOn} /></td>
                                     <td><DeadlineCell iso={task.clientOn} /></td>
-                                    <td className="lh-tasks__muted lh-tasks__cell-estimate">{t('legalHub.taskMinutes').replace('{count}', String(task.minutes))}</td>
+                                    <td className="lh-tasks__muted lh-tasks__cell-estimate">{task.minutes > 0 ? t('legalHub.taskMinutes').replace('{count}', String(task.minutes)) : '—'}</td>
                                 </tr>
                                 </Fragment>
                             ))}

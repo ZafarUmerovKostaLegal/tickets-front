@@ -8,7 +8,7 @@ import { getLegalHubMemberStatsUrl, getLegalHubMemberUrl, routes } from '@shared
 import { legalHubSectionUrl } from './legalHubShared';
 import { useCurrentUser } from '@shared/hooks';
 import { useI18n } from '@shared/i18n';
-import { tasksForMember } from './legalHubTasks';
+import { tasksOfMember, useTeamTasks } from './legalHubTeamTasks';
 import { LegalHubMemberStats } from './LegalHubMemberStats';
 import { LegalHubTaskTable } from './LegalHubTaskTable';
 
@@ -130,10 +130,10 @@ export function LegalHubMemberTasks({ memberId, query }: { memberId: number; que
         : found
             ? { name: found.name, code: found.code }
             : null;
-    const memberIds = carried?.memberIds ?? roster?.map((member) => member.id) ?? [];
 
     const capacity = carried?.capacity || found?.capacity || '';
-    const tasks = owner == null ? [] : tasksForMember(memberId, memberIds);
+    const teamTasks = useTeamTasks();
+    const tasks = owner == null ? [] : tasksOfMember(teamTasks, memberId);
 
     return (
         <div className="lh-member-page">

@@ -11,7 +11,7 @@ import type { TranslationKey } from '@shared/i18n/translate';
 import { useCurrentUser } from '@shared/hooks';
 import { fallbackSlices, mockMemberLoad, slicesFromUtil, sumUtil, teamStats, useLegalHubMock, type MemberLoad, type UtilKey, type UtilSlice } from './legalHubMock';
 import { LegalHubTaskTable } from './LegalHubTaskTable';
-import { tasksForMember } from './legalHubTasks';
+import { tasksOfMember, useTeamTasks } from './legalHubTeamTasks';
 import { HeadActions } from './legalHubShared';
 import { useLegalHubView } from './legalHubView';
 import { LegalHubTempMemberDialog, type TempEmployeeOption, type TempMemberDraft, type TempTeamRef } from './LegalHubTempMemberDialog';
@@ -593,7 +593,7 @@ export function LegalHubTeamBoard({ query, view, onViewChange }: {
         };
     }, [userId, userLoading, reloadTick]);
 
-    const { viewAs, memberIds } = useLegalHubView();
+    const { viewAs } = useLegalHubView();
     const { publish } = useLegalHubMock();
     const [tempOpen, setTempOpen] = useState(false);
     const tempMembers = useMemo<TempMember[]>(() => (hubTeams?.teams ?? []).flatMap((team) => team.temps.map((grant) => ({
@@ -639,9 +639,10 @@ export function LegalHubTeamBoard({ query, view, onViewChange }: {
         () => (viewAs == null ? published : published.filter((row) => row.id === viewAs.id)),
         [published, viewAs],
     );
+    const teamTasks = useTeamTasks(view === 'details');
     const focusedTasks = useMemo(
-        () => (viewAs == null ? null : tasksForMember(viewAs.id, memberIds)),
-        [viewAs, memberIds],
+        () => (viewAs == null ? teamTasks ?? [] : tasksOfMember(teamTasks, viewAs.id)),
+        [viewAs, teamTasks],
     );
     const staff = useMemo<TempEmployeeOption[]>(() => users
         .filter((row) => !row.is_archived && !row.is_blocked && !isWithoutAuthRegistration(row))
@@ -727,10 +728,13 @@ export function LegalHubTeamBoard({ query, view, onViewChange }: {
 
                     </div>
                 )}
-                {view === 'details' && visibleTeams.length > 0 ? (
+                {view === 'details' && visibleTeams.length > 0 && teamTasks == null ? (
+                    <p className="lh-team__note">{t('legalHub.teamLoading')}</p>
+                ) : null}
+                {view === 'details' && visibleTeams.length > 0 && teamTasks != null ? (
                     <LegalHubTaskTable
                         query={needle}
-                        tasks={focusedTasks ?? undefined}
+                        tasks={focusedTasks}
                         owner={viewAs == null ? null : { code: viewAs.code, name: viewAs.name }}
                     />
                 ) : null}
