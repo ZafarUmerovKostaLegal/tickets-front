@@ -11,13 +11,30 @@ import {
     type CombinedReportSnapshot,
 } from '@pages/time-tracking/lib/combinedInvoice';
 
-const USABLE_PX = 820;
-const THEAD_PX = 36;
-const ROW_PX = 34;
-const EXTRA_LINE_PX = 16;
-const SECTION_HEAD_PX = 52;
-const TOTAL_PX = 36;
-const GAP_PX = 18;
+type PageMetrics = {
+    usable: number;
+    thead: number;
+    row: number;
+    extraLine: number;
+    sectionHead: number;
+    total: number;
+    gap: number;
+    mastheadBase: number;
+    taskChars: number;
+    descriptionChars: number;
+    expenseChars: number;
+};
+
+const PER_PROJECT: PageMetrics = {
+    usable: 820, thead: 36, row: 34, extraLine: 16, sectionHead: 52, total: 36, gap: 18,
+    mastheadBase: 78, taskChars: 16, descriptionChars: 36, expenseChars: 64,
+};
+
+// Merged sheet: 9px type, wide description column — measured in Chromium on an A4 page.
+const MERGED: PageMetrics = {
+    usable: 950, thead: 23, row: 24, extraLine: 13, sectionHead: 44, total: 30, gap: 18,
+    mastheadBase: 96, taskChars: 16, descriptionChars: 96, expenseChars: 140,
+};
 export const LETTERHEAD_PX = 96;
 
 export type CombinedReportPreviewSlice = {
@@ -100,19 +117,19 @@ function textLines(text: string, charsPerLine: number): number {
     return Math.max(1, count);
 }
 
-function rowPx(lines: number): number {
-    return ROW_PX + Math.max(0, lines - 1) * EXTRA_LINE_PX;
+function rowPx(m: PageMetrics, lines: number): number {
+    return m.row + Math.max(0, lines - 1) * m.extraLine;
 }
 
-function mastheadPx(title: string): number {
+function mastheadPx(m: PageMetrics, title: string): number {
     const lines = textLines(title.toUpperCase(), 88);
-    return 78 + lines * 14 + 8;
+    return m.mastheadBase + lines * 14 + 8;
 }
 
-function timeRowPx(line: CombinedReportLine): number {
-    return rowPx(Math.max(
-        textLines(line.task || '', 16),
-        textLines(line.description || '', 36),
+function timeRowPx(m: PageMetrics, line: CombinedReportLine): number {
+    return rowPx(m, Math.max(
+        textLines(line.task || '', m.taskChars),
+        textLines(line.description || '', m.descriptionChars),
     ));
 }
 
@@ -124,11 +141,12 @@ export function sortedProjectFlatLines(report: CombinedReportSnapshot, projectIn
     return flatFeeLines(report.projects[projectIndex]?.lines ?? []);
 }
 
-function flatRowPx(line: CombinedReportLine): number {
-    return timeRowPx(line);
+function flatRowPx(m: PageMetrics, line: CombinedReportLine): number {
+    return timeRowPx(m, line);
 }
 
 function planPerProjectPages(report: CombinedReportSnapshot): CombinedReportPreviewSlice[] {
+    const m = PER_PROJECT;
     const pages: CombinedReportPreviewSlice[] = [];
     let lastUsed = 0;
     report.projects.forEach((project, projectIndex) => {
@@ -145,50 +163,50 @@ function planPerProjectPages(report: CombinedReportSnapshot): CombinedReportPrev
             page = { ...emptySlice(), projectIndex };
             used = 0;
         };
-        const fits = (height: number) => used + height <= USABLE_PX;
+        const fits = (height: number) => used + height <= m.usable;
         const title = project.pageTitle?.trim() || `${report.feeTitle} (${project.name})`;
         if (projectIndex === 0) {
             page.showLetterhead = true;
             used += LETTERHEAD_PX;
         }
         page.showMasthead = true;
-        used += mastheadPx(title);
-        if (!fits(THEAD_PX))
+        used += mastheadPx(m, title);
+        if (!fits(m.thead))
             commit();
-        used += THEAD_PX;
+        used += m.thead;
         page.timeFrom = 0;
         lines.forEach((line, index) => {
-            const height = timeRowPx(line);
+            const height = timeRowPx(m, line);
             if (!fits(height)) {
                 page.timeTo = index;
                 commit();
                 page.timeFrom = index;
-                used += THEAD_PX;
+                used += m.thead;
             }
             page.timeTo = index + 1;
             used += height;
         });
-        if (!fits(TOTAL_PX)) {
+        if (!fits(m.total)) {
             commit();
             page.timeFrom = lines.length;
             page.timeTo = lines.length;
-            used += THEAD_PX;
+            used += m.thead;
         }
         page.showTimeTotal = true;
-        used += TOTAL_PX + GAP_PX;
+        used += m.total + m.gap;
         if (flat.length > 0) {
             let opened = false;
             const openFlat = (index: number) => {
-                if (!fits(SECTION_HEAD_PX + THEAD_PX))
+                if (!fits(m.sectionHead + m.thead))
                     commit();
                 page.flatFrom = index;
                 page.flatTo = index;
-                used += SECTION_HEAD_PX + THEAD_PX;
+                used += m.sectionHead + m.thead;
                 opened = true;
             };
             flat.forEach((line, index) => {
-                const height = flatRowPx(line);
-                if (!fits((opened ? 0 : SECTION_HEAD_PX + THEAD_PX) + height)) {
+                const height = flatRowPx(m, line);
+                if (!fits((opened ? 0 : m.sectionHead + m.thead) + height)) {
                     commit();
                     opened = false;
                 }
@@ -197,16 +215,16 @@ function planPerProjectPages(report: CombinedReportSnapshot): CombinedReportPrev
                 page.flatTo = index + 1;
                 used += height;
             });
-            if (!fits(TOTAL_PX)) {
+            if (!fits(m.total)) {
                 commit();
                 opened = false;
             }
             if (!opened)
                 openFlat(flat.length);
             page.showFlatTotal = true;
-            used += TOTAL_PX + GAP_PX;
+            used += m.total + m.gap;
         }
-        const peopleBlock = SECTION_HEAD_PX + people * ROW_PX + TOTAL_PX;
+        const peopleBlock = m.sectionHead + people * m.row + m.total;
         if (people > 0 && !fits(peopleBlock))
             commit();
         page.peopleFrom = 0;
@@ -218,19 +236,19 @@ function planPerProjectPages(report: CombinedReportSnapshot): CombinedReportPrev
             let opened = false;
             const expenseHeight = (localIndex: number) => {
                 const line = report.expenses[expenseIndexes[localIndex]!];
-                return rowPx(textLines(line?.description || '', 64));
+                return rowPx(m, textLines(line?.description || '', m.expenseChars));
             };
             const openExpenses = (localIndex: number) => {
-                if (!fits(SECTION_HEAD_PX))
+                if (!fits(m.sectionHead))
                     commit();
                 page.expensesFrom = localIndex;
                 page.expensesTo = localIndex;
-                used += SECTION_HEAD_PX;
+                used += m.sectionHead;
                 opened = true;
             };
             for (let index = 0; index < expenseIndexes.length; index += 1) {
                 const height = expenseHeight(index);
-                if (!fits((opened ? 0 : SECTION_HEAD_PX) + height)) {
+                if (!fits((opened ? 0 : m.sectionHead) + height)) {
                     commit();
                     opened = false;
                 }
@@ -239,21 +257,21 @@ function planPerProjectPages(report: CombinedReportSnapshot): CombinedReportPrev
                 page.expensesTo = index + 1;
                 used += height;
             }
-            if (!fits((opened ? 0 : SECTION_HEAD_PX) + TOTAL_PX)) {
+            if (!fits((opened ? 0 : m.sectionHead) + m.total)) {
                 commit();
                 opened = false;
             }
             if (!opened)
                 openExpenses(expenseIndexes.length);
             page.showExpensesTotal = true;
-            used += TOTAL_PX + GAP_PX;
+            used += m.total + m.gap;
         }
         commit();
     });
     if (hasProjectsSummary(report) && pages.length > 0) {
-        const height = GAP_PX + SECTION_HEAD_PX + THEAD_PX + report.projects.length * ROW_PX + TOTAL_PX;
+        const height = m.gap + m.sectionHead + m.thead + report.projects.length * m.row + m.total;
         const last = pages[pages.length - 1]!;
-        if (lastUsed + height <= USABLE_PX)
+        if (lastUsed + height <= m.usable)
             last.showProjectsSummary = true;
         else {
             const lines = sortedProjectLines(report, last.projectIndex).length;
@@ -266,6 +284,7 @@ function planPerProjectPages(report: CombinedReportSnapshot): CombinedReportPrev
 export function planCombinedReportPreviewPages(report: CombinedReportSnapshot): CombinedReportPreviewSlice[] {
     if (report.layout === 'perProject')
         return planPerProjectPages(report);
+    const m = MERGED;
     const lines = combinedReportDetailLines(report);
     const flat = combinedReportFlatLines(report);
     const people = combinedPeopleRows(report);
@@ -280,42 +299,42 @@ export function planCombinedReportPreviewPages(report: CombinedReportSnapshot): 
         page = emptySlice();
         used = 0;
     };
-    const fits = (height: number) => used + height <= USABLE_PX;
+    const fits = (height: number) => used + height <= m.usable;
     const add = (height: number) => {
         used += height;
     };
 
     page.showMasthead = true;
-    add(mastheadPx(report.feeTitle));
+    add(mastheadPx(m, report.feeTitle));
 
-    if (!fits(THEAD_PX))
+    if (!fits(m.thead))
         commit();
-    add(THEAD_PX);
+    add(m.thead);
     page.timeFrom = 0;
     lines.forEach((line, index) => {
-        const height = timeRowPx(line);
+        const height = timeRowPx(m, line);
         if (!fits(height)) {
             page.timeTo = index;
             commit();
             page.timeFrom = index;
-            add(THEAD_PX);
+            add(m.thead);
         }
         page.timeTo = index + 1;
         add(height);
     });
-    if (!fits(TOTAL_PX)) {
+    if (!fits(m.total)) {
         commit();
         page.timeFrom = lines.length;
         page.timeTo = lines.length;
-        add(THEAD_PX);
+        add(m.thead);
     }
     page.showTimeTotal = true;
-    add(TOTAL_PX + GAP_PX);
+    add(m.total + m.gap);
 
     if (flat.length > 0) {
         packRows({
             count: flat.length,
-            rowHeight: (index) => flatRowPx(flat[index]!),
+            rowHeight: (index) => flatRowPx(m, flat[index]!),
             begin: (index) => {
                 page.flatFrom = index;
                 page.flatTo = index;
@@ -330,7 +349,7 @@ export function planCombinedReportPreviewPages(report: CombinedReportSnapshot): 
     }
     packRows({
         count: people.length,
-        rowHeight: (index) => rowPx(textLines(people[index]?.name || '', 22)),
+        rowHeight: (index) => rowPx(m, textLines(people[index]?.name || '', 22)),
         begin: (index) => {
             page.peopleFrom = index;
             page.peopleTo = index;
@@ -344,7 +363,7 @@ export function planCombinedReportPreviewPages(report: CombinedReportSnapshot): 
     });
     packRows({
         count: report.expenses.length,
-        rowHeight: (index) => rowPx(textLines(report.expenses[index]?.description || '', 64)),
+        rowHeight: (index) => rowPx(m, textLines(report.expenses[index]?.description || '', m.expenseChars)),
         begin: (index) => {
             page.expensesFrom = index;
             page.expensesTo = index;
@@ -358,7 +377,7 @@ export function planCombinedReportPreviewPages(report: CombinedReportSnapshot): 
     });
     packRows({
         count: report.shares.length,
-        rowHeight: () => ROW_PX,
+        rowHeight: () => m.row,
         begin: (index) => {
             page.sharesFrom = index;
             page.sharesTo = index;
@@ -383,15 +402,15 @@ export function planCombinedReportPreviewPages(report: CombinedReportSnapshot): 
     }) {
         let opened = false;
         const open = (index: number) => {
-            if (!fits(SECTION_HEAD_PX))
+            if (!fits(m.sectionHead))
                 commit();
             args.begin(index);
-            add(SECTION_HEAD_PX);
+            add(m.sectionHead);
             opened = true;
         };
         for (let index = 0; index < args.count; index += 1) {
             const height = args.rowHeight(index);
-            if (!fits((opened ? 0 : SECTION_HEAD_PX) + height)) {
+            if (!fits((opened ? 0 : m.sectionHead) + height)) {
                 commit();
                 opened = false;
             }
@@ -400,13 +419,13 @@ export function planCombinedReportPreviewPages(report: CombinedReportSnapshot): 
             args.take(index);
             add(height);
         }
-        if (!fits((opened ? 0 : SECTION_HEAD_PX) + TOTAL_PX)) {
+        if (!fits((opened ? 0 : m.sectionHead) + m.total)) {
             commit();
             opened = false;
         }
         if (!opened)
             open(args.count);
         args.finish();
-        add(TOTAL_PX + GAP_PX);
+        add(m.total + m.gap);
     }
 }
