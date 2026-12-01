@@ -3,6 +3,8 @@ import { bankHeightAt, createBank, depositSnow, drawBank, resizeBank, stepBank }
 export type SnowSceneOptions = {
     count: number;
     bankMax: number;
+    /** Reduced motion: slow, windless fall that ignores the pointer. */
+    calm?: boolean;
 };
 
 type Layer = 0 | 1 | 2;
@@ -175,7 +177,9 @@ export function startSnowScene(canvas: HTMLCanvasElement, opts: SnowSceneOptions
     let w = window.innerWidth;
     let h = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-    const layers = makeFlakes(opts.count, w, h);
+    const calm = opts.calm === true;
+    const speed = calm ? 0.4 : 1;
+    const layers = makeFlakes(calm ? Math.round(opts.count * 0.5) : opts.count, w, h);
     const bank = opts.bankMax > 0 ? createBank(opts.bankMax) : null;
 
     const applySize = () => {
@@ -218,7 +222,8 @@ export function startSnowScene(canvas: HTMLCanvasElement, opts: SnowSceneOptions
         pointer.y = e.clientY;
         pointer.t = now;
     };
-    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    if (!calm)
+        window.addEventListener('pointermove', onPointerMove, { passive: true });
 
     const themeObserver = new MutationObserver(() => {
         const next = isDark();
@@ -251,7 +256,7 @@ export function startSnowScene(canvas: HTMLCanvasElement, opts: SnowSceneOptions
             }
         }
         gust += (gustTarget - gust) * Math.min(1, dt * 0.8);
-        const wind = windAt();
+        const wind = calm ? 0 : windAt();
 
         const pointerLive = performance.now() - pointer.t < 160;
         const decay = Math.exp(-2.4 * dt);
@@ -275,9 +280,9 @@ export function startSnowScene(canvas: HTMLCanvasElement, opts: SnowSceneOptions
                 f.ivy = Math.max(-120, Math.min(120, f.ivy * decay));
 
                 const sway = f.swayAmp * f.swayFreq * Math.cos(time * f.swayFreq + f.phase);
-                f.x += (wind * depth + sway + f.ivx) * dt;
-                f.y += (f.vy + f.ivy) * dt;
-                f.rot += f.vrot * dt;
+                f.x += (wind * depth + sway * speed + f.ivx) * dt;
+                f.y += (f.vy * speed + f.ivy) * dt;
+                f.rot += f.vrot * speed * dt;
 
                 if (f.x < -60)
                     f.x += w + 120;

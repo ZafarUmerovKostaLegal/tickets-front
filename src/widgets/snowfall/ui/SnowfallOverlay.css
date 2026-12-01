@@ -19,6 +19,6 @@ body[data-theme='dark'] .app-snowfall {
 
 @media (prefers-reduced-motion: reduce) {
   .app-snowfall {
-    display: none;
+    animation: none;
   }
 }

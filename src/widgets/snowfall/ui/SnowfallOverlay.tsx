@@ -39,12 +39,23 @@ export function SnowfallOverlay() {
         return () => lists.forEach((m) => m.removeEventListener('change', update));
     }, []);
 
+    const [calm, setCalm] = useState(prefersReducedMotion);
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || !window.matchMedia)
+            return;
+        const list = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const update = () => setCalm(list.matches);
+        list.addEventListener('change', update);
+        return () => list.removeEventListener('change', update);
+    }, []);
+
     useEffect(() => {
         const canvas = ref.current;
-        if (!canvas || prefersReducedMotion())
+        if (!canvas)
             return;
-        return startSnowScene(canvas, TIER[tier]);
-    }, [tier]);
+        return startSnowScene(canvas, { ...TIER[tier], calm });
+    }, [tier, calm]);
 
     return <canvas className="app-snowfall" aria-hidden ref={ref} />;
 }
