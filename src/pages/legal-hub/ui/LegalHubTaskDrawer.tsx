@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
-import { DatePicker, SearchableSelect } from '@shared/ui';
+import { DatePicker, SearchableSelect, showToast } from '@shared/ui';
 import { useLegalHubView } from './legalHubView';
 import {
     addLegalHubCheck,
@@ -55,7 +55,10 @@ const HISTORY_LABEL: Record<TaskHistory['kind'], TranslationKey> = {
     review: 'legalHub.taskHistReview',
     file: 'legalHub.taskHistFile',
     comment: 'legalHub.taskHistComment',
+    edited: 'legalHub.taskHistEdited',
 };
+
+export type TaskEdit = Partial<Pick<HubTask, 'title' | 'priority' | 'important' | 'projectId' | 'projectName' | 'assigneeId' | 'assigneeName' | 'assigneeCode'>> & { instructions?: string };
 
 const PRIORITY_LABEL: Record<TaskPriorityId, TranslationKey> = {
     high: 'legalHub.taskPriorityHigh',
@@ -148,14 +151,15 @@ function IconClip() {
     );
 }
 
-export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed }: {
+export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited }: {
     task: HubTask;
     owner: { code: string; name: string } | null;
     onClose: () => void;
     onReviewed?: (patch: { status?: TaskStatusId; boardColumn: string; reviewerId?: number; done?: boolean; approval?: boolean; assigneeId?: number }) => void;
+    onEdited?: (patch: TaskEdit) => void;
 }) {
     const { t, locale } = useI18n();
-    const { userId, staff } = useLegalHubView();
+    const { userId, staff, projects } = useLegalHubView();
     const formId = useId();
     const seed = taskDrawerDetail(task);
     const stored = task as HubTask & { instructions?: string; internalOn?: string };
@@ -191,13 +195,61 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed }: {
     const [reviewerId, setReviewerId] = useState<number | null>(task.reviewerId ?? null);
     const [reviewError, setReviewError] = useState('');
     const [approved, setApproved] = useState((task as { approval?: boolean }).approval === true);
-    const ownerPerson = owner ?? (task.assigneeName?.trim()
-        ? { name: task.assigneeName.trim(), code: task.assigneeCode?.trim() || task.assigneeName.trim().slice(0, 2).toUpperCase() }
-        : PERSON_LABEL[task.owner]);
+    const [title, setTitle] = useState(task.title);
+    const [titleDraft, setTitleDraft] = useState<string | null>(null);
+    const [savedInstructions, setSavedInstructions] = useState(stored.instructions || seed.instructions);
+    const [project, setProject] = useState({ id: task.projectId ?? '', name: task.projectName?.trim() || PROJECT_LABEL[task.project] });
+    const [assignee, setAssignee] = useState<{ id: number | null; name: string; code: string }>({
+        id: task.assigneeId ?? null,
+        name: task.assigneeName?.trim() ?? '',
+        code: task.assigneeCode?.trim() ?? '',
+    });
+    const assigneePerson = assignee.id != null ? staff.find((person) => person.id === assignee.id) : undefined;
+    const ownerPerson = assignee.id !== (task.assigneeId ?? null) && assignee.name
+        ? { name: assignee.name, code: assignee.code || assignee.name.slice(0, 2).toUpperCase() }
+        : owner ?? (task.assigneeName?.trim()
+            ? { name: task.assigneeName.trim(), code: task.assigneeCode?.trim() || task.assigneeName.trim().slice(0, 2).toUpperCase() }
+            : PERSON_LABEL[task.owner]);
+    const projectItems = projects.some((item) => item.id === project.id) || !project.id
+        ? projects
+        : [{ id: project.id, name: project.name, client: '', accessIds: [] }, ...projects];
+    const save = (patch: Parameters<typeof patchLegalHubTask>[1], local: TaskEdit, undo?: () => void) => {
+        void patchLegalHubTask(task.id, patch).then((ok) => {
+            if (!ok) {
+                undo?.();
+                showToast({ message: t('legalHub.taskSaveError'), variant: 'error' });
+                return;
+            }
+            onEdited?.(local);
+            void fetchLegalHubTaskActivity(task.id).then((activity) => {
+                if (activity)
+                    setHistory(activity.history);
+            });
+        });
+    };
+    const commitTitle = () => {
+        if (titleDraft == null)
+            return;
+        const next = titleDraft.replace(/\s+/g, ' ').trim();
+        setTitleDraft(null);
+        if (!next || next === title)
+            return;
+        const before = title;
+        setTitle(next);
+        save({ title: next }, { title: next }, () => setTitle(before));
+    };
+    const commitInstructions = () => {
+        if (instructions === savedInstructions)
+            return;
+        const before = savedInstructions;
+        setSavedInstructions(instructions);
+        save({ instructions }, { instructions }, () => setSavedInstructions(before));
+    };
     const ownerName = ownerPerson.name;
     const ownerTone = owner ? 'member' : task.owner;
     const reviewers = staff.filter((person) => person.id === reviewerId || person.id !== userId);
     const requestClose = useCallback(() => {
+        (document.activeElement as HTMLElement | null)?.blur?.();
         setClosing((already) => {
             if (already)
                 return already;
@@ -440,14 +492,45 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed }: {
                 <header className="lh-drawer__head">
                     <span className="lh-drawer__project">
                         <IconFolder />
-                        <span>{task.projectName?.trim() || PROJECT_LABEL[task.project]}{task.workstream && task.workstream !== '—' ? ` / ${task.workstream}` : ''}</span>
+                        <span>{project.name}{task.workstream && task.workstream !== '—' ? ` / ${task.workstream}` : ''}</span>
                     </span>
                     <button type="button" className="lh-drawer__close" aria-label={t('legalHub.taskDrawerClose')} onClick={requestClose}>
                         <IconClose />
                     </button>
                 </header>
                 <div className="lh-drawer__intro">
-                    <h2 id={`${formId}-title`}>{task.title}</h2>
+                    {titleDraft == null ? (
+                        <div className="lh-drawer__title-row">
+                            <h2 id={`${formId}-title`}>{title}</h2>
+                            <button type="button" className="lh-drawer__title-edit" aria-label={t('legalHub.taskEditTitle')} title={t('legalHub.taskEditTitle')} onClick={() => setTitleDraft(title)}>
+                                <IconPencil />
+                            </button>
+                        </div>
+                    ) : (
+                        <textarea
+                            id={`${formId}-title`}
+                            className="lh-drawer__title-input"
+                            aria-label={t('legalHub.taskEditTitle')}
+                            rows={2}
+                            maxLength={500}
+                            autoFocus
+                            value={titleDraft}
+                            onFocus={(event) => event.currentTarget.select()}
+                            onChange={(event) => setTitleDraft(event.target.value.replace(/\n/g, ' '))}
+                            onBlur={commitTitle}
+                            onKeyDown={(event) => {
+                                if (event.key === 'Enter') {
+                                    event.preventDefault();
+                                    commitTitle();
+                                }
+                                else if (event.key === 'Escape') {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    setTitleDraft(null);
+                                }
+                            }}
+                        />
+                    )}
                     <div className="lh-drawer__badges">
                         <span className={`lh-drawer__status lh-drawer__status--${stage === 3 ? 'partner' : status}`}>
                             <i aria-hidden />
@@ -457,7 +540,11 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed }: {
                             type="button"
                             className={`lh-drawer__mark${important ? ' is-on' : ''}`}
                             aria-pressed={important}
-                            onClick={() => setImportant((value) => !value)}
+                            onClick={() => {
+                                const next = !important;
+                                setImportant(next);
+                                save({ important: next }, { important: next }, () => setImportant(!next));
+                            }}
                         >
                             <IconStar filled={important} />
                             {t('legalHub.taskImportantChip')}
@@ -503,7 +590,72 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed }: {
                     {tab === 'details' ? (
                         <>
                             <div className="lh-drawer__rows">
-                                <PersonField label={t('legalHub.taskFieldOwner')} name={ownerPerson.code} code={ownerPerson.code} tone={ownerTone} />
+                                <div className="lh-drawer__row">
+                                    <span>{t('legalHub.taskColProject')}</span>
+                                    <SearchableSelect
+                                        portalDropdown
+                                        portalZIndex={6000}
+                                        className="lh-drawer__plain"
+                                        buttonClassName="lh-drawer__plain-btn"
+                                        aria-label={t('legalHub.taskColProject')}
+                                        placeholder={project.name || t('legalHub.taskColProject')}
+                                        emptyListText={t('legalHub.taskFilterAll')}
+                                        noMatchText={t('legalHub.teamNoMatch')}
+                                        value={project.id}
+                                        items={projectItems}
+                                        getOptionValue={(item) => item.id}
+                                        getOptionLabel={(item) => (item.client ? `${item.name} · ${item.client}` : item.name)}
+                                        getSearchText={(item) => `${item.name} ${item.client}`}
+                                        onSelect={(item) => {
+                                            if (item.id === project.id)
+                                                return;
+                                            const before = project;
+                                            const label = item.client ? `${item.name} · ${item.client}` : item.name;
+                                            setProject({ id: item.id, name: label });
+                                            save({ projectId: item.id, projectLabel: label }, { projectId: item.id, projectName: label }, () => setProject(before));
+                                        }}
+                                        renderButtonContent={() => <span className="lh-drawer__project-pick">{project.name}</span>}
+                                    />
+                                </div>
+                                {staff.length > 0 ? (
+                                    <div className="lh-drawer__row">
+                                        <span>{t('legalHub.taskFieldOwner')}</span>
+                                        <SearchableSelect
+                                            portalDropdown
+                                            portalZIndex={6000}
+                                            className="lh-drawer__assign"
+                                            buttonClassName="lh-drawer__assign-btn"
+                                            aria-label={t('legalHub.taskFieldOwner')}
+                                            placeholder={ownerPerson.name}
+                                            emptyListText={t('legalHub.taskFilterAll')}
+                                            noMatchText={t('legalHub.teamNoMatch')}
+                                            value={assigneePerson ? String(assigneePerson.id) : ''}
+                                            items={staff}
+                                            getOptionValue={(item) => String(item.id)}
+                                            getOptionLabel={(item) => `${item.name} · ${item.position}`}
+                                            getSearchText={(item) => `${item.name} ${item.position} ${item.code}`}
+                                            onSelect={(item) => {
+                                                if (item.id === assignee.id)
+                                                    return;
+                                                const before = assignee;
+                                                setAssignee({ id: item.id, name: item.name, code: item.code });
+                                                save(
+                                                    { assigneeUserId: item.id, assigneeName: item.name, assigneeCode: item.code },
+                                                    { assigneeId: item.id, assigneeName: item.name, assigneeCode: item.code },
+                                                    () => setAssignee(before),
+                                                );
+                                            }}
+                                            renderButtonContent={() => (
+                                                <span className="lh-drawer__person">
+                                                    <span className={`lh-tasks__avatar lh-tasks__avatar--${assigneePerson ? 'member' : ownerTone}`} aria-hidden>{assigneePerson?.code ?? ownerPerson.code}</span>
+                                                    {assigneePerson?.name ?? ownerPerson.name}
+                                                </span>
+                                            )}
+                                        />
+                                    </div>
+                                ) : (
+                                    <PersonField label={t('legalHub.taskFieldOwner')} name={ownerPerson.code} code={ownerPerson.code} tone={ownerTone} />
+                                )}
                                 <div className="lh-drawer__row">
                                     <span>{t('legalHub.taskFieldReviewer')}</span>
                                     <SearchableSelect
@@ -552,7 +704,13 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed }: {
                                         getOptionValue={(item) => item.id}
                                         getOptionLabel={(item) => item.label}
                                         getSearchText={(item) => item.label}
-                                        onSelect={(item) => setPriority(item.id)}
+                                        onSelect={(item) => {
+                                            if (item.id === priority)
+                                                return;
+                                            const before = priority;
+                                            setPriority(item.id);
+                                            save({ priority: item.id }, { priority: item.id }, () => setPriority(before));
+                                        }}
                                         renderButtonContent={(item) => (
                                             <span className={`lh-drawer__prio lh-drawer__prio--${item.id}`}>
                                                 <i aria-hidden />
@@ -586,7 +744,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed }: {
                             </div>
                             <label className="lh-drawer__field lh-drawer__field--stack">
                                 <span>{t('legalHub.taskFieldInstructions')}</span>
-                                <textarea className="lh-drawer__area" rows={4} placeholder={t('legalHub.taskInstructionsPh')} value={instructions} onChange={(event) => setInstructions(event.target.value)} />
+                                <textarea className="lh-drawer__area" rows={4} placeholder={t('legalHub.taskInstructionsPh')} value={instructions} onChange={(event) => setInstructions(event.target.value)} onBlur={commitInstructions} />
                             </label>
                             <section className="lh-drawer__block">
                                 <div className="lh-drawer__block-head">
@@ -934,6 +1092,15 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed }: {
                 />
             ) : null}
         </>
+    );
+}
+
+function IconPencil() {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
+            <path d="m13.5 6.5 4 4" />
+        </svg>
     );
 }
 

@@ -9482,3 +9482,102 @@ body[data-theme='dark'] .lh-page {
     justify-self: start;
   }
 }
+
+.lh-drawer__title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.lh-drawer__title-row h2 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lh-drawer__title-edit {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin-top: 0.45rem;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--app-muted);
+  cursor: pointer;
+}
+
+.lh-drawer__title-edit svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+@media (hover: hover) {
+  .lh-drawer__title-edit {
+    opacity: 0.55;
+  }
+
+  .lh-drawer__title-row:hover .lh-drawer__title-edit,
+  .lh-drawer__title-edit:focus-visible {
+    opacity: 1;
+  }
+
+  .lh-drawer__title-edit:hover {
+    border-color: var(--app-border);
+    background: var(--app-surface-soft, var(--app-bg-soft));
+    color: var(--app-accent);
+  }
+}
+
+.lh-drawer__title-edit:focus-visible {
+  outline: 2px solid var(--app-accent-focus, var(--app-accent));
+  outline-offset: 1px;
+}
+
+.lh-drawer__title-input {
+  display: block;
+  width: 100%;
+  margin: 0.2rem 0 0.8rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--app-accent-border, var(--app-accent));
+  border-radius: 10px;
+  background: var(--field-bg, var(--app-surface));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent) 14%, transparent);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 1.45rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  resize: none;
+  box-sizing: border-box;
+}
+
+.lh-drawer__title-input:focus {
+  outline: none;
+}
+
+.lh-drawer__project-pick {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lh-drawer__history-dot--edited {
+  background: var(--app-accent);
+}
+
+@media (max-width: 768px) {
+  .lh-drawer__title-input {
+    font-size: 1.2rem;
+  }
+
+  .lh-drawer__title-row .lh-drawer__title-edit {
+    min-height: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}

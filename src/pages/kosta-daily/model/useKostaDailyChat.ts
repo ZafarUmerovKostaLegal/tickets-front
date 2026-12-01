@@ -10,6 +10,9 @@ import {
     fetchChatRooms,
     invalidateChatRoomsCache,
     markChatRoomRead,
+    muteChatRoom,
+    rememberChatMutes,
+    setChatRoomMute,
     postChatMessage,
     uploadChatFile,
     toggleChatReaction,
@@ -417,6 +420,11 @@ export function useKostaDailyChat(
         [rooms, userId, labelByUserId],
     );
 
+    useEffect(() => {
+        if (rooms.length > 0)
+            rememberChatMutes(rooms);
+    }, [rooms]);
+
     const unreadByChat = useMemo(() => {
         const out: Record<string, number> = {};
         for (const r of rooms) {
@@ -699,7 +707,15 @@ export function useKostaDailyChat(
 
     const hasMoreOlder = activeRoomId != null && (hasMoreOlderByRoom[activeRoomId] ?? false);
 
+    const setRoomMuted = useCallback(async (roomId: number, minutes: number | null) => {
+        const until = await muteChatRoom(roomId, minutes);
+        setChatRoomMute(roomId, until);
+        setRooms((prev) => prev.map((r) => (r.id === roomId ? { ...r, muted_until: until } : r)));
+        return until;
+    }, []);
+
     return {
+        setRoomMuted,
         roomsLoading,
         roomsError,
         messagesError,

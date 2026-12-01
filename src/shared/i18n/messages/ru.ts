@@ -52,17 +52,24 @@ export const ruMessages: Messages = {
         santaUnitHours: 'ч',
         santaUnitMinutes: 'мин',
         santaUnitSeconds: 'сек',
-        santaReveal: 'Узнать',
-        santaSpinning: 'Крутим…',
+        santaReveal: 'Узнать подопечного',
+        santaSpinning: 'Выбираем…',
         santaYourGiftee: 'Ваш подопечный',
         santaReplay: 'Прокрутить ещё раз',
         santaSecret: 'Это видите только вы. Кто кому выпал, не знает никто, даже администратор.',
-        santaPress: 'Нажмите «Узнать», чтобы крутить рулетку',
+        santaPress: 'Нажмите кнопку — имя появится через несколько секунд',
         santaNotParticipant: 'Вы не участвуете в этой игре.',
         santaNotDrawn: 'Жеребьёвка ещё не проведена — загляните позже.',
         santaNoGame: 'Игра ещё не создана.',
         santaLoadError: 'Не удалось загрузить игру',
         santaClose: 'Закрыть',
+        santaRoom: 'Комната',
+        santaPeopleCount: 'Участников',
+        santaAnon: 'Кто кому дарит, не видит никто',
+        santaDayForms: 'день|дня|дней',
+        santaShowName: 'Показывать имя',
+        santaNameHidden: 'Имя скрыто — включите глаз, чтобы увидеть',
+        santaSecretShort: 'Подарок — сюрприз, держите в секрете',
         santaGameName: 'Название',
         santaBudgetField: 'Бюджет подарка',
         santaExchangeField: 'Дата обмена',
@@ -97,7 +104,8 @@ export const ruMessages: Messages = {
     legalHub: {
         navAria: 'Навигация Legal Hub',
         workspace: 'Рабочее пространство',
-        sideMine: 'Мне',
+        sideMine: 'Моя работа',
+        sideTeam: 'Команда',
         sideMatters: 'Проекты',
         projectSearch: 'Поиск проекта',
         projectSearchEmpty: 'Ничего не найдено',
@@ -362,6 +370,8 @@ export const ruMessages: Messages = {
         taskHistReturned: 'Возвращена на доработку',
         taskHistApproved: 'Работа принята',
         taskHistReassigned: 'Передана другому исполнителю',
+        taskHistEdited: 'Задача изменена',
+        taskEditTitle: 'Изменить название',
         actTake: 'Принять в работу',
         actSubmit: 'На проверку',
         actReturn: 'Вернуть на доработку',
@@ -1419,6 +1429,13 @@ export type Messages = {
         santaNoGame: string;
         santaLoadError: string;
         santaClose: string;
+        santaRoom: string;
+        santaPeopleCount: string;
+        santaAnon: string;
+        santaDayForms: string;
+        santaShowName: string;
+        santaNameHidden: string;
+        santaSecretShort: string;
         santaGameName: string;
         santaBudgetField: string;
         santaExchangeField: string;
@@ -1444,6 +1461,7 @@ export type Messages = {
         navAria: string;
         workspace: string;
         sideMine: string;
+        sideTeam: string;
         sideMatters: string;
         projectSearch: string;
         projectSearchEmpty: string;
@@ -1708,6 +1726,8 @@ export type Messages = {
         taskHistReturned: string;
         taskHistApproved: string;
         taskHistReassigned: string;
+        taskHistEdited: string;
+        taskEditTitle: string;
         actTake: string;
         actSubmit: string;
         actReturn: string;

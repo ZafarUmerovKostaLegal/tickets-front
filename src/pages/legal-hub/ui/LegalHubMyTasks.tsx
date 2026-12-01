@@ -1102,6 +1102,9 @@ export function LegalHubMyTasks({
             onReviewed={(patch) => {
                 setTasks((current) => current.map((item) => item.id === openTask.id ? { ...item, ...patch } : item));
             }}
+            onEdited={(patch) => {
+                setTasks((current) => current.map((item) => item.id === openTask.id ? { ...item, ...patch } : item));
+            }}
         />
     ) : null;
     const dialog = composer ? (
@@ -1177,48 +1180,48 @@ export function LegalHubMyTasks({
                                         ) : null}
                                         <ul>
                                             {group.tasks.map((task) => {
-                                    const column = columnOf(task);
-                                    const owner = taskOwnerLabel(task);
-                                    const reviewer = task.reviewer && (TASK_PEOPLE as readonly string[]).includes(task.reviewer) ? PERSON_LABEL[task.reviewer] : null;
-                                    const stream = task.workstream && task.workstream !== '—' ? task.workstream : '';
-                                    const late = dayDelta(task.clientOn) < 0;
-                                    const soon = !late && dayDelta(task.clientOn) <= 1;
-                                    return (
-                                        <li
-                                            key={task.id}
-                                            onContextMenu={(event) => {
-                                                event.preventDefault();
-                                                setCardMenu({ x: event.clientX, y: event.clientY, id: task.id });
-                                            }}
-                                        >
-                                            <button type="button" className={`lh-rows__item${late ? ' is-late' : ''}`} onClick={() => setOpenId(task.id)}>
-                                                <span className="lh-rows__text">
-                                                    <strong>
-                                                        {task.priority === 'high' ? <span className="lh-rows__flag" title={t('legalHub.myTasksUrgent')}><IconFlag /></span> : null}
-                                                        {task.title}
-                                                    </strong>
-                                                    <small className="lh-rows__meta">
-                                                        {project == null ? `${taskProjectName(task)} · ` : ''}
-                                                        {stream ? `${stream} · ` : ''}
-                                                        {owner.name}
-                                                        {reviewer ? ` → ${reviewer.name}` : ''}
-                                                    </small>
-                                                </span>
-                                                <span className="lh-rows__project">
-                                                    {project == null ? <b>{taskProjectName(task)}</b> : <b>{stream || '—'}</b>}
-                                                    {project == null ? <small>{stream || '\u00a0'}</small> : null}
-                                                </span>
-                                                <span className="lh-rows__people">
-                                                    <b>{owner.name}</b>
-                                                    <small>{reviewer ? `→ ${reviewer.name}` : '\u00a0'}</small>
-                                                </span>
-                                                <span className={`lh-rows__stage lh-rows__stage--${column}`}>{customColumns.find((item) => item.id === column)?.title ?? (isBuiltin(column) ? t(COLUMN_LABEL[column]) : column)}</span>
-                                                <span className={`lh-my__duepill${late ? ' is-late' : ''}${soon ? ' is-soon' : ''}`}>
-                                                    {shortDate(task.clientOn, locale)} · {dueText(dayDelta(task.clientOn), t)}
-                                                </span>
-                                            </button>
-                                        </li>
-                                    );
+                                                const column = columnOf(task);
+                                                const owner = taskOwnerLabel(task);
+                                                const reviewer = task.reviewer && (TASK_PEOPLE as readonly string[]).includes(task.reviewer) ? PERSON_LABEL[task.reviewer] : null;
+                                                const stream = task.workstream && task.workstream !== '—' ? task.workstream : '';
+                                                const late = dayDelta(task.clientOn) < 0;
+                                                const soon = !late && dayDelta(task.clientOn) <= 1;
+                                                return (
+                                                    <li
+                                                        key={task.id}
+                                                        onContextMenu={(event) => {
+                                                            event.preventDefault();
+                                                            setCardMenu({ x: event.clientX, y: event.clientY, id: task.id });
+                                                        }}
+                                                    >
+                                                        <button type="button" className={`lh-rows__item${late ? ' is-late' : ''}`} onClick={() => setOpenId(task.id)}>
+                                                            <span className="lh-rows__text">
+                                                                <strong>
+                                                                    {task.priority === 'high' ? <span className="lh-rows__flag" title={t('legalHub.myTasksUrgent')}><IconFlag /></span> : null}
+                                                                    {task.title}
+                                                                </strong>
+                                                                <small className="lh-rows__meta">
+                                                                    {project == null ? `${taskProjectName(task)} · ` : ''}
+                                                                    {stream ? `${stream} · ` : ''}
+                                                                    {owner.name}
+                                                                    {reviewer ? ` → ${reviewer.name}` : ''}
+                                                                </small>
+                                                            </span>
+                                                            <span className="lh-rows__project">
+                                                                {project == null ? <b>{taskProjectName(task)}</b> : <b>{stream || '—'}</b>}
+                                                                {project == null ? <small>{stream || '\u00a0'}</small> : null}
+                                                            </span>
+                                                            <span className="lh-rows__people">
+                                                                <b>{owner.name}</b>
+                                                                <small>{reviewer ? `→ ${reviewer.name}` : '\u00a0'}</small>
+                                                            </span>
+                                                            <span className={`lh-rows__stage lh-rows__stage--${column}`}>{customColumns.find((item) => item.id === column)?.title ?? (isBuiltin(column) ? t(COLUMN_LABEL[column]) : column)}</span>
+                                                            <span className={`lh-my__duepill${late ? ' is-late' : ''}${soon ? ' is-soon' : ''}`}>
+                                                                {shortDate(task.clientOn, locale)} · {dueText(dayDelta(task.clientOn), t)}
+                                                            </span>
+                                                        </button>
+                                                    </li>
+                                                );
                                             })}
                                         </ul>
                                     </section>

@@ -227,6 +227,7 @@ function parseRoom(raw: Record<string, unknown>): ChatRoom {
         my_role: strField(raw, 'my_role', 'myRole') ?? '',
         last_message,
         unread_count: numField(raw, 'unread_count', 'unreadCount', 0),
+        muted_until: strField(raw, 'muted_until', 'mutedUntil'),
         is_company_channel: boolField(raw, 'is_company_channel', 'isCompanyChannel'),
         is_channel: boolField(raw, 'is_channel', 'isChannel'),
         can_post: raw.can_post !== undefined || raw.canPost !== undefined
@@ -387,6 +388,18 @@ export async function fetchChatAttachmentBlob(attachmentId: number): Promise<Blo
     if (!res.ok)
         throw await parseHttpError(res.status, await res.text());
     return res.blob();
+}
+
+/** minutes: null — turn notifications back on, 0 — mute forever. */
+export async function muteChatRoom(roomId: number, minutes: number | null): Promise<string | null> {
+    const res = await apiFetch(`${CHAT}/rooms/${roomId}/mute`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ minutes }),
+    });
+    const body = await readJson(res) as { mutedUntil?: string | null };
+    invalidateChatRoomsCache();
+    return body?.mutedUntil ?? null;
 }
 
 export async function markChatRoomRead(roomId: number, messageId?: number): Promise<void> {

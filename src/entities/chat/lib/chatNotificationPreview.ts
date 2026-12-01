@@ -1,6 +1,6 @@
 import type { ChatMessage, ChatRoom } from '../types';
 import { formatChatMessagePreview } from './chatRichContent';
-import { chatWindowIsInFront, getChatNotificationContext } from './chatNotificationSession';
+import { chatRoomIsMuted, chatWindowIsInFront, getChatNotificationContext } from './chatNotificationSession';
 import { resolveRoomTitle } from './kostaDailyUi';
 
 export function chatMessageNotificationPreview(msg: ChatMessage): string {
@@ -31,6 +31,8 @@ export function shouldShowChatMessageNotification(
     if (Number(msg.author_user_id) === Number(meId))
         return false;
     if (msg.is_deleted)
+        return false;
+    if (chatRoomIsMuted(roomId))
         return false;
     if (!chatWindowIsInFront())
         return true;

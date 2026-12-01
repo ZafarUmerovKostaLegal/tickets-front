@@ -10,7 +10,7 @@ export type SantaMine = {
     participant: boolean;
     revealed: boolean;
     receiver: string | null;
-    wheel: string[];
+    participantCount?: number;
 };
 
 export type SantaParticipant = { userId: number; name: string };
@@ -61,22 +61,6 @@ export function drawSanta(): Promise<SantaAdmin> {
 
 export function resetSanta(): Promise<SantaAdmin> {
     return call('/admin/reset', { method: 'POST' });
-}
-
-/** Wheel segments: the receiver always lands on the wheel, at a random place. */
-export function wheelSegments(names: readonly string[], receiver: string | null, random: () => number = Math.random): { names: string[]; target: number } {
-    const base = names.filter((name) => name.trim()).slice(0, 12);
-    const filler = ['?', '★', '?', '❄', '?', '★'];
-    while (base.length < 6)
-        base.push(filler[base.length % filler.length]!);
-    if (!receiver)
-        return { names: base, target: -1 };
-    const existing = base.indexOf(receiver);
-    if (existing >= 0)
-        return { names: base, target: existing };
-    const target = Math.floor(random() * base.length);
-    base[target] = receiver;
-    return { names: base, target };
 }
 
 const PILOT_LOGINS: ReadonlySet<string> = new Set(['zumerov']);

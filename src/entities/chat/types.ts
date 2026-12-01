@@ -102,6 +102,7 @@ export type ChatRoom = {
     my_role: string;
     last_message: ChatMessage | null;
     unread_count: number;
+    muted_until?: string | null;
     is_company_channel: boolean;
     is_channel: boolean;
     can_post: boolean;

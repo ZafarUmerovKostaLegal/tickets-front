@@ -22,7 +22,7 @@ COPY public ./public
 COPY scripts ./scripts
 COPY src ./src
 
-RUN node scripts/copy-twemoji-assets.mjs
+RUN TWEMOJI_REQUIRED=1 node scripts/copy-twemoji-assets.mjs
 
 ARG VITE_API_BASE_URL
 ARG VITE_USE_SESSION_COOKIE=true

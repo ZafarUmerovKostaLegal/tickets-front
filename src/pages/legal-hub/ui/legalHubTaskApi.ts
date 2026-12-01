@@ -21,6 +21,7 @@ type ApiTask = {
     internalOn?: unknown;
     reviewOn?: unknown;
     instructions?: unknown;
+    important?: unknown;
     approval?: unknown;
     boardColumn?: unknown;
     archived?: unknown;
@@ -30,7 +31,7 @@ type ApiStamp = { createdAt?: unknown };
 
 const STATUSES = new Set(['partner', 'progress', 'wait', 'changes', 'associate', 'todo']);
 const PRIORITIES = new Set(['high', 'normal', 'low']);
-const HISTORY = new Set(['created', 'started', 'review', 'file', 'comment', 'taken', 'submitted', 'returned', 'approved', 'reassigned']);
+const HISTORY = new Set(['created', 'started', 'review', 'file', 'comment', 'taken', 'submitted', 'returned', 'approved', 'reassigned', 'edited']);
 
 function text(value: unknown): string {
     return typeof value === 'string' ? value : '';
@@ -78,6 +79,7 @@ export function mineTaskFromApi(row: ApiTask): MineTask | null {
         hours: 0,
         internalOn: text(row.internalOn),
         instructions: text(row.instructions),
+        important: row.important === true,
         approval: row.approval === true,
         boardColumn: boardColumn || undefined,
         archived: row.archived === true,
@@ -276,6 +278,15 @@ export async function fetchLegalHubTaskActivity(taskId: string): Promise<LegalHu
 }
 
 export async function patchLegalHubTask(taskId: string, patch: {
+    title?: string;
+    priority?: string;
+    instructions?: string;
+    important?: boolean;
+    projectId?: string;
+    projectLabel?: string;
+    assigneeUserId?: number;
+    assigneeName?: string;
+    assigneeCode?: string;
     status?: string;
     boardColumn?: string;
     reviewerUserId?: number | null;

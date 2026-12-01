@@ -1,64 +1,99 @@
+/* Quiet sidebar: plain type, neutral states, one accent used sparingly. */
 .lh-side {
   --lh-brand: #8b2635;
+  --lh-side-hover: color-mix(in srgb, var(--app-text) 5%, transparent);
+  --lh-side-active: color-mix(in srgb, var(--app-text) 7%, transparent);
   background: var(--app-surface);
 }
 
 body[data-theme='dark'] .lh-side {
-  --lh-brand: #c0485a;
+  --lh-brand: #d0697a;
+  --lh-side-hover: color-mix(in srgb, var(--app-text) 7%, transparent);
+  --lh-side-active: color-mix(in srgb, var(--app-text) 10%, transparent);
 }
 
-.lh-side__mark {
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: 10px;
-  background: var(--lh-brand);
-  color: #fff;
+.lh-side__head {
+  gap: 0.55rem;
+  min-height: 60px;
+  padding: 0 0.9rem 0 0.7rem;
+  border-bottom: 0;
+}
+
+.lh-side__back.app-back-btn {
+  border-color: transparent;
+  background: transparent;
+  color: var(--app-muted);
   box-shadow: none;
 }
 
-.lh-side__mark svg {
-  width: 1.2rem;
-  height: 1.2rem;
+.lh-side__back.app-back-btn:hover {
+  background: var(--lh-side-hover);
+  color: var(--app-text);
 }
 
 .lh-side__brand {
-  font-size: 0.8rem;
+  display: grid;
+  gap: 0.05rem;
+  line-height: 1.15;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+  text-transform: none;
+}
+
+.lh-side__brand b {
+  color: var(--app-text-strong, var(--app-text));
   font-weight: 700;
-  letter-spacing: 0.08em;
+}
+
+.lh-side__brand small {
+  color: var(--app-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.lh-side__nav {
+  gap: 1.35rem;
+  padding: 0.35rem 0.6rem 1rem;
 }
 
 .lh-side__section {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.lh-side__section::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--app-border);
+  margin: 0 0.6rem 0.3rem;
+  color: var(--app-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .lh-side__item {
-  border-radius: 10px;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  gap: 0.6rem;
+  min-height: 2rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 6px;
+  color: var(--app-text-dim);
+  font-size: 0.84rem;
+  font-weight: 500;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.lh-side__item:hover {
+  background: var(--lh-side-hover);
+  color: var(--app-text);
 }
 
 .lh-side__tile {
   align-items: center;
   justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 7px;
-  background: transparent;
+  width: 1rem;
+  height: 1rem;
+  background: none;
   color: var(--app-muted);
-  transition: color 0.15s ease;
 }
 
 .lh-side__tile svg {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1rem;
+  height: 1rem;
 }
 
 .lh-side__tile svg path,
@@ -67,64 +102,140 @@ body[data-theme='dark'] .lh-side {
   fill-opacity: 0;
 }
 
-@media (hover: hover) {
-  .lh-side__item:hover .lh-side__tile {
-    color: var(--app-text);
-  }
-}
-
+.lh-side__item--active,
 .lh-side__item--active:has(.lh-side__tile) {
-  background: var(--app-surface-soft, color-mix(in srgb, var(--app-text) 5%, transparent));
-  box-shadow: inset 2px 0 0 var(--lh-brand);
+  background: var(--lh-side-active);
+  box-shadow: none;
+  color: var(--app-text-strong, var(--app-text));
+  font-weight: 600;
 }
 
 .lh-side__item--active .lh-side__tile {
-  color: var(--lh-brand);
+  color: var(--app-text-strong, var(--app-text));
 }
 
 .lh-side__item-icon .lh-side__dot {
   top: -2px;
-  right: -2px;
+  right: -3px;
 }
 
-.lh-side__badge {
+.lh-side__badge,
+.lh-side__badge--review,
+.lh-side__item--active .lh-side__badge--calm {
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--app-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.lh-side__badge--hot {
+  padding: 0.15rem 0.4rem;
   border-radius: 999px;
+  background: color-mix(in srgb, var(--lh-brand) 12%, transparent);
+  color: var(--lh-brand);
+  font-weight: 600;
+}
+
+.lh-side__tools {
+  margin: 0 0 0.35rem;
 }
 
 .lh-side__find {
-  border-radius: 10px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  padding: 0.35rem 0.55rem;
+  border-color: transparent;
+  border-radius: 6px;
+  background: var(--lh-side-hover);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 
 .lh-side__find:focus-within {
-  border-color: color-mix(in srgb, var(--lh-brand) 45%, var(--app-border));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--lh-brand) 10%, transparent);
+  border-color: var(--app-border);
+  background: var(--app-surface);
+  box-shadow: none;
 }
 
 .lh-side__settings {
-  border-radius: 10px;
+  width: 2rem;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.lh-side__settings:hover,
+.lh-side__settings.is-on {
+  border-color: transparent;
+  background: var(--lh-side-hover);
+}
+
+.lh-side__folder-head,
+.lh-side__client-head {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--app-text);
+}
+
+.lh-side__folder-head:hover,
+.lh-side__client-head:hover {
+  background: var(--lh-side-hover);
+}
+
+.lh-side__folder-count {
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.lh-side__sw {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+}
+
+.lh-side__archive {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--app-border);
+}
+
+.lh-side__archive .lh-side__folder-head {
+  color: var(--app-muted);
 }
 
 .lh-side__foot {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.6rem;
+  flex-direction: row;
+  justify-content: flex-end;
+  gap: 0.15rem;
+  padding: 0.45rem 0.6rem;
   background: transparent;
 }
 
 .lh-side__collapse {
-  border-radius: 10px;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  justify-content: center;
+  width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--app-muted);
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.lh-side__collapse:hover {
+  background: var(--lh-side-hover);
+  color: var(--app-text);
 }
 
 .lh-side__collapse svg {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1rem;
+  height: 1rem;
 }
 
 .lh-side__collapse.is-docked {
-  background: color-mix(in srgb, var(--app-text) 6%, transparent);
+  background: transparent;
   color: var(--app-text);
 }
 
@@ -132,16 +243,65 @@ body[data-theme='dark'] .lh-side {
   fill-opacity: 0;
 }
 
+.lh-side__collapse-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .lh-side__item:focus-visible,
-.lh-side__collapse:focus-visible {
-  outline: 2px solid var(--lh-brand);
+.lh-side__collapse:focus-visible,
+.lh-side__folder-head:focus-visible,
+.lh-side__client-head:focus-visible {
+  outline: 2px solid var(--app-accent-focus, var(--app-accent));
   outline-offset: 1px;
 }
 
+@media (min-width: 861px) {
+  .lh-side-dock.is-collapsed .lh-side__foot {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .lh-side-pin {
+    width: 14px;
+    height: 40px;
+    border-radius: 0 6px 6px 0;
+    color: var(--app-muted);
+    box-shadow: none;
+  }
+
+  .lh-side-pin:hover {
+    width: 18px;
+    color: var(--app-text);
+  }
+
+  .lh-side-pin svg {
+    width: 0.8rem;
+    height: 0.8rem;
+  }
+
+  .lh-side-pin.is-open.is-docked {
+    display: none;
+  }
+
+  .lh-side-dock::before {
+    width: 2px;
+    background: color-mix(in srgb, var(--app-text) 8%, transparent);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .lh-side__tile,
   .lh-side__item,
-  .lh-side__collapse {
+  .lh-side__collapse,
+  .lh-side__find {
     transition: none;
   }
+}
+
+.lh-side__archive .lh-side__sw--ink {
+  background: var(--app-muted);
 }

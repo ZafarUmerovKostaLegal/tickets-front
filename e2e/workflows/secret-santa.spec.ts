@@ -21,8 +21,7 @@ test.describe('@e2e Тайный Санта по клику на ёлку', () =
             await loginAsUser(page, { user: { ...USERS.employee, email: PILOT } });
             let reveals = 0;
             await page.route('**/api/v1/kosta-daily/secret-santa', (route) => json(route, {
-                game: GAME, isAdmin: false, participant: true, revealed: false, receiver: null,
-                wheel: ['Nail Hassanov', 'Iroda T', 'Anna Karimova', 'Zafar Umerov', 'Olga P'],
+                game: GAME, isAdmin: false, participant: true, revealed: false, receiver: null, participantCount: 6,
             }));
             await page.route('**/api/v1/kosta-daily/secret-santa/reveal', (route) => {
                 reveals += 1;
@@ -33,14 +32,23 @@ test.describe('@e2e Тайный Санта по клику на ёлку', () =
             const dialog = page.getByRole('dialog', { name: 'Тайный Санта 2026' });
             await expect(dialog).toContainText('Бюджет: 300 000 сум');
             await expect(dialog.locator('.santa__clock-cell')).toHaveCount(4);
-            await expect(dialog.locator('.santa__wheel.is-blurred')).toBeVisible();
+            await expect(dialog.getByRole('region', { name: 'Комната' })).toContainText('6');
+            await expect(dialog.locator('.santa__avatar')).toHaveText('?');
             if (width === 1440)
                 await dialog.screenshot({ path: `${SHOTS}/santa-before.png` });
 
-            await dialog.getByRole('button', { name: 'Узнать' }).click();
-            await expect(dialog.getByRole('button', { name: 'Крутим…' })).toBeDisabled();
-            await expect(dialog.locator('.santa__result-name')).toHaveText('Алина Каримова', { timeout: 15_000 });
-            await expect(dialog.locator('.santa__wheel g.is-win text')).toHaveText('Алина Каримова');
+            await dialog.getByRole('button', { name: 'Узнать подопечного' }).click();
+            await expect(dialog.getByRole('button', { name: 'Выбираем…' })).toBeDisabled();
+            await expect(dialog.locator('.santa__person.is-veiled .santa__name')).not.toHaveText('Алина Каримова');
+            if (width === 1440)
+                await dialog.screenshot({ path: `${SHOTS}/santa-shuffle.png` });
+            await expect(dialog.locator('.santa__name.is-final')).toHaveText('Алина Каримова', { timeout: 15_000 });
+            await expect(dialog.locator('.santa__avatar')).toHaveText('АК');
+            await expect(dialog.locator('.santa__person')).not.toHaveClass(/is-veiled/);
+            await dialog.getByRole('switch', { name: 'Показывать имя' }).click();
+            await expect(dialog.locator('.santa__person')).toHaveClass(/is-veiled/);
+            await dialog.getByRole('switch', { name: 'Показывать имя' }).click();
+            await expect(dialog).toContainText('Обмен подарками 25 декабря');
             expect(reveals).toBe(1);
             expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
             await dialog.screenshot({ path: `${SHOTS}/santa-after-${width}.png` });
@@ -77,7 +85,7 @@ test.describe('@e2e Тайный Санта по клику на ёлку', () =
             participants: [{ userId: 11, name: 'Anna Karimova' }, { userId: 12, name: 'Nail Hassanov' }],
         });
         await page.route('**/api/v1/kosta-daily/secret-santa', (route) => json(route, {
-            game: { ...GAME, status }, isAdmin: true, participant: false, revealed: false, receiver: null, wheel: [],
+            game: { ...GAME, status }, isAdmin: true, participant: false, revealed: false, receiver: null, participantCount: 0,
         }));
         await page.route('**/api/v1/kosta-daily/secret-santa/admin', (route) => {
             if (route.request().method() === 'PUT')

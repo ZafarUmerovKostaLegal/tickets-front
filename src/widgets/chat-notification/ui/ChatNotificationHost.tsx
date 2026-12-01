@@ -10,6 +10,8 @@ import {
     ensureChatBrowserPush,
     showChatOsNotification,
     fetchChatRoom,
+    fetchChatRooms,
+    rememberChatMutes,
     parseChatMessageFromWsPayload,
     shouldShowChatMessageNotification,
     subscribeChatWs,
@@ -122,6 +124,10 @@ export function ChatNotificationHost() {
             return;
         let cancelled = false;
         void ensureChatBrowserPush();
+        void fetchChatRooms().then((list) => {
+            if (!cancelled)
+                rememberChatMutes(list);
+        }).catch(() => undefined);
         const disconnect = connectChatWs();
         const unsub = subscribeChatWs((event) => {
             if (event.type !== 'message')

@@ -51,21 +51,6 @@ function Svg({ children, width = 1.9 }: { children: ReactNode; width?: number })
     );
 }
 
-function IconMark() {
-    return (
-        <Svg width={1.8}>
-            <path d="M12 3.5v16.5" />
-            <path d="M8 20.5h8" />
-            <path d="M5 7.5h14" />
-            <path d="M12 4.6 5 7.5M12 4.6l7 2.9" />
-            <path d="M2.8 14.2 5 8.6l2.2 5.6a2.4 2.4 0 0 1-4.4 0Z" {...DUO} />
-            <path d="M2.8 14.2 5 8.6l2.2 5.6a2.4 2.4 0 0 1-4.4 0Z" />
-            <path d="M16.8 14.2 19 8.6l2.2 5.6a2.4 2.4 0 0 1-4.4 0Z" {...DUO} />
-            <path d="M16.8 14.2 19 8.6l2.2 5.6a2.4 2.4 0 0 1-4.4 0Z" />
-        </Svg>
-    );
-}
-
 function IconTasks() {
     return (
         <Svg>
@@ -747,10 +732,10 @@ function LegalHubPageBody() {
                                 <span data-side-keep="">
                                     <AppBackButton iconOnly className="lh-side__back" />
                                 </span>
-                                <span className="lh-side__mark" aria-hidden>
-                                    <IconMark />
+                                <span className="lh-side__brand">
+                                    <b>{t('nav.legalHub')}</b>
+                                    <small>Kosta Legal</small>
                                 </span>
-                                <span className="lh-side__brand">{t('nav.legalHub')}</span>
                             </div>
                             <nav className="lh-side__nav">
                                 <div>
@@ -785,6 +770,52 @@ function LegalHubPageBody() {
                                                 </li>
                                             );
                                         })}
+                                    </ul>
+                                </div>
+                                <div>
+                                    <p className="lh-side__section">{t('legalHub.sideTeam')}</p>
+                                    <ul className="lh-side__list">
+                                        <li>
+                                            <button
+                                                type="button"
+                                                className={`lh-side__item${navSection === 'projects' && openProjectId == null ? ' lh-side__item--active' : ''}`}
+                                                aria-current={navSection === 'projects' && openProjectId == null ? 'page' : undefined}
+                                                onClick={() => openSection('projects')}
+                                            >
+                                                <span className="lh-side__item-icon lh-side__tile" aria-hidden>
+                                                    <IconMap />
+                                                </span>
+                                                <span className="lh-side__item-label">{t('legalHub.projects')}</span>
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button
+                                                type="button"
+                                                className={`lh-side__item${navSection === 'allTeam' ? ' lh-side__item--active' : ''}`}
+                                                aria-current={navSection === 'allTeam' ? 'page' : undefined}
+                                                onClick={() => openSection('allTeam')}
+                                            >
+                                                <span className="lh-side__item-icon lh-side__tile" aria-hidden>
+                                                    <IconTeam />
+                                                </span>
+                                                <span className="lh-side__item-label">{t('legalHub.allTeam')}</span>
+                                            </button>
+                                        </li>
+                                        {canSeeDaily ? (
+                                            <li>
+                                                <button
+                                                    type="button"
+                                                    className={`lh-side__item${navSection === 'daily' ? ' lh-side__item--active' : ''}`}
+                                                    aria-current={navSection === 'daily' ? 'page' : undefined}
+                                                    onClick={() => openSection('daily')}
+                                                >
+                                                    <span className="lh-side__item-icon lh-side__tile" aria-hidden>
+                                                        <IconDaily />
+                                                    </span>
+                                                    <span className="lh-side__item-label">{t('legalHub.daily')}</span>
+                                                </button>
+                                            </li>
+                                        ) : null}
                                     </ul>
                                 </div>
                                 <div>
@@ -954,49 +985,6 @@ function LegalHubPageBody() {
                                         </li>
                                     </ul>
                                 </div>
-                                <ul className="lh-side__list lh-side__list--tail">
-                                    <li>
-                                        <button
-                                            type="button"
-                                            className={`lh-side__item${navSection === 'projects' && openProjectId == null ? ' lh-side__item--active' : ''}`}
-                                            aria-current={navSection === 'projects' && openProjectId == null ? 'page' : undefined}
-                                            onClick={() => openSection('projects')}
-                                        >
-                                            <span className="lh-side__item-icon lh-side__tile" aria-hidden>
-                                                <IconMap />
-                                            </span>
-                                            <span className="lh-side__item-label">{t('legalHub.projects')}</span>
-                                        </button>
-                                    </li>
-                                    <li>
-                                        <button
-                                            type="button"
-                                            className={`lh-side__item${navSection === 'allTeam' ? ' lh-side__item--active' : ''}`}
-                                            aria-current={navSection === 'allTeam' ? 'page' : undefined}
-                                            onClick={() => openSection('allTeam')}
-                                        >
-                                            <span className="lh-side__item-icon lh-side__tile" aria-hidden>
-                                                <IconTeam />
-                                            </span>
-                                            <span className="lh-side__item-label">{t('legalHub.allTeam')}</span>
-                                        </button>
-                                    </li>
-                                    {canSeeDaily ? (
-                                        <li>
-                                            <button
-                                                type="button"
-                                                className={`lh-side__item${navSection === 'daily' ? ' lh-side__item--active' : ''}`}
-                                                aria-current={navSection === 'daily' ? 'page' : undefined}
-                                                onClick={() => openSection('daily')}
-                                            >
-                                                <span className="lh-side__item-icon lh-side__tile" aria-hidden>
-                                                    <IconDaily />
-                                                </span>
-                                                <span className="lh-side__item-label">{t('legalHub.daily')}</span>
-                                            </button>
-                                        </li>
-                                    ) : null}
-                                </ul>
                             </nav>
                             <div className="lh-side__foot">
                                 <button

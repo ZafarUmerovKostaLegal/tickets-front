@@ -2,12 +2,12 @@ import { useMemo, useRef, useEffect, useLayoutEffect, useState, useCallback, typ
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { routes } from '@shared/config';
-import { AppBackButton, AppPageSettings, AttentionBanner, TwemojiEmoji, useAppDialog } from '@shared/ui';
+import { AppBackButton, AppPageSettings, AttentionBanner, showToast, TwemojiEmoji, useAppDialog } from '@shared/ui';
 import { useCurrentUser, useDebouncedValue, useMediaQuery } from '@shared/hooks';
 import { isHiddenSystemUser } from '@shared/lib';
 import { listContactsColleagues } from '@entities/contacts';
 import type { TimeTrackingUserRow } from '@entities/time-tracking';
-import { formatReplyPreview, setChatNotificationContext, type ChatPreview, type DailyMessage, type RenderBlock } from '@entities/chat';
+import { chatMuteLabel, formatReplyPreview, setChatNotificationContext, type ChatPreview, type DailyMessage, type RenderBlock } from '@entities/chat';
 import { useI18n } from '@shared/i18n';
 import { useKostaDailyChat } from '../model/useKostaDailyChat';
 import {
@@ -88,6 +88,24 @@ function IconSearch() {
   );
 }
 
+function IconBell({ off }: { off?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+      <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+      {off ? <path d="M3 3l18 18" /> : null}
+    </svg>
+  );
+}
+
+const MUTE_OPTIONS: ReadonlyArray<{ minutes: number; label: string }> = [
+  { minutes: 60, label: 'На 1 час' },
+  { minutes: 8 * 60, label: 'На 8 часов' },
+  { minutes: 24 * 60, label: 'На 1 день' },
+  { minutes: 7 * 24 * 60, label: 'На неделю' },
+  { minutes: 0, label: 'Навсегда' },
+];
+
 function IconMenu() {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -162,6 +180,7 @@ export function KostaDailyPage() {
   const [pollModalOpen, setPollModalOpen] = useState(false);
   const [checklistModalOpen, setChecklistModalOpen] = useState(false);
   const [roomMembersOpen, setRoomMembersOpen] = useState(false);
+  const [muteMenu, setMuteMenu] = useState<{ right: number; top: number } | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{
     msg: DailyMessage;
     own: boolean;
@@ -213,6 +232,7 @@ export function KostaDailyPage() {
     unpinMessage,
     revealMessage,
     canPost,
+    setRoomMuted,
   } = useKostaDailyChat(user?.id, employees);
 
   const { showConfirm } = useAppDialog();
@@ -235,11 +255,15 @@ export function KostaDailyPage() {
   }, [refreshRooms, roomsLoading, roomsRetrying, selectRoom]);
 
   const activeChatId = activeRoomId != null ? String(activeRoomId) : '';
-  const unreadTotal = useMemo(
-    () => Object.values(unreadByChat).reduce((sum, n) => sum + n, 0),
-    [unreadByChat],
+  const mutedChatIds = useMemo(
+    () => new Set(chatPreviews.filter((chat) => chat.mutedUntil).map((chat) => chat.id)),
+    [chatPreviews],
   );
-  const firstUnreadChatId = useMemo(() => Object.keys(unreadByChat)[0] ?? null, [unreadByChat]);
+  const unreadTotal = useMemo(
+    () => Object.entries(unreadByChat).reduce((sum, [id, n]) => (mutedChatIds.has(id) ? sum : sum + n), 0),
+    [unreadByChat, mutedChatIds],
+  );
+  const firstUnreadChatId = useMemo(() => Object.keys(unreadByChat).find((id) => !mutedChatIds.has(id)) ?? null, [unreadByChat, mutedChatIds]);
   const unreadBadge = unreadTotal > 99 ? '99+' : String(unreadTotal);
   const activeChat: ChatPreview = activePreview ?? {
     id: activeChatId || '0',
@@ -602,12 +626,17 @@ export function KostaDailyPage() {
         <span className="kd-tg__chat-body">
           <span className="kd-tg__chat-row">
             <span className="kd-tg__chat-title">{chat.title}</span>
+            {chat.mutedUntil ? (
+              <span className="kd-tg__chat-muted" title={`Уведомления выключены ${chatMuteLabel(chat.mutedUntil)}`} aria-label="Без уведомлений">
+                <IconBell off />
+              </span>
+            ) : null}
             <time className="kd-tg__chat-time">{chat.time}</time>
           </span>
           <span className="kd-tg__chat-row">
             <span className="kd-tg__chat-preview">{chat.lastMessage}</span>
             {unreadByChat[chat.id] ? (
-              <span className="kd-tg__chat-unread" aria-label={`${unreadByChat[chat.id]} непрочитанных`}>
+              <span className={`kd-tg__chat-unread${chat.mutedUntil ? ' kd-tg__chat-unread--muted' : ''}`} aria-label={`${unreadByChat[chat.id]} непрочитанных`}>
                 {unreadByChat[chat.id]}
               </span>
             ) : null}
@@ -1135,7 +1164,10 @@ export function KostaDailyPage() {
                     </span>
                     <span className="kd-tg__chat-head-text">
                       <span className="kd-tg__chat-head-title">{activeChat.title}</span>
-                      <span className="kd-tg__chat-head-status">{memberCountLabel}</span>
+                      <span className="kd-tg__chat-head-status">
+                        {memberCountLabel}
+                        {activeChat.mutedUntil ? <span className="kd-tg__chat-head-muted"> · без уведомлений {chatMuteLabel(activeChat.mutedUntil)}</span> : null}
+                      </span>
                     </span>
                   </button>
                   <div className="kd-tg__chat-head-actions">
@@ -1147,6 +1179,20 @@ export function KostaDailyPage() {
                       onClick={openChatSearch}
                     >
                       <IconSearch />
+                    </button>
+                    <button
+                      type="button"
+                      className={`kd-tg__icon-btn${activeChat.mutedUntil ? ' kd-tg__icon-btn--muted' : ''}`}
+                      title={activeChat.mutedUntil ? 'Уведомления выключены' : 'Уведомления'}
+                      aria-label={activeChat.mutedUntil ? 'Включить или изменить уведомления чата' : 'Отключить уведомления чата'}
+                      aria-haspopup="menu"
+                      aria-expanded={muteMenu != null}
+                      onClick={(event) => {
+                        const rect = event.currentTarget.getBoundingClientRect();
+                        setMuteMenu((open) => (open ? null : { right: Math.max(8, window.innerWidth - rect.right), top: rect.bottom + 6 }));
+                      }}
+                    >
+                      <IconBell off={Boolean(activeChat.mutedUntil)} />
                     </button>
                     <button
                       type="button"
@@ -1251,6 +1297,61 @@ export function KostaDailyPage() {
           </>)}
         </section>
       </div>
+
+      {muteMenu && activeRoomId != null ? createPortal(
+        <div className="kd-tg__ctx-overlay" role="presentation" onClick={() => setMuteMenu(null)}>
+          <div
+            className="kd-tg__ctx kd-tg__mute-menu"
+            style={{ right: muteMenu.right, top: muteMenu.top }}
+            role="menu"
+            aria-label="Уведомления чата"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => { if (e.key === 'Escape') setMuteMenu(null); }}
+          >
+            <div className="kd-tg__mute-head">
+              <IconBell off={Boolean(activeChat.mutedUntil)} />
+              <span>
+                <strong>{activeChat.mutedUntil ? 'Уведомления выключены' : 'Уведомления включены'}</strong>
+                <small>{activeChat.mutedUntil ? chatMuteLabel(activeChat.mutedUntil) : 'Отключить для этого чата'}</small>
+              </span>
+            </div>
+            <div className="kd-tg__ctx-actions">
+              {activeChat.mutedUntil ? (
+                <button
+                  type="button"
+                  className="kd-tg__ctx-item kd-tg__mute-on"
+                  role="menuitem"
+                  autoFocus
+                  onClick={() => {
+                    setMuteMenu(null);
+                    void setRoomMuted(activeRoomId, null).catch(() => showToast({ message: 'Не удалось изменить уведомления', variant: 'error' }));
+                  }}
+                >
+                  <IconBell />
+                  <span>Включить уведомления</span>
+                </button>
+              ) : null}
+              {MUTE_OPTIONS.map((option, index) => (
+                <button
+                  key={option.minutes}
+                  type="button"
+                  className="kd-tg__ctx-item"
+                  role="menuitem"
+                  autoFocus={!activeChat.mutedUntil && index === 0}
+                  onClick={() => {
+                    setMuteMenu(null);
+                    void setRoomMuted(activeRoomId, option.minutes).catch(() => showToast({ message: 'Не удалось изменить уведомления', variant: 'error' }));
+                  }}
+                >
+                  <IconBell off />
+                  <span>{option.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>,
+        document.body,
+      ) : null}
 
       {ctxMenu ? createPortal(
         <div

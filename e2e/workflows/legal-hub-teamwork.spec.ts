@@ -13,6 +13,7 @@ function makeHub() {
         { id: 't3', title: 'Lease memo', projectId: 'p2', projectLabel: 'Warehouse lease', status: 'progress', boardColumn: 'progress', assigneeUserId: ME, reviewerUserId: null, dueOn: '2026-11-30' },
     ];
     const actions: Array<{ id: string; body: unknown }> = [];
+    const patches: Array<{ id: string; body: Record<string, unknown> }> = [];
     const history: Record<string, Array<{ id: string; kind: string; actor: string; text: string; createdAt: string }>> = {};
 
     const allowed = (task: Task) => {
@@ -67,6 +68,14 @@ function makeHub() {
             return json(detail(task));
         }
         const one = /^\/tasks\/([^/]+)$/.exec(path);
+        if (one && request.method() === 'PATCH') {
+            const task = tasks.find((row) => row.id === one[1])!;
+            const body = request.postDataJSON() as Record<string, unknown>;
+            patches.push({ id: task.id, body });
+            Object.assign(task, body);
+            (history[task.id] ??= []).push({ id: `p${patches.length}`, kind: 'edited', actor: 'Пётр Партнёров', text: Object.keys(body).join(', '), createdAt: NOW });
+            return json(detail(task));
+        }
         if (one)
             return json(detail(tasks.find((row) => row.id === one[1])!));
         if (path === '/tasks')
@@ -87,7 +96,7 @@ function makeHub() {
             return json({});
         return json({ items: [] });
     };
-    return { handle, actions, tasks };
+    return { handle, actions, tasks, patches };
 }
 
 async function openHub(page: Page, path = '/legal-hub') {
@@ -99,6 +108,7 @@ async function openHub(page: Page, path = '/legal-hub') {
 
 test.describe('@e2e Legal Hub: командная работа', () => {
     test.beforeEach(async ({ page }) => {
+        test.setTimeout(150_000);
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.clock.setFixedTime(new Date('2026-11-18T12:00:00'));
         await page.addInitScript(() => {
@@ -133,6 +143,45 @@ test.describe('@e2e Legal Hub: командная работа', () => {
             { action: 'take' },
             { action: 'submit', userId: 11 },
         ]);
+    });
+
+    test('задачу можно отредактировать: название, приоритет, инструкции, важность', async ({ page, loginAs }) => {
+        test.setTimeout(150_000);
+        await loginAs('partner');
+        const hub = await openHub(page);
+        await page.getByRole('button', { name: 'Список', exact: true }).click();
+        const falcon = page.getByRole('region', { name: 'Project Falcon' });
+        await falcon.getByText('SPA review').click({ timeout: 30_000 });
+        const drawer = page.getByRole('dialog');
+
+        await drawer.getByRole('button', { name: 'Изменить название' }).click();
+        const titleBox = drawer.getByRole('textbox', { name: 'Изменить название' });
+        await titleBox.fill('Share purchase agreement — review');
+        await titleBox.press('Enter');
+        await expect(drawer.getByRole('heading', { name: 'Share purchase agreement — review' })).toBeVisible();
+
+        await drawer.getByRole('button', { name: 'Изменить название' }).click();
+        await drawer.getByRole('textbox', { name: 'Изменить название' }).fill('Черновик');
+        await drawer.getByRole('textbox', { name: 'Изменить название' }).press('Escape');
+        await expect(drawer).toBeVisible();
+        await expect(drawer.getByRole('heading', { name: 'Share purchase agreement — review' })).toBeVisible();
+
+        await drawer.getByRole('button', { name: 'Средний' }).click();
+        await page.getByRole('option', { name: 'Высокий' }).click();
+        await drawer.getByRole('textbox', { name: /Инструкции/ }).fill('Проверить гарантии продавца');
+        await drawer.getByRole('button', { name: 'Важно' }).click();
+
+        await expect.poll(() => hub.patches.map((row) => row.body)).toEqual([
+            { title: 'Share purchase agreement — review' },
+            { priority: 'high' },
+            { instructions: 'Проверить гарантии продавца' },
+            { important: true },
+        ]);
+        await drawer.getByRole('tab', { name: 'История' }).click();
+        await expect(drawer.getByText('Задача изменена').first()).toBeVisible();
+        await page.screenshot({ path: `${process.env.FM_SHOTS_DIR ?? 'test-results'}/lh-task-edit.png` });
+        await page.keyboard.press('Escape');
+        await expect(falcon.getByText('Share purchase agreement — review')).toBeVisible();
     });
 
     test('карточку можно перетащить в «Утверждено» — это «Принять работу»', async ({ page, loginAs }) => {

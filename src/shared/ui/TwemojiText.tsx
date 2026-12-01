@@ -46,6 +46,7 @@ export const TwemojiEmoji = memo(function TwemojiEmoji({
                 flexShrink: 0,
                 overflow: 'hidden',
                 lineHeight: 1,
+                fontSize: `calc(${size} * 0.85)`,
             }}
             // eslint-disable-next-line no-restricted-syntax -- html from twemojiHtml → sanitizeHtml
             dangerouslySetInnerHTML={{ __html: html }}

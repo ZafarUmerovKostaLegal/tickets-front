@@ -52,7 +52,33 @@ export type ChatPreview = {
     isChannel?: boolean;
     canPost?: boolean;
     roomType: string;
+    mutedUntil?: string | null;
 };
+
+export function isChatMuted(mutedUntil: string | null | undefined, now = Date.now()): boolean {
+    if (!mutedUntil)
+        return false;
+    const until = new Date(mutedUntil).getTime();
+    return Number.isFinite(until) && until > now;
+}
+
+/** "до 15:30", "до 12 дек.", "навсегда". */
+export function chatMuteLabel(mutedUntil: string | null | undefined, now = new Date()): string {
+    if (!mutedUntil)
+        return '';
+    const until = new Date(mutedUntil);
+    if (Number.isNaN(until.getTime()))
+        return '';
+    if (until.getFullYear() >= 2099)
+        return 'навсегда';
+    const time = until.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+    if (until.toDateString() === now.toDateString())
+        return `до ${time}`;
+    const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    if (until.toDateString() === tomorrow.toDateString())
+        return `до завтра, ${time}`;
+    return `до ${until.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}, ${time}`;
+}
 
 export function formatChatTime(iso: string | null | undefined, locale = 'ru-RU'): string {
     if (!iso?.trim())
@@ -198,6 +224,7 @@ export function roomToPreview(
         isChannel,
         canPost: room.can_post,
         roomType: room.room_type,
+        mutedUntil: isChatMuted(room.muted_until) ? room.muted_until : null,
     };
 }
 
@@ -336,7 +363,7 @@ export function buildRenderBlocks(
 }
 
 export function sumChatUnreadTotal(rooms: ChatRoom[]): number {
-    return rooms.reduce((sum, room) => sum + Math.max(0, room.unread_count), 0);
+    return rooms.reduce((sum, room) => (isChatMuted(room.muted_until) ? sum : sum + Math.max(0, room.unread_count)), 0);
 }
 
 export function formatChatUnreadBadge(count: number): string {

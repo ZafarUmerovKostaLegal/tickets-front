@@ -44,15 +44,18 @@ test.describe('@e2e Отпуска: календарь года показыва
             await page.goto('/vacation-schedule?tab=mine');
             await page.getByText('Календарь года →').first().click({ timeout: 90_000 });
             const dialog = page.getByRole('dialog', { name: 'Zafar Umerov' });
-            await expect(dialog.getByRole('button', { name: /Все сотрудники/ })).toContainText('2');
+            await expect(dialog.getByRole('switch', { name: 'Отсутствия коллег' })).toHaveAttribute('aria-checked', 'true');
+            await expect(dialog.locator('.vac-yr-cal__clash-key')).toHaveText('Пересечения: 2 дн.');
+            await expect(dialog.locator('.vac-yr-cal__cell--peers:not(.vac-yr-cal__cell--clash) .vac-yr-cal__peer-dot')).toHaveCount(0);
+            await expect(dialog.locator('.vac-yr-cal__cell.vac-yr-cal__load-1').first()).toBeVisible();
             const year = dialog.getByRole('region', { name: 'Пересечения за год' });
             await expect(year.locator('li')).toHaveCount(3);
             await expect(year).toContainText('Other Team');
             if (width === 1440)
                 await page.screenshot({ path: `${SHOTS}/vac-year-all.png` });
 
-            await dialog.getByRole('group', { name: 'Чьи отсутствия показывать' }).getByRole('button', { name: 'Команда' }).click();
-            await expect(dialog.getByRole('button', { name: /Коллеги по команде/ })).toContainText('2');
+            await dialog.getByRole('group', { name: 'Чьи отсутствия показывать' }).getByRole('button', { name: 'Моя команда' }).click();
+            await expect(dialog.locator('.vac-yr-cal__clash-key')).toHaveText('Пересечения: 2 дн.');
             await expect(year.locator('li')).toHaveCount(2);
             await expect(year).toContainText('Nail Hassanov');
             await expect(year).toContainText('Anna Karimova');

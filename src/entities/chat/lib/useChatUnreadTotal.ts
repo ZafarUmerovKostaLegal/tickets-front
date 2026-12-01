@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { routes } from '@shared/config';
 import { fetchChatRooms } from '../api';
 import { connectChatWs, subscribeChatWs } from '../wsClient';
 import type { ChatRoom } from '../types';
-import { sumChatUnreadTotal } from './kostaDailyUi';
+import { isChatMuted, sumChatUnreadTotal } from './kostaDailyUi';
+import { rememberChatMutes } from './chatNotificationSession';
 
 function firstUnreadRoomId(rooms: ChatRoom[]): number | null {
-    const hit = rooms.find((room) => room.unread_count > 0);
+    const hit = rooms.find((room) => room.unread_count > 0 && !isChatMuted(room.muted_until));
     return hit ? hit.id : null;
 }
 
@@ -20,7 +21,10 @@ export function useChatUnreadTotal(enabled = true): {
     const location = useLocation();
     const onKostaDaily = location.pathname.startsWith(routes.kostaDaily);
 
+    const mutedRef = useRef<Map<number, string>>(new Map());
     const applyRooms = useCallback((rooms: ChatRoom[]) => {
+        rememberChatMutes(rooms);
+        mutedRef.current = new Map(rooms.filter((room) => isChatMuted(room.muted_until)).map((room) => [room.id, room.muted_until!]));
         setCount(sumChatUnreadTotal(rooms));
         setUnreadRoomId(firstUnreadRoomId(rooms));
     }, []);
@@ -54,7 +58,7 @@ export function useChatUnreadTotal(enabled = true): {
             if (event.type === 'message') {
                 if (onKostaDaily)
                     void refresh();
-                else
+                else if (!isChatMuted(mutedRef.current.get(event.room_id)))
                     setCount((prev) => prev + 1);
             }
             if (event.type === 'members_added')

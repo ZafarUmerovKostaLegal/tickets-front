@@ -507,46 +507,67 @@ export function VacationLeaveYearCalendarModal({
                         {!loading && !error && (
                             <>
                                 <div className="vac-yr-cal__legend" aria-label="Легенда и фильтр">
-                                    <span className="vac-yr-cal__legend-item vac-yr-cal__legend-item--request">
-                                        <i />
-                                        Период заявки
-                                    </span>
-                                    {peerScope !== 'none' ? (
-                                        <button
-                                            type="button"
-                                            className={`vac-yr-cal__legend-item vac-yr-cal__legend-btn vac-yr-cal__legend-item--peers${showPeers ? '' : ' vac-yr-cal__legend-item--off'}`}
-                                            onClick={() => setShowPeers((v) => !v)}
-                                            aria-pressed={showPeers}
-                                            title={peerScope === 'team' ? 'Коллеги по командам сотрудника' : 'Все сотрудники, у кого отсутствие в эти даты'}
-                                        >
-                                            <i aria-hidden />
-                                            {peerScope === 'team' ? 'Коллеги по команде' : 'Все сотрудники'}
-                                            <b title="Дней, когда отсутствуют и сотрудник, и коллеги">{clashDays}</b>
-                                        </button>
-                                    ) : null}
-                                    {peerSets.team ? (
-                                        <span className="vac-yr-cal__scope" role="group" aria-label="Чьи отсутствия показывать">
-                                            <button type="button" aria-pressed={!onlyTeam} className={onlyTeam ? '' : 'is-on'} onClick={() => setOnlyTeam(false)}>Все</button>
-                                            <button type="button" aria-pressed={onlyTeam} className={onlyTeam ? 'is-on' : ''} onClick={() => setOnlyTeam(true)}>Команда</button>
+                                    <div className="vac-yr-cal__legend-group">
+                                        <span className="vac-yr-cal__legend-cap">Сотрудник</span>
+                                        <span className="vac-yr-cal__legend-item vac-yr-cal__legend-item--request">
+                                            <i />
+                                            Период заявки
                                         </span>
-                                    ) : null}
-                                    {usedKinds.map((k) => {
-                                        const hidden = hiddenKinds.has(k.kind);
-                                        return (
+                                        {usedKinds.map((k) => {
+                                            const hidden = hiddenKinds.has(k.kind);
+                                            return (
+                                                <button
+                                                    key={k.kind}
+                                                    type="button"
+                                                    className={`vac-yr-cal__legend-item vac-yr-cal__legend-btn${hidden ? ' vac-yr-cal__legend-item--off' : ''}`}
+                                                    onClick={() => toggleKind(k.kind)}
+                                                    aria-pressed={!hidden}
+                                                    title={hidden ? 'Показать' : 'Скрыть'}
+                                                >
+                                                    <i style={{ background: k.color }}>{VACATION_KIND_SEALS[k.kind]}</i>
+                                                    {k.label}
+                                                    <b>{stats.byKind[k.kind] ?? 0}</b>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                    {peerScope !== 'none' ? (
+                                        <div className="vac-yr-cal__legend-group">
                                             <button
-                                                key={k.kind}
                                                 type="button"
-                                                className={`vac-yr-cal__legend-item vac-yr-cal__legend-btn${hidden ? ' vac-yr-cal__legend-item--off' : ''}`}
-                                                onClick={() => toggleKind(k.kind)}
-                                                aria-pressed={!hidden}
-                                                title={hidden ? 'Показать' : 'Скрыть'}
+                                                role="switch"
+                                                aria-checked={showPeers}
+                                                className={`vac-yr-cal__peers-switch${showPeers ? ' is-on' : ''}`}
+                                                onClick={() => setShowPeers((v) => !v)}
                                             >
-                                                <i style={{ background: k.color }}>{VACATION_KIND_SEALS[k.kind]}</i>
-                                                {k.label}
-                                                <b>{stats.byKind[k.kind] ?? 0}</b>
+                                                <span className="vac-yr-cal__peers-track" aria-hidden><i /></span>
+                                                Отсутствия коллег
                                             </button>
-                                        );
-                                    })}
+                                            {peerSets.team && showPeers ? (
+                                                <span className="vac-yr-cal__scope" role="group" aria-label="Чьи отсутствия показывать">
+                                                    <button type="button" aria-pressed={!onlyTeam} className={onlyTeam ? '' : 'is-on'} onClick={() => setOnlyTeam(false)}>Все сотрудники</button>
+                                                    <button type="button" aria-pressed={onlyTeam} className={onlyTeam ? 'is-on' : ''} onClick={() => setOnlyTeam(true)}>Моя команда</button>
+                                                </span>
+                                            ) : null}
+                                            {showPeers ? (
+                                                <>
+                                                    <span className="vac-yr-cal__scale" title="Сколько коллег нет на месте в этот день">
+                                                        Нет на месте:
+                                                        {(['1', '2', '3–4', '5+'] as const).map((label, i) => (
+                                                            <span key={label} className="vac-yr-cal__scale-step">
+                                                                <i className={`vac-yr-cal__load-${i + 1}`} aria-hidden />
+                                                                {label}
+                                                            </span>
+                                                        ))}
+                                                    </span>
+                                                    <span className={`vac-yr-cal__clash-key${clashDays > 0 ? ' is-hot' : ''}`} title="Дни, когда отсутствуют и сотрудник, и коллеги">
+                                                        <i aria-hidden />
+                                                        {clashDays > 0 ? `Пересечения: ${clashDays} дн.` : 'Пересечений нет'}
+                                                    </span>
+                                                </>
+                                            ) : null}
+                                        </div>
+                                    ) : null}
                                 </div>
 
                                 <div className="vac-yr-cal__months">
@@ -602,6 +623,7 @@ export function VacationLeaveYearCalendarModal({
                                                             isToday ? ' vac-yr-cal__cell--today' : '',
                                                             selected ? ' vac-yr-cal__cell--selected' : '',
                                                             peers.length > 0 ? ' vac-yr-cal__cell--peers' : '',
+                                                            peers.length > 0 && !mark ? ` vac-yr-cal__load-${peerLoad(peers.length)}` : '',
                                                             peers.length > 0 && mark ? ' vac-yr-cal__cell--clash' : '',
                                                         ].join('');
                                                         return (
@@ -630,7 +652,7 @@ export function VacationLeaveYearCalendarModal({
                                                                 ].filter(Boolean).join(' · ')}
                                                             >
                                                                 {cell.day}
-                                                                {peers.length > 0 ? <span className="vac-yr-cal__peer-dot" aria-hidden>{peers.length}</span> : null}
+                                                                {peers.length > 0 && mark ? <span className="vac-yr-cal__peer-dot" aria-hidden>{peers.length}</span> : null}
                                                             </button>
                                                         );
                                                     })}
@@ -838,6 +860,14 @@ export function VacationLeaveYearCalendarModal({
         </div>,
         document.body,
     );
+}
+
+function peerLoad(count: number): number {
+    if (count >= 5)
+        return 4;
+    if (count >= 3)
+        return 3;
+    return count;
 }
 
 const WEEKDAY_LONG = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
