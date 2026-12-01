@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { listTimeTrackingUsers, type TimeTrackingUserRow } from '@entities/time-tracking';
+import { listColleaguesAsUsers } from '@entities/contacts';
+import { listTimeTrackingUsers } from '@entities/time-tracking';
+import { getUsers } from '@entities/user';
+import { isHiddenSystemUser } from '@shared/lib';
 import { useI18n } from '@shared/i18n';
 import { DatePicker, useAppDialog } from '@shared/ui';
 import {
@@ -217,7 +220,27 @@ export function groupDigits(value: string): string {
     return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
-function userName(row: TimeTrackingUserRow): string {
+type SantaUser = { id: number; email: string; display_name?: string | null; position?: string | null; is_archived?: boolean; is_blocked?: boolean };
+
+async function loadSantaUsers(): Promise<SantaUser[]> {
+    const lists = await Promise.all([
+        getUsers(false).catch(() => [] as SantaUser[]),
+        listColleaguesAsUsers().catch(() => [] as SantaUser[]),
+        listTimeTrackingUsers().catch(() => [] as SantaUser[]),
+    ]);
+    const byId = new Map<number, SantaUser>();
+    for (const list of lists) {
+        for (const row of list) {
+            if (!row.id || row.is_archived || row.is_blocked || isHiddenSystemUser(row) || !userName(row))
+                continue;
+            const known = byId.get(row.id);
+            byId.set(row.id, known ? { ...row, ...known, position: known.position || row.position, display_name: known.display_name || row.display_name } : row);
+        }
+    }
+    return [...byId.values()];
+}
+
+function userName(row: SantaUser): string {
     return (row.display_name || row.email || '').trim();
 }
 
@@ -225,7 +248,7 @@ function AdminTab({ onChanged }: { onChanged: () => void }) {
     const { t } = useI18n();
     const { showConfirm } = useAppDialog();
     const [state, setState] = useState<SantaAdmin | null>(null);
-    const [users, setUsers] = useState<TimeTrackingUserRow[]>([]);
+    const [users, setUsers] = useState<SantaUser[]>([]);
     const [title, setTitle] = useState('');
     const [budget, setBudget] = useState('');
     const [exchangeOn, setExchangeOn] = useState('');
@@ -243,9 +266,9 @@ function AdminTab({ onChanged }: { onChanged: () => void }) {
     }, [t]);
 
     useEffect(() => {
-        void Promise.all([fetchSantaAdmin(), listTimeTrackingUsers().catch(() => [])]).then(([admin, rows]) => {
+        void Promise.all([fetchSantaAdmin(), loadSantaUsers()]).then(([admin, rows]) => {
             apply(admin);
-            setUsers(rows.filter((row) => !row.is_archived && !row.is_blocked && userName(row)));
+            setUsers(rows);
         }).catch((err: unknown) => setMessage(err instanceof Error ? err.message : t('homeHub.santaLoadError')));
     }, [apply, t]);
 
@@ -272,7 +295,7 @@ function AdminTab({ onChanged }: { onChanged: () => void }) {
     };
     const participants = (): SantaParticipant[] => [...picked.entries()].map(([userId, name]) => ({ userId, name }));
     const save = () => run(() => saveSantaGame({ title, budget, exchangeOn, participants: participants() }), t('homeHub.santaSaved'));
-    const toggle = (row: TimeTrackingUserRow) => setPicked((current) => {
+    const toggle = (row: SantaUser) => setPicked((current) => {
         const next = new Map(current);
         if (next.has(row.id))
             next.delete(row.id);

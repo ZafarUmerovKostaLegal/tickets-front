@@ -1080,3 +1080,40 @@ body[data-theme='dark'] .vac-yr-cal__tip {
 body[data-theme='dark'] .vac-yr-cal__tip-clash {
   color: #fca5a5;
 }
+
+.vac-yr-cal__scope {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 999px;
+  background: var(--app-surface, #fff);
+}
+
+.vac-yr-cal__legend .vac-yr-cal__scope button {
+  min-height: 0;
+  padding: 0.25rem 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--app-muted, #64748b);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vac-yr-cal__legend .vac-yr-cal__scope button.is-on {
+  background: color-mix(in srgb, var(--app-accent, #4f46e5) 12%, transparent);
+  color: var(--app-accent, #4f46e5);
+}
+
+@media (max-width: 768px) {
+  .vac-yr-cal__legend .vac-yr-cal__scope button {
+    min-height: 32px;
+  }
+}
+
+body[data-theme='dark'] .vac-yr-cal__scope {
+  background: var(--app-surface, #1e293b);
+  border-color: var(--app-border, #334155);
+}

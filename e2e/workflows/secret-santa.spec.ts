@@ -94,11 +94,19 @@ test.describe('@e2e Тайный Санта по клику на ёлку', () =
             { id: 13, email: 'olga@kostalegal.com', display_name: 'Olga Petrova', position: 'Junior Associate', is_blocked: false, is_archived: false },
             { id: 14, email: 'old@kostalegal.com', display_name: 'Archived User', is_blocked: false, is_archived: true },
         ]));
+        await page.route(/\/api\/v1\/users(\?|$)/, (route) => json(route, [
+            { id: 13, email: 'olga@kostalegal.com', display_name: 'Olga Petrova', role: 'user', position: null, is_blocked: false, is_archived: false },
+            { id: 15, email: 'dina@kostalegal.com', display_name: 'Dina Saidova', role: 'user', position: 'Office Manager', is_blocked: false, is_archived: false },
+            { id: 16, email: 'info@kostalegal.com', display_name: 'Info', role: 'user', position: null, is_blocked: false, is_archived: false },
+        ]));
+        await page.route('**/api/v1/contacts/colleagues**', (route) => json(route, []));
         await page.goto('/home');
         await page.getByRole('button', { name: 'Тайный Санта' }).filter({ visible: true }).first().click({ timeout: 60_000 });
         const dialog = page.getByRole('dialog');
         await dialog.getByRole('tab', { name: 'Настройки' }).click();
-        await expect(dialog.locator('.santa__people-list li')).toHaveCount(3);
+        await expect(dialog.locator('.santa__people-list li')).toHaveCount(4);
+        await expect(dialog.locator('.santa__people-list')).toContainText('Dina Saidova');
+        await expect(dialog.locator('.santa__people-list')).not.toContainText('Info');
         await expect(dialog).toContainText('Участники: 2');
         const budget = dialog.getByLabel('Бюджет подарка');
         await budget.fill('');

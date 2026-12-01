@@ -210,8 +210,10 @@ export function VacationLeaveYearCalendarModal({
     const [hiddenKinds, setHiddenKinds] = useState<Set<VacationAbsenceKind>>(() => new Set());
     const [selectedIso, setSelectedIso] = useState<string | null>(null);
     const [focusMonth, setFocusMonth] = useState<number | null>(null);
-    const [peerDays, setPeerDays] = useState<Record<string, PeerDay[]>>({});
-    const [peerScope, setPeerScope] = useState<'team' | 'all' | 'none'>('none');
+    const [peerSets, setPeerSets] = useState<{ all: Record<string, PeerDay[]>; team: Record<string, PeerDay[]> | null }>({ all: {}, team: null });
+    const [onlyTeam, setOnlyTeam] = useState(false);
+    const peerDays = onlyTeam && peerSets.team ? peerSets.team : peerSets.all;
+    const peerScope: 'team' | 'all' | 'none' = Object.keys(peerSets.all).length === 0 && !peerSets.team ? 'none' : onlyTeam && peerSets.team ? 'team' : 'all';
     const [showPeers, setShowPeers] = useState(true);
     const [hover, setHover] = useState<{ iso: string; x: number; top: number; bottom: number } | null>(null);
     const canHover = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: hover)').matches;
@@ -272,9 +274,11 @@ export function VacationLeaveYearCalendarModal({
                 if (cancelled)
                     return;
                 const mates = teams ? teammatesOf(request.employee_user_id, teams) : new Set<number>();
-                const peers = mates.size > 0 ? mates : null;
-                setPeerScope(mates.size > 0 ? 'team' : absenceDays.length > 0 ? 'all' : 'none');
-                setPeerDays(peerDaysByIso({ authId: request.employee_user_id, year, peers, employees, absenceDays, requests }));
+                const base = { authId: request.employee_user_id, year, employees, absenceDays, requests };
+                setPeerSets({
+                    all: peerDaysByIso({ ...base, peers: null }),
+                    team: mates.size > 0 ? peerDaysByIso({ ...base, peers: mates }) : null,
+                });
                 const row = employees.find((e) => e.auth_user_id === request.employee_user_id);
                 const map: Record<string, DayMark> = {};
 
@@ -513,12 +517,18 @@ export function VacationLeaveYearCalendarModal({
                                             className={`vac-yr-cal__legend-item vac-yr-cal__legend-btn vac-yr-cal__legend-item--peers${showPeers ? '' : ' vac-yr-cal__legend-item--off'}`}
                                             onClick={() => setShowPeers((v) => !v)}
                                             aria-pressed={showPeers}
-                                            title={peerScope === 'team' ? 'Коллеги по командам сотрудника' : 'Все сотрудники'}
+                                            title={peerScope === 'team' ? 'Коллеги по командам сотрудника' : 'Все сотрудники, у кого отсутствие в эти даты'}
                                         >
                                             <i aria-hidden />
-                                            {peerScope === 'team' ? 'Коллеги по команде' : 'Другие сотрудники'}
+                                            {peerScope === 'team' ? 'Коллеги по команде' : 'Все сотрудники'}
                                             <b title="Дней, когда отсутствуют и сотрудник, и коллеги">{clashDays}</b>
                                         </button>
+                                    ) : null}
+                                    {peerSets.team ? (
+                                        <span className="vac-yr-cal__scope" role="group" aria-label="Чьи отсутствия показывать">
+                                            <button type="button" aria-pressed={!onlyTeam} className={onlyTeam ? '' : 'is-on'} onClick={() => setOnlyTeam(false)}>Все</button>
+                                            <button type="button" aria-pressed={onlyTeam} className={onlyTeam ? 'is-on' : ''} onClick={() => setOnlyTeam(true)}>Команда</button>
+                                        </span>
                                     ) : null}
                                     {usedKinds.map((k) => {
                                         const hidden = hiddenKinds.has(k.kind);
