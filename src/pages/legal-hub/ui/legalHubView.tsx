@@ -61,6 +61,7 @@ function collectStaff(
     users: TimeTrackingUserRow[],
     self: { id: number; name: string; position: string; role: string | null; initials?: string | null },
     mates: readonly number[] = [],
+    hubNames: ReadonlyMap<number, string> = new Map(),
 ): LegalHubPerson[] {
     const usersById = new Map(users.map((row) => [row.id, row]));
     const related = teams.filter((team) => !team.is_archived && (
@@ -84,7 +85,7 @@ function collectStaff(
         const row = usersById.get(id);
         const preview = related.flatMap((team) => team.members ?? []).find((member) => member.auth_user_id === id);
         const isSelf = id === self.id;
-        const name = ((isSelf ? self.name : '') || row?.display_name || preview?.display_name || row?.email || preview?.email || '').trim() || String(id);
+        const name = ((isSelf ? self.name : '') || row?.display_name || preview?.display_name || hubNames.get(id) || row?.email || preview?.email || '').trim() || String(id);
         const position = ((isSelf ? self.position : '') || row?.position || '').trim();
         const role = (isSelf ? self.role : null) || row?.role || null;
         people.push({
@@ -184,7 +185,8 @@ export function LegalHubViewProvider({ children }: { children: ReactNode }) {
                 if (cancelled)
                     return;
                 const users = mergeUsers(catalog, colleagues);
-                const roster = collectStaff(teams, users, self, hubTeams?.mates ?? []);
+                const hubNames = new Map((hubTeams?.teams ?? []).flatMap((team) => team.members.map((member): [number, string] => [member.id, member.name])).filter(([, name]) => Boolean(name?.trim())));
+                const roster = collectStaff(teams, users, self, hubTeams?.mates ?? [], hubNames);
                 const actor = roster.find((person) => person.id === userId) ?? roster[0] ?? null;
                 const clientNames = new Map(clients.map((client) => [client.id, client.name.trim()]));
                 setStaff(roster);

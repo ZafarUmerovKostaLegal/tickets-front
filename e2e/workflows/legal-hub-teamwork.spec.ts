@@ -224,8 +224,23 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(table).toContainText('Project Falcon');
         await expect(table).toContainText('Lease memo');
         await table.locator('.lh-tasks__filter').first().getByRole('button').first().click();
-        await page.getByRole('option', { name: 'Warehouse lease' }).click();
+        await page.getByRole('option', { name: 'Warehouse lease · 1' }).click();
         await expect(table.locator('tbody tr:not(.lh-tasks__group)')).toHaveCount(1);
+        await table.getByRole('button', { name: 'Сбросить' }).click();
+
+        await table.locator('.lh-tasks__filter').filter({ hasText: 'Статус' }).getByRole('button').first().click();
+        for (const name of ['К выполнению · 1', 'В работе · 2', 'Ожидание клиента', 'Ожидание госорганов', 'На паузе', 'Утверждено'])
+            await expect(page.getByRole('option', { name, exact: true })).toBeVisible();
+        if (process.env.FM_SHOTS_DIR !== 'none')
+            await page.screenshot({ path: 'test-results/legal-hub-team-status.png' });
+        await page.getByRole('option', { name: 'В работе · 2', exact: true }).click();
+        await expect(table.locator('tbody tr:not(.lh-tasks__group)')).toHaveCount(2);
+        await expect(table.locator('.lh-tasks__pill--progress').first()).toHaveText('В работе');
+
+        await table.locator('.lh-tasks__filter').filter({ hasText: 'Проверяющий' }).getByRole('button').first().click();
+        await expect(page.getByRole('option', { name: 'Анна Юрист', exact: true })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Иван Младший', exact: true })).toBeVisible();
+        await page.keyboard.press('Escape');
         await page.screenshot({ path: 'test-results/legal-hub-team-details.png', fullPage: true });
     });
 

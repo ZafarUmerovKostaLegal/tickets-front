@@ -3,11 +3,11 @@ import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
 import { SearchableSelect } from '@shared/ui';
 import { LegalHubTaskDrawer } from './LegalHubTaskDrawer';
+import { COLUMN_LABEL, COLUMNS as BOARD_COLUMNS, columnOf, type BoardColumn, type MineTask } from './LegalHubMyTasks';
 import { useLegalHubView } from './legalHubView';
 import {
     PERSON_LABEL,
     TASK_PRIORITIES,
-    TASK_STATUSES,
     type HubTask,
     type TaskPriorityId,
     type TaskStatusId,
@@ -24,6 +24,27 @@ function initialsOf(name: string): string {
 
 function projectKey(task: HubTask): string {
     return task.projectId || taskProjectName(task);
+}
+
+const COLUMN_TONE: Record<BoardColumn, string> = {
+    todo: 'todo',
+    progress: 'progress',
+    waitClient: 'wait',
+    waitGov: 'wait',
+    hold: 'hold',
+    associate: 'associate',
+    partner: 'partner',
+    changes: 'changes',
+    done: 'done',
+};
+
+function boardColumnOf(task: HubTask): BoardColumn | null {
+    const column = columnOf(task as MineTask);
+    return (BOARD_COLUMNS as readonly string[]).includes(column) ? column as BoardColumn : null;
+}
+
+function withCount(label: string, count: number): string {
+    return count > 0 ? `${label} · ${count}` : label;
 }
 
 function ownerKey(task: HubTask): string {
@@ -227,7 +248,7 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
         names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
         return names.map((name) => ({ id: name, label: name }));
     }, [tasks]);
-    const { staff } = useLegalHubView();
+    const { staff, projects } = useLegalHubView();
     const staffById = useMemo(() => new Map(staff.map((person) => [person.id, person])), [staff]);
     const ownerOf = (task: HubTask): Person => {
         if (owner)
@@ -248,17 +269,41 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
     const options = (pairs: [string, string][]) => [...new Map(pairs).entries()]
         .map(([id, label]) => ({ id, label }))
         .sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
-    const projectOptions = options(tasks.map((task) => [projectKey(task), taskProjectName(task)]));
-    const peopleOptions = options(tasks.map((task) => [ownerKey(task), ownerOf(task).name]));
+    const countBy = (key: (task: HubTask) => string) => {
+        const counts = new Map<string, number>();
+        for (const task of tasks)
+            counts.set(key(task), (counts.get(key(task)) ?? 0) + 1);
+        return counts;
+    };
+    const counted = (list: { id: string; label: string }[], counts: Map<string, number>) =>
+        list.map((item) => ({ id: item.id, label: withCount(item.label, counts.get(item.id) ?? 0) }));
+    const projectOptions = counted(options([
+        ...projects.map((project): [string, string] => [project.id, project.client ? `${project.name} · ${project.client}` : project.name]),
+        ...tasks.map((task): [string, string] => [projectKey(task), taskProjectName(task)]),
+    ]), countBy(projectKey));
+    const peopleOptions = owner ? [] : counted(options([
+        ...staff.map((person): [string, string] => [String(person.id), person.name]),
+        ...tasks.map((task): [string, string] => [ownerKey(task), ownerOf(task).name]),
+    ]), countBy(ownerKey));
+    const reviewerCounts = countBy((task) => (task.reviewerId != null ? String(task.reviewerId) : NO_REVIEWER));
     const reviewerOptions = [
-        { id: NO_REVIEWER, label: t('legalHub.taskNoReviewer') },
-        ...options(tasks.flatMap((task): [string, string][] => {
-            const reviewer = reviewerOf(task);
-            return reviewer && task.reviewerId != null ? [[String(task.reviewerId), reviewer.name]] : [];
-        })),
+        { id: NO_REVIEWER, label: withCount(t('legalHub.taskNoReviewer'), tasks.filter((task) => reviewerOf(task) == null).length) },
+        ...counted(options([
+            ...staff.map((person): [string, string] => [String(person.id), person.name]),
+            ...tasks.flatMap((task): [string, string][] => {
+                const reviewer = reviewerOf(task);
+                return reviewer && task.reviewerId != null ? [[String(task.reviewerId), reviewer.name]] : [];
+            }),
+        ]), reviewerCounts),
     ];
-    const statusOptions = TASK_STATUSES.map((id) => ({ id, label: t(STATUS_LABEL[id]) }));
-    const priorityOptions = TASK_PRIORITIES.map((id) => ({ id, label: t(PRIORITY_LABEL[id]) }));
+    const statusCounts = countBy((task) => boardColumnOf(task) ?? '');
+    const statusOptions = BOARD_COLUMNS.map((id) => ({ id, label: withCount(t(COLUMN_LABEL[id]), statusCounts.get(id) ?? 0) }));
+    const priorityCounts = countBy((task) => task.priority);
+    const priorityOptions = TASK_PRIORITIES.map((id) => ({ id, label: withCount(t(PRIORITY_LABEL[id]), priorityCounts.get(id) ?? 0) }));
+    const statusLabel = (task: HubTask) => {
+        const column = boardColumnOf(task);
+        return column ? t(COLUMN_LABEL[column]) : t(STATUS_LABEL[task.status]);
+    };
     const labelOf = (task: HubTask, key: SortKey): string => {
         if (key === 'project')
             return taskProjectName(task);
@@ -271,7 +316,7 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
         if (key === 'reviewer')
             return reviewerOf(task)?.name ?? '';
         if (key === 'status')
-            return t(STATUS_LABEL[task.status]);
+            return statusLabel(task);
         if (key === 'priority')
             return t(PRIORITY_LABEL[task.priority]);
         return '';
@@ -289,14 +334,14 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
                 return false;
             if (filters.reviewer && filters.reviewer !== NO_REVIEWER && String(task.reviewerId ?? '') !== filters.reviewer)
                 return false;
-            if (filters.status && task.status !== filters.status)
+            if (filters.status && boardColumnOf(task) !== filters.status)
                 return false;
             if (filters.priority && task.priority !== filters.priority)
                 return false;
             if (!needle)
                 return true;
             const reviewer = reviewerOf(task)?.name ?? '';
-            const haystack = `${taskProjectName(task)} ${task.title} ${task.workstream} ${ownerOf(task).name} ${reviewer}`.toLowerCase();
+            const haystack = `${taskProjectName(task)} ${task.title} ${task.workstream} ${ownerOf(task).name} ${reviewer} ${statusLabel(task)}`.toLowerCase();
             return haystack.includes(needle);
         });
         filtered.sort((a, b) => {
@@ -407,7 +452,7 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
                                     <td><PersonCell person={ownerOf(task)} /></td>
                                     <td><PersonCell person={reviewerOf(task)} /></td>
                                     <td>
-                                        <span className={`lh-tasks__pill lh-tasks__pill--${task.status}`}>{t(STATUS_LABEL[task.status])}</span>
+                                        <span className={`lh-tasks__pill lh-tasks__pill--${(() => { const column = boardColumnOf(task); return column ? COLUMN_TONE[column] : task.status; })()}`}>{statusLabel(task)}</span>
                                     </td>
                                     <td>
                                         <span className={`lh-tasks__pill lh-tasks__pill--priority-${task.priority}`}>{t(PRIORITY_LABEL[task.priority])}</span>

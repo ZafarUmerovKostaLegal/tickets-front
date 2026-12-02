@@ -9581,3 +9581,15 @@ body[data-theme='dark'] .lh-page {
     height: 2.25rem;
   }
 }
+
+.lh-tasks__pill--hold {
+  background: color-mix(in srgb, var(--app-muted) 14%, transparent);
+  color: var(--app-text-dim, var(--app-muted));
+}
+
+.lh-tasks__pill--done {
+  background: color-mix(in srgb, var(--app-success, #16a34a) 13%, transparent);
+  color: var(--app-success, #15803d);
+}
+
+body[data-theme='dark'] .lh-tasks__pill--done { color: #86efac; }

@@ -29,7 +29,7 @@ import {
     type TaskStatusId,
 } from './legalHubTasks';
 
-type BoardColumn = 'todo' | 'progress' | 'waitClient' | 'waitGov' | 'hold' | 'associate' | 'partner' | 'changes' | 'done';
+export type BoardColumn = 'todo' | 'progress' | 'waitClient' | 'waitGov' | 'hold' | 'associate' | 'partner' | 'changes' | 'done';
 
 export type MineTask = HubTask & {
     done: boolean;
@@ -45,12 +45,12 @@ export type MineTask = HubTask & {
     checkDone?: number;
 };
 
-const COLUMNS: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'hold', 'associate', 'partner', 'changes', 'done'];
+export const COLUMNS: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'hold', 'associate', 'partner', 'changes', 'done'];
 const DROPPABLE: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'hold', 'changes', 'done'];
 const LOCKED: BoardColumn[] = ['associate', 'partner'];
 const QUICK_ADD: BoardColumn[] = ['todo', 'progress'];
 
-const COLUMN_LABEL: Record<BoardColumn, TranslationKey> = {
+export const COLUMN_LABEL: Record<BoardColumn, TranslationKey> = {
     todo: 'legalHub.taskStatusTodo',
     progress: 'legalHub.statusInProgress',
     waitClient: 'legalHub.myTasksWaitClient',
