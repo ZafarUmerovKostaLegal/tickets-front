@@ -69,27 +69,31 @@ body[data-theme='dark'] .home-hub-greeting {
     }
 }
 
-.home-hub-greeting__santa {
+.home-hub-greeting .home-hub-greeting__santa {
     display: none;
+    align-items: center;
+    gap: 0.4rem;
+    align-self: flex-start;
+    min-height: 2.25rem;
+    padding: 0 0.85rem;
+    border: 1px solid color-mix(in srgb, #b91c1c 35%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, #b91c1c 8%, var(--app-surface));
+    color: #b91c1c;
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.home-hub-greeting .home-hub-greeting__santa.is-always {
+    display: inline-flex;
 }
 
 @media (max-width: 1099px) {
     .home-hub-greeting .home-hub-greeting__santa {
         display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        align-self: flex-start;
-        min-height: 2.25rem;
-        padding: 0 0.85rem;
-        border: 1px solid color-mix(in srgb, #b91c1c 35%, transparent);
-        border-radius: 999px;
-        background: color-mix(in srgb, #b91c1c 8%, var(--app-surface));
-        color: #b91c1c;
-        font: inherit;
-        font-size: 0.85rem;
-        font-weight: 700;
-        cursor: pointer;
-        white-space: nowrap;
     }
 }
 

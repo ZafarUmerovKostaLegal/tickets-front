@@ -241,14 +241,32 @@ test.describe('@e2e Legal Hub: командная работа', () => {
                 { authUserId: ME, entries: [{ id: 'te3', hours: 1, projectName: 'Project Falcon', clientName: 'Acme LLC', taskName: 'Review', description: 'Проверка SPA' }] },
             ] } }));
             await openHub(page, '/legal-hub?view=daily');
-            const anna = page.getByRole('article', { name: 'Анна Юрист' });
-            await expect(anna).toBeVisible({ timeout: 30_000 });
-            await expect(anna).toContainText('3.25 ч');
+            const team = page.getByRole('region', { name: 'Команда' });
+            await expect(team).toBeVisible({ timeout: 30_000 });
+            await expect(team.locator('.lh-daily__row-name').first()).toHaveText('Анна Юрист');
+            const anna = team.getByRole('listitem').filter({ hasText: 'Анна Юрист' });
+            await expect(anna).toContainText('3.25');
+            await expect(team.getByRole('listitem').filter({ hasText: 'Иван Младший' })).toContainText('Нет активности');
+            const kpis = page.locator('.lh-daily__kpi');
+            await expect(kpis.nth(0)).toContainText('2 / 3');
+            await expect(kpis.nth(1)).toContainText('4.25');
+            await expect(kpis.nth(2)).toContainText('2');
+            await expect(kpis.nth(3)).toContainText('Acme LLC · Project Falcon');
+            await expect(page.locator('.lh-daily__wday')).toHaveCount(7);
+
+            await anna.getByRole('button').first().click();
             await expect(anna).toContainText('Принята в работу');
             await expect(anna).toContainText('Отправила клиенту комментарии по разделу 4');
-            await expect(page.getByRole('article', { name: 'Пётр Партнёров' })).toContainText('1.00 ч');
-            await expect(page.getByRole('region', { name: 'Без активности' })).toContainText('Иван Младший');
-            await expect(page.locator('.lh-daily__totals')).toContainText('Активных сотрудников: 2 · 4.25 ч · действий: 2');
+
+            await page.getByRole('region', { name: 'Проекты дня' }).getByRole('button', { name: /Warehouse lease/ }).click();
+            await expect(team.locator('.lh-daily__rows > li')).toHaveCount(1);
+            await expect(team).toContainText('Проект: Beta · Warehouse lease');
+            await team.getByRole('button', { name: 'Сбросить' }).click();
+            await expect(team.locator('.lh-daily__rows > li')).toHaveCount(3);
+
+            await team.getByRole('button', { name: 'По имени' }).click();
+            await expect(team.locator('.lh-daily__row-name').first()).toHaveText('Анна Юрист');
+            await expect(page.getByRole('region', { name: 'Лента событий' })).toContainText('Анна Юрист');
             expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
             await page.screenshot({ path: `test-results/legal-hub-daily-${width}.png`, fullPage: true });
             await page.getByRole('button', { name: 'Предыдущий день' }).click();

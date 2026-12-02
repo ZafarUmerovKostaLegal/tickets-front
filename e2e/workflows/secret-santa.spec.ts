@@ -57,23 +57,30 @@ test.describe('@e2e Тайный Санта по клику на ёлку', () =
         });
     }
 
-    test('пока игра открыта только zumerov', async ({ page, loginAs }) => {
-        await page.setViewportSize({ width: 1440, height: 900 });
-        let calls = 0;
-        await page.route('**/api/v1/kosta-daily/secret-santa**', (route) => {
-            calls += 1;
-            return json(route, {}, 404);
+    for (const snow of [true, false]) {
+        test(`игра открыта всем сотрудникам (снег ${snow ? 'включён' : 'выключен'})`, async ({ page }) => {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            if (!snow)
+                await page.addInitScript(() => localStorage.setItem('kl.snowfall.disabled', '1'));
+            await loginAsUser(page, { user: { ...USERS.employee, email: 'anna@kostalegal.com' } });
+            await page.route('**/api/v1/kosta-daily/secret-santa', (route) => json(route, {
+                game: GAME, isAdmin: false, participant: true, revealed: false, receiver: null, participantCount: 6,
+            }));
+            await page.goto('/home');
+            if (snow) {
+                const tree = page.locator('.hub-tree');
+                await expect(tree).toHaveAttribute('aria-label', 'Тайный Санта', { timeout: 60_000 });
+                await tree.click();
+            }
+            else {
+                await expect(page.locator('.hub-tree')).toHaveCount(0);
+                await page.getByRole('button', { name: 'Тайный Санта' }).click({ timeout: 60_000 });
+            }
+            const dialog = page.getByRole('dialog', { name: 'Тайный Санта 2026' });
+            await expect(dialog.getByRole('button', { name: 'Узнать подопечного' })).toBeVisible();
+            await expect(dialog.getByRole('tab', { name: 'Настройки' })).toHaveCount(0);
         });
-        await loginAs('admin');
-        await page.goto('/home');
-        const tree = page.locator('.hub-tree');
-        await expect(tree).toBeVisible({ timeout: 60_000 });
-        await expect(tree).toHaveAttribute('aria-label', 'Нарядить ёлку заново');
-        await tree.click();
-        await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Тайный Санта' })).toHaveCount(0);
-        expect(calls).toBe(0);
-    });
+    }
 
     test('админ собирает участников и проводит жеребьёвку', async ({ page }) => {
         await page.setViewportSize({ width: 1280, height: 900 });

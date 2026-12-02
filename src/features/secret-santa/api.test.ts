@@ -11,15 +11,6 @@ describe('giftee helpers', () => {
     });
 });
 
-describe('isSantaPilot', () => {
-    it('пускает только zumerov', async () => {
-        const { isSantaPilot } = await import('./api');
-        expect(isSantaPilot('Zumerov@KostaLegal.com')).toBe(true);
-        expect(isSantaPilot('anna@kostalegal.com')).toBe(false);
-        expect(isSantaPilot(null)).toBe(false);
-    });
-});
-
 describe('groupDigits', () => {
     it('разбивает сумму на разряды и не трогает текст', async () => {
         const { groupDigits } = await import('./SecretSantaModal');

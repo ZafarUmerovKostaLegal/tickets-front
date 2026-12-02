@@ -29,7 +29,7 @@ import {
     type TaskStatusId,
 } from './legalHubTasks';
 
-type BoardColumn = 'todo' | 'progress' | 'waitClient' | 'waitGov' | 'associate' | 'partner' | 'changes' | 'done';
+type BoardColumn = 'todo' | 'progress' | 'waitClient' | 'waitGov' | 'hold' | 'associate' | 'partner' | 'changes' | 'done';
 
 export type MineTask = HubTask & {
     done: boolean;
@@ -45,8 +45,8 @@ export type MineTask = HubTask & {
     checkDone?: number;
 };
 
-const COLUMNS: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'associate', 'partner', 'changes', 'done'];
-const DROPPABLE: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'changes', 'done'];
+const COLUMNS: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'hold', 'associate', 'partner', 'changes', 'done'];
+const DROPPABLE: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'hold', 'changes', 'done'];
 const LOCKED: BoardColumn[] = ['associate', 'partner'];
 const QUICK_ADD: BoardColumn[] = ['todo', 'progress'];
 
@@ -55,6 +55,7 @@ const COLUMN_LABEL: Record<BoardColumn, TranslationKey> = {
     progress: 'legalHub.statusInProgress',
     waitClient: 'legalHub.myTasksWaitClient',
     waitGov: 'legalHub.myTasksWaitGov',
+    hold: 'legalHub.myTasksHold',
     associate: 'legalHub.taskStatusAssociate',
     partner: 'legalHub.taskStagePartner',
     changes: 'legalHub.statusChanges',
@@ -64,6 +65,7 @@ const COLUMN_LABEL: Record<BoardColumn, TranslationKey> = {
 const COLUMN_SUB: Partial<Record<BoardColumn, TranslationKey>> = {
     waitClient: 'legalHub.myTasksSubWaitClient',
     waitGov: 'legalHub.myTasksSubWaitGov',
+    hold: 'legalHub.myTasksSubHold',
     associate: 'legalHub.myTasksSubAssociate',
     partner: 'legalHub.myTasksSubPartner',
     changes: 'legalHub.myTasksSubChanges',
@@ -116,6 +118,7 @@ const COLUMN_STAGE: Record<BoardColumn, ProjectStage> = {
     progress: 'progress',
     waitClient: 'wait',
     waitGov: 'wait',
+    hold: 'wait',
     associate: 'review',
     partner: 'review',
     changes: 'changes',
@@ -159,7 +162,7 @@ export function columnOf(task: Pick<MineTask, 'status' | 'waitingFor' | 'done' |
 }
 
 function statusOf(column: BoardColumn): TaskStatusId {
-    if (column === 'waitClient' || column === 'waitGov' || column === 'done')
+    if (column === 'waitClient' || column === 'waitGov' || column === 'hold' || column === 'done')
         return column === 'done' ? 'progress' : 'wait';
     return column;
 }
@@ -213,15 +216,18 @@ function readCustomColumns(): CustomColumn[] {
     });
 }
 
-function mergeColumnOrder(stored: unknown, customIds: readonly string[]): string[] {
+/** Saved order wins; a built-in column added later lands right after its neighbour, not at the end. */
+export function mergeColumnOrder(stored: unknown, customIds: readonly string[]): string[] {
     const list = Array.isArray(stored) ? stored : [];
     const known = new Set<string>([...COLUMNS, ...customIds]);
-    const picked = list.filter((id): id is string => typeof id === 'string' && known.has(id));
-    return [
-        ...picked,
-        ...COLUMNS.filter((id) => !picked.includes(id)),
-        ...customIds.filter((id) => !picked.includes(id)),
-    ];
+    const order = list.filter((id, index): id is string => typeof id === 'string' && known.has(id) && list.indexOf(id) === index);
+    COLUMNS.forEach((id, index) => {
+        if (order.includes(id))
+            return;
+        const before = COLUMNS.slice(0, index).reverse().find((prev) => order.includes(prev));
+        order.splice(before ? order.indexOf(before) + 1 : order.length, 0, id);
+    });
+    return [...order, ...customIds.filter((id) => !order.includes(id))];
 }
 
 function readColumnOrder(customIds: readonly string[]): string[] {

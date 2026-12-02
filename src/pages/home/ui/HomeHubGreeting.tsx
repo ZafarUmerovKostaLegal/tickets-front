@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useCurrentUser } from '@shared/hooks';
 import { useI18n } from '@shared/i18n';
 import { HubXmasTree } from '@widgets/snowfall/ui/HubXmasTree';
-import { isSantaPilot } from '@features/secret-santa/api';
 import './HomeHubGreeting.css';
 
 const SecretSantaModal = lazy(() => import('@features/secret-santa/SecretSantaModal').then((m) => ({ default: m.SecretSantaModal })));
@@ -38,7 +37,7 @@ export function HomeHubGreeting({ festive = false }: { festive?: boolean }) {
 
     const [now, setNow] = useState(() => new Date());
     const [santaOpen, setSantaOpen] = useState(false);
-    const santa = isSantaPilot(user?.email);
+    const santa = user != null;
     useEffect(() => {
         const timer = window.setInterval(() => setNow(new Date()), 1000);
         return () => window.clearInterval(timer);
@@ -74,8 +73,8 @@ export function HomeHubGreeting({ festive = false }: { festive?: boolean }) {
                     ? <HubXmasTree label={t('homeHub.santaOpen')} onOpen={() => setSantaOpen(true)} />
                     : <HubXmasTree label={t('homeHub.treeRedecorate')} />
             ) : null}
-            {festive && santa ? (
-                <button type="button" className="home-hub-greeting__santa" onClick={() => setSantaOpen(true)}>
+            {santa ? (
+                <button type="button" className={`home-hub-greeting__santa${festive ? '' : ' is-always'}`} onClick={() => setSantaOpen(true)}>
                     <span aria-hidden>🎄</span>
                     {t('homeHub.santaOpen')}
                 </button>

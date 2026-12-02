@@ -63,10 +63,3 @@ export function resetSanta(): Promise<SantaAdmin> {
     return call('/admin/reset', { method: 'POST' });
 }
 
-const PILOT_LOGINS: ReadonlySet<string> = new Set(['zumerov']);
-
-/** Pilot: the game is visible only to these logins for now (the server checks the same list). */
-export function isSantaPilot(email: string | null | undefined): boolean {
-    const login = (email ?? '').trim().toLowerCase().split('@')[0] ?? '';
-    return PILOT_LOGINS.has(login);
-}

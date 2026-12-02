@@ -474,6 +474,8 @@ export const ruMessages: Messages = {
         myTasksWaitGov: 'Ожидание госорганов',
         myTasksSubWaitClient: 'Документы, ответы, подписи от клиента',
         myTasksSubWaitGov: 'Хокимият, министерства, регулятор, кадастр',
+        myTasksHold: 'На паузе',
+        myTasksSubHold: 'Работа приостановлена — вернёмся позже',
         myTasksSubAssociate: 'Двигает только проверяющий',
         myTasksSubPartner: 'Утверждает только партнёр',
         myTasksSubChanges: 'Вернули с замечаниями',
@@ -581,6 +583,40 @@ export const ruMessages: Messages = {
         dailyActions: 'Действий: {count}',
         dailyTotals: 'Активных сотрудников: {people} · {hours} ч · действий: {events}',
         dailyEmpty: 'В ваших командах нет сотрудников для просмотра.',
+        dailyMon: 'Пн',
+        dailyTue: 'Вт',
+        dailyWed: 'Ср',
+        dailyThu: 'Чт',
+        dailyFri: 'Пт',
+        dailySat: 'Сб',
+        dailySun: 'Вс',
+        dailyWeek: 'Неделя',
+        dailySame: 'как вчера',
+        dailyVsPrev: '{delta} к пред. дню',
+        dailyKpiActive: 'Работали',
+        dailyKpiHours: 'Часов учтено',
+        dailyKpiAvg: 'в среднем {hours} ч на человека',
+        dailyKpiActions: 'Действий в задачах',
+        dailyKpiTasksTouched: 'задач затронуто: {count}',
+        dailyKpiProjects: 'Проектов',
+        dailyKpiTop: 'больше всего: {project}',
+        dailyTeam: 'Команда',
+        dailySortLabel: 'Сортировка',
+        dailySortHours: 'По часам',
+        dailySortActions: 'По действиям',
+        dailySortName: 'По имени',
+        dailyOnlyActive: 'Только активные',
+        dailyFilterProject: 'Проект: {project}',
+        dailyClear: 'Сбросить',
+        dailyIdleShort: 'Нет активности',
+        dailyOnlyTasks: 'Только задачи',
+        dailyActionsShort: 'действ.',
+        dailyProjects: 'Проекты дня',
+        dailyPeopleShort: 'чел.',
+        dailyNoProjects: 'Часов за день не учтено',
+        dailyByHour: 'Активность по часам',
+        dailyFeed: 'Лента событий',
+        dailyNoFeed: 'Действий в задачах не было',
         dailyError: 'Не удалось загрузить статистику за день.',
         dailyTimeDenied: 'Учёт времени недоступен — показаны только задачи.',
         dailyBillable: 'оплачиваемое',
@@ -1830,6 +1866,8 @@ export type Messages = {
         myTasksWaitGov: string;
         myTasksSubWaitClient: string;
         myTasksSubWaitGov: string;
+        myTasksHold: string;
+        myTasksSubHold: string;
         myTasksSubAssociate: string;
         myTasksSubPartner: string;
         myTasksSubChanges: string;
@@ -1937,6 +1975,40 @@ export type Messages = {
         dailyActions: string;
         dailyTotals: string;
         dailyEmpty: string;
+        dailyMon: string;
+        dailyTue: string;
+        dailyWed: string;
+        dailyThu: string;
+        dailyFri: string;
+        dailySat: string;
+        dailySun: string;
+        dailyWeek: string;
+        dailySame: string;
+        dailyVsPrev: string;
+        dailyKpiActive: string;
+        dailyKpiHours: string;
+        dailyKpiAvg: string;
+        dailyKpiActions: string;
+        dailyKpiTasksTouched: string;
+        dailyKpiProjects: string;
+        dailyKpiTop: string;
+        dailyTeam: string;
+        dailySortLabel: string;
+        dailySortHours: string;
+        dailySortActions: string;
+        dailySortName: string;
+        dailyOnlyActive: string;
+        dailyFilterProject: string;
+        dailyClear: string;
+        dailyIdleShort: string;
+        dailyOnlyTasks: string;
+        dailyActionsShort: string;
+        dailyProjects: string;
+        dailyPeopleShort: string;
+        dailyNoProjects: string;
+        dailyByHour: string;
+        dailyFeed: string;
+        dailyNoFeed: string;
         dailyError: string;
         dailyTimeDenied: string;
         dailyBillable: string;
