@@ -20,7 +20,7 @@ import { listPartners, type UserPublic } from '@entities/user';
 import { listProjectsForExpenses, listProjectExpenseCategories, type TimeManagerClientRow, type TimeManagerClientProjectRow, type TimeTrackingProjectForExpense, type ProjectExpenseCategoryRow, } from '@entities/time-tracking';
 import { useI18n, ttProjectTypeLabel } from '@shared/i18n';
 import { showToast } from '@shared/ui/app-toast';
-import { DatePicker } from '@shared/ui';
+import { DatePicker, useAppDialog } from '@shared/ui';
 import './ExpensesPage.css';
 import { inertObjectUrl } from '@shared/lib/inertBlob';
 
@@ -1122,6 +1122,7 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
             search: `${c.name} ${c.id}`.toLowerCase(),
         })),
     ], [expenseProjectCategories]);
+    const { showConfirm } = useAppDialog();
     const handleDeleteServerAttachment = useCallback(async (attId: string) => {
         if (!editingRequest || !onExpenseSnapshotUpdated)
             return;
@@ -1132,6 +1133,15 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
             setAttachmentOpenErr('Удалить файл в этом статусе нельзя.');
             return;
         }
+        const kindLabel = att?.attachmentKind === 'payment_receipt' ? 'Чек об оплате' : 'Документ для оплаты';
+        const confirmed = await showConfirm({
+            title: 'Удалить файл?',
+            message: `${kindLabel} «${att?.fileName ?? 'файл'}» будет удалён из заявки. Вернуть его можно только повторной загрузкой.`,
+            variant: 'danger',
+            confirmLabel: 'Удалить',
+        });
+        if (!confirmed)
+            return;
         const snapshot = editingRequest;
         const optimisticAtt = (snapshot.attachments ?? []).filter(a => a.id !== attId);
         setAttachmentOpenErr(null);
@@ -1152,7 +1162,7 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
         finally {
             setDeletingAttachmentId(null);
         }
-    }, [editingRequest, isView, allowPaymentReceiptUpload, onExpenseSnapshotUpdated, currentUserId]);
+    }, [editingRequest, isView, allowPaymentReceiptUpload, onExpenseSnapshotUpdated, currentUserId, showConfirm]);
     const openServerAttachmentPreview = useCallback(async (attId: string, fileName: string) => {
         if (!editingRequest)
             return;

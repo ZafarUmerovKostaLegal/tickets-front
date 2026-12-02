@@ -7,7 +7,7 @@ import { isPartnerOrgRole } from '@shared/lib/orgRoles';
 import type { AttachmentPreviewModel } from '@entities/expenses/lib/buildAttachmentPreview';
 import { deleteCashAttachment, deleteCashMovement, fetchCashAttachmentBlob, fetchCashState, isManualCashMovement, openCashAttachment, postCashAction, updateCashMovement, uploadCashAttachment, type CashMovement, type CashState } from '@entities/expenses/model/cashApi';
 import { ExpenseAttachmentPreviewModal } from './ExpenseAttachmentPreviewModal';
-import { DatePicker } from '@shared/ui';
+import { DatePicker, useAppDialog } from '@shared/ui';
 import { showToast } from '@shared/ui/app-toast';
 import { ExpensesShell } from './ExpensesShell';
 import './ExpensesPage.css';
@@ -416,6 +416,24 @@ export function ExpensesCashPage() {
         }
     }, []);
 
+    const { showConfirm } = useAppDialog();
+    const removeAttachment = async (movementId: number, attachmentId: string, fileName: string) => {
+        const confirmed = await showConfirm({
+            title: 'Удалить файл?',
+            message: `«${fileName}» будет удалён из записи кассы. Вернуть его можно только повторной загрузкой.`,
+            variant: 'danger',
+            confirmLabel: 'Удалить',
+        });
+        if (!confirmed)
+            return;
+        try {
+            await deleteCashAttachment(movementId, attachmentId);
+            await reload();
+        }
+        catch (err) {
+            showToast({ message: err instanceof Error ? err.message : 'Не удалось убрать файл', variant: 'error' });
+        }
+    };
     const reload = useCallback(async () => {
         const next = await fetchCashState();
         setState(next);
@@ -1080,7 +1098,7 @@ export function ExpensesCashPage() {
                                                             <button type="button" onClick={() => void openFilePreview(row.id, file.id, file.fileName)}>
                                                                 {file.fileName}
                                                             </button>
-                                                            <button type="button" aria-label={`Убрать ${file.fileName}`} onClick={() => void deleteCashAttachment(row.id, file.id).then(() => reload()).catch((err: unknown) => showToast({ message: err instanceof Error ? err.message : 'Не удалось убрать файл', variant: 'error' }))}>
+                                                            <button type="button" aria-label={`Убрать ${file.fileName}`} onClick={() => void removeAttachment(row.id, file.id, file.fileName)}>
                                                                 ×
                                                             </button>
                                                         </li>

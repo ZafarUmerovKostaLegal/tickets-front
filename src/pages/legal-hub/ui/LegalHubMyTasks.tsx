@@ -30,6 +30,7 @@ import {
 } from './legalHubTasks';
 
 type BoardColumn = 'todo' | 'progress' | 'waitClient' | 'waitGov' | 'associate' | 'partner' | 'changes' | 'done';
+
 export type MineTask = HubTask & {
     done: boolean;
     hours: number;
