@@ -328,6 +328,13 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
             pin: 'Pin',
             toArchive: 'Archive',
             delete: 'Delete',
+            fromArchive: 'Restore from archive',
+            deleteTitle: 'Delete employee?',
+            deleteMessage: '"{name}" will be removed from time tracking. This employee has no portal account — the only way back is to create them again.',
+            archivedToast: '"{name}" moved to the archive',
+            restoredToast: '"{name}" restored from the archive',
+            deletedToast: '"{name}" deleted',
+            actionFailed: 'The action failed',
             hoursTooltip: 'Billable: {billable}, non-billable: {nonBillable}',
         },
         projectAccessModal: {

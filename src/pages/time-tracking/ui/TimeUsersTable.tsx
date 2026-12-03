@@ -9,9 +9,11 @@ type TimeUsersTableProps = {
     onActionsOpen: (id: string) => void;
     onActionsClose: () => void;
     onOpenProjectAccess?: (user: TimeUserRow) => void;
+    onToggleArchive?: (user: TimeUserRow) => void;
+    onDelete?: (user: TimeUserRow) => void;
 };
 
-export function TimeUsersTable({ users, openActionsId, onActionsOpen, onActionsClose, onOpenProjectAccess, }: TimeUsersTableProps) {
+export function TimeUsersTable({ users, openActionsId, onActionsOpen, onActionsClose, onOpenProjectAccess, onToggleArchive, onDelete, }: TimeUsersTableProps) {
     const { t } = useI18n();
     const actionsMenuRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
@@ -49,7 +51,7 @@ export function TimeUsersTable({ users, openActionsId, onActionsOpen, onActionsC
         </div>
       </div>
       <div className="time-users__table-body">
-        {users.map((user, idx) => (<TimeUserRowComponent key={user.id} user={user} index={idx} isActionsOpen={openActionsId === user.id} onActionsToggle={onActionsOpen} onActionsClose={onActionsClose} actionsMenuRef={actionsMenuRef} onOpenProjectAccess={onOpenProjectAccess}/>))}
+        {users.map((user, idx) => (<TimeUserRowComponent key={user.id} user={user} index={idx} isActionsOpen={openActionsId === user.id} onActionsToggle={onActionsOpen} onActionsClose={onActionsClose} actionsMenuRef={actionsMenuRef} onOpenProjectAccess={onOpenProjectAccess} onToggleArchive={onToggleArchive} onDelete={onDelete}/>))}
       </div>
     </section>);
 }

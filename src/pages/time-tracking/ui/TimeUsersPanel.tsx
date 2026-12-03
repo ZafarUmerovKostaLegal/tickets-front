@@ -3,7 +3,7 @@ import './TimeUsersShared.css';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { listColleaguesAsUsers } from '@entities/contacts';
-import { getTeamWorkload, isTimeTrackingHttpError, listTimeTrackingUsers, resolveTimeUserDisplayName, type TeamWorkloadMember, type TimeTrackingUserRow, } from '@entities/time-tracking';
+import { deleteTimeTrackingUser, getTeamWorkload, isTimeTrackingHttpError, listTimeTrackingUsers, patchTimeTrackingUserLifecycleFlags, resolveTimeUserDisplayName, type TeamWorkloadMember, type TimeTrackingUserRow, } from '@entities/time-tracking';
 import type { User } from '@entities/user/model/types';
 import { canManageTimeTrackingOrgUsers } from '@entities/time-tracking/model/timeTrackingAccess';
 import { isWithoutAuthRegistration } from '@entities/time-tracking/model/manualUsers';
@@ -11,6 +11,7 @@ import { getUserEditUrl } from '@shared/config';
 import { memberWeeklyCapacityHours } from '@entities/time-tracking/model/memberWeeklyCapacity';
 import { summaryTeamWeeklyCapacityHours } from '@entities/time-tracking/model/summaryTeamWeeklyCapacity';
 import { useCurrentUser } from '@shared/hooks';
+import { showToast, useAppDialog } from '@shared/ui';
 import { useI18n } from '@shared/i18n';
 import { localeTag } from '@shared/i18n/ticketUi';
 import { isHiddenSystemUser } from '@shared/lib';
@@ -131,6 +132,40 @@ export function TimeUsersPanel() {
     const [error, setError] = useState<string | null>(null);
     const [openActionsId, setOpenActionsId] = useState<string | null>(null);
     const [projectAccessUser, setProjectAccessUser] = useState<TimeUserRow | null>(null);
+    const [reloadTick, setReloadTick] = useState(0);
+    const { showConfirm } = useAppDialog();
+    const toggleArchive = useCallback(async (row: TimeUserRow) => {
+        const archive = !row.isArchived;
+        try {
+            await patchTimeTrackingUserLifecycleFlags(Number(row.id), { isArchived: archive, isBlocked: false });
+            showToast({
+                message: (archive ? t('timeTrackingPage.users.row.archivedToast') : t('timeTrackingPage.users.row.restoredToast')).replace('{name}', row.name),
+                variant: 'success',
+            });
+            setReloadTick((n) => n + 1);
+        }
+        catch (e) {
+            showToast({ message: e instanceof Error ? e.message : t('timeTrackingPage.users.row.actionFailed'), variant: 'error' });
+        }
+    }, [t]);
+    const removeUser = useCallback(async (row: TimeUserRow) => {
+        const ok = await showConfirm({
+            title: t('timeTrackingPage.users.row.deleteTitle'),
+            message: t('timeTrackingPage.users.row.deleteMessage').replace('{name}', row.name),
+            variant: 'danger',
+            confirmLabel: t('timeTrackingPage.users.row.delete'),
+        });
+        if (!ok)
+            return;
+        try {
+            await deleteTimeTrackingUser(Number(row.id));
+            showToast({ message: t('timeTrackingPage.users.row.deletedToast').replace('{name}', row.name), variant: 'success' });
+            setReloadTick((n) => n + 1);
+        }
+        catch (e) {
+            showToast({ message: e instanceof Error ? e.message : t('timeTrackingPage.users.row.actionFailed'), variant: 'error' });
+        }
+    }, [showConfirm, t]);
     const canSaveProjectAccess = canManageUserProjectAccess(currentUser?.role, currentUser?.time_tracking_role ?? null);
     useEffect(() => {
         let cancelled = false;
@@ -230,7 +265,7 @@ export function TimeUsersPanel() {
         return () => {
             cancelled = true;
         };
-    }, [periodQuery.from, periodQuery.to, locale, t, showArchived]);
+    }, [periodQuery.from, periodQuery.to, locale, t, showArchived, reloadTick]);
     const filteredUsers = useMemo(
         () => users.filter((u) => matchesUserSearch(u, searchQuery)),
         [users, searchQuery],
@@ -328,6 +363,8 @@ export function TimeUsersPanel() {
           onActionsOpen={handleActionsOpen}
           onActionsClose={handleActionsClose}
           onOpenProjectAccess={(u) => setProjectAccessUser(u)}
+          onToggleArchive={canCreateManual ? (u) => void toggleArchive(u) : undefined}
+          onDelete={canCreateManual ? (u) => void removeUser(u) : undefined}
         />
       ) : null}
 

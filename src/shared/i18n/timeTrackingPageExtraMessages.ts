@@ -326,6 +326,13 @@ export const timeTrackingPageExtraMessages = {
             pin: 'Закрепить',
             toArchive: 'В архив',
             delete: 'Удалить',
+            fromArchive: 'Вернуть из архива',
+            deleteTitle: 'Удалить сотрудника?',
+            deleteMessage: '«{name}» будет удалён из учёта времени. Это сотрудник без входа в систему — восстановить его можно только созданием заново.',
+            archivedToast: '«{name}» перенесён в архив',
+            restoredToast: '«{name}» возвращён из архива',
+            deletedToast: '«{name}» удалён',
+            actionFailed: 'Не удалось выполнить действие',
             hoursTooltip: 'Оплачиваемые: {billable}, неоплачиваемые: {nonBillable}',
         },
         projectAccessModal: {

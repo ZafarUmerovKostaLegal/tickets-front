@@ -19,9 +19,13 @@ type TimeUserRowProps = {
     onActionsClose: () => void;
     actionsMenuRef: React.RefObject<HTMLDivElement | null>;
     onOpenProjectAccess?: (user: TimeUserRowType) => void;
+    /** Staff without a portal account only: their archive flag is not synced from Microsoft. */
+    onToggleArchive?: (user: TimeUserRowType) => void;
+    onDelete?: (user: TimeUserRowType) => void;
 };
 
-export function TimeUserRow({ user, index, isActionsOpen, onActionsToggle, onActionsClose, actionsMenuRef, onOpenProjectAccess, }: TimeUserRowProps) {
+export function TimeUserRow({ user, index, isActionsOpen, onActionsToggle, onActionsClose, actionsMenuRef, onOpenProjectAccess, onToggleArchive, onDelete, }: TimeUserRowProps) {
+    const manual = user.isManual === true;
     const { t } = useI18n();
     const billablePct = user.hours > 0 ? (user.billableHours / user.hours) * 100 : 0;
     const positionColor = resolveTimeTrackingPositionColor(user.position);
@@ -86,15 +90,18 @@ export function TimeUserRow({ user, index, isActionsOpen, onActionsToggle, onAct
                 }}>
                 {t('timeTrackingPage.users.row.projectAccess')}
               </button>)}
-            <button type="button" className="time-users__actions-menu-item" role="menuitem" onClick={onActionsClose}>
-              {t('timeTrackingPage.users.row.pin')}
-            </button>
-            <button type="button" className="time-users__actions-menu-item" role="menuitem" onClick={onActionsClose}>
-              {t('timeTrackingPage.users.row.toArchive')}
-            </button>
-            <button type="button" className="time-users__actions-menu-item time-users__actions-menu-item--disabled" role="menuitem" disabled>
-              {t('timeTrackingPage.users.row.delete')}
-            </button>
+            {manual && onToggleArchive ? (<button type="button" className="time-users__actions-menu-item" role="menuitem" onClick={() => {
+                    onActionsClose();
+                    onToggleArchive(user);
+                }}>
+                {user.isArchived ? t('timeTrackingPage.users.row.fromArchive') : t('timeTrackingPage.users.row.toArchive')}
+              </button>) : null}
+            {manual && onDelete ? (<button type="button" className="time-users__actions-menu-item time-users__actions-menu-item--danger" role="menuitem" onClick={() => {
+                    onActionsClose();
+                    onDelete(user);
+                }}>
+                {t('timeTrackingPage.users.row.delete')}
+              </button>) : null}
           </div>)}
       </div>
     </div>);
