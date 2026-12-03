@@ -2727,3 +2727,47 @@
 [data-theme="dark"] .uep__btn--ghost:hover:not(:disabled) {
   background: rgba(255,255,255,0.1);
 }
+
+.uep-profile__archive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.55rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--app-success, #16a34a) 9%, transparent);
+  color: var(--app-text, #0f172a);
+  font-size: 0.8rem;
+}
+
+.uep-profile__archive.is-archived {
+  background: color-mix(in srgb, var(--app-warning, #d97706) 11%, transparent);
+}
+
+.uep-profile__archive-btn {
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--app-surface, #fff);
+  color: var(--app-text, #0f172a);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.uep-profile__archive-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.uep-profile__archive-error {
+  color: var(--app-error, #dc2626);
+}
+
+body[data-theme='dark'] .uep-profile__archive-btn {
+  background: var(--app-surface, #1e293b);
+  border-color: var(--app-border, #334155);
+  color: var(--app-text, #e2e8f0);
+}

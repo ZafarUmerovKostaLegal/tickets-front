@@ -152,6 +152,20 @@ export async function getTimeTrackingUser(authUserId: number): Promise<TimeTrack
     return row;
 }
 
+export async function patchTimeTrackingUserLifecycleFlags(authUserId: number, flags: { isArchived: boolean; isBlocked: boolean }): Promise<TimeTrackingUserRow> {
+    const res = await apiFetch(`/api/v1/time-tracking/users/${authUserId}/lifecycle-flags`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ isArchived: flags.isArchived, isBlocked: flags.isBlocked }),
+    });
+    await throwIfNotOk(res);
+    const row = normalizeTimeTrackingUserRow(await res.json());
+    if (!row)
+        throw new Error('Некорректный ответ сервера');
+    invalidateTimeTrackingUsersCache();
+    return row;
+}
+
 export async function createManualTimeTrackingUser(body: ManualTimeTrackingUserCreateBody): Promise<TimeTrackingUserRow> {
     const name = body.displayName.trim();
     if (!name)

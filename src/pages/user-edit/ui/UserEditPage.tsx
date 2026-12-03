@@ -2,7 +2,7 @@ import { useState, useEffect, useId, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getUser, setUserInitials, listPartners, type User, type UserPublic, } from '@entities/user';
-import { upsertTimeTrackingUser, getTimeTrackingUser, patchTimeTrackingUserWeeklyCapacity, patchTimeTrackingUserTransferWithoutProjectAccess, listHourlyRates, createHourlyRate, patchHourlyRate, deleteHourlyRate, changeHourlyRateFrom, getUserProjectAccess, putUserProjectAccess, listAllClientProjectsMerged, listAllTimeManagerClientsMerged, isForbiddenError, userFacingProjectAccessError, TIME_TRACKING_PROJECT_CURRENCIES, fetchAllTimeReportProjectRows, type HourlyRateRow, type TimeManagerClientProjectRow, } from '@entities/time-tracking';
+import { upsertTimeTrackingUser, getTimeTrackingUser, patchTimeTrackingUserLifecycleFlags, patchTimeTrackingUserWeeklyCapacity, patchTimeTrackingUserTransferWithoutProjectAccess, listHourlyRates, createHourlyRate, patchHourlyRate, deleteHourlyRate, changeHourlyRateFrom, getUserProjectAccess, putUserProjectAccess, listAllClientProjectsMerged, listAllTimeManagerClientsMerged, isForbiddenError, userFacingProjectAccessError, TIME_TRACKING_PROJECT_CURRENCIES, fetchAllTimeReportProjectRows, type HourlyRateRow, type TimeManagerClientProjectRow, } from '@entities/time-tracking';
 import { formatPeriodLabel, isoDateLocal, periodToDates } from '@entities/time-tracking/lib/reportsPeriodRange';
 import { fmtH } from '@entities/time-tracking/lib/reportsFormatUtils';
 import { writeReportPreviewTransfer } from '@entities/time-tracking/model/reportPreviewTransfer';
@@ -612,6 +612,8 @@ export function UserEditPage() {
     const [initialsSaved, setInitialsSaved] = useState(false);
     const [initialsError, setInitialsError] = useState<string | null>(null);
     const [isManualUser, setIsManualUser] = useState(false);
+    const [archiveBusy, setArchiveBusy] = useState(false);
+    const [archiveError, setArchiveError] = useState<string | null>(null);
     useEffect(() => {
         if (!id)
             return;
@@ -663,6 +665,22 @@ export function UserEditPage() {
             }, { replace: true });
         }
     }, [searchParams, setSearchParams]);
+    const toggleManualArchived = useCallback(async () => {
+        if (!user)
+            return;
+        setArchiveBusy(true);
+        setArchiveError(null);
+        try {
+            const row = await patchTimeTrackingUserLifecycleFlags(user.id, { isArchived: !user.is_archived, isBlocked: user.is_blocked });
+            setUser((current) => (current ? { ...current, is_archived: row.is_archived, is_blocked: row.is_blocked } : current));
+        }
+        catch (e) {
+            setArchiveError(e instanceof Error ? e.message : 'Не удалось изменить статус');
+        }
+        finally {
+            setArchiveBusy(false);
+        }
+    }, [user]);
     const refreshRates = useCallback(async () => {
         if (!user)
             return;
@@ -1284,6 +1302,17 @@ export function UserEditPage() {
                 {user.position?.trim() || 'Должность не указана'}
               </p>
               <p className="uep-profile__email">{user.email}</p>
+              {isManualUser ? (
+                <div className={`uep-profile__archive${user.is_archived ? ' is-archived' : ''}`}>
+                  <span>{user.is_archived
+                    ? 'В архиве: не показывается в списках сотрудников, отпусков и Legal Hub.'
+                    : 'Активен: виден в списках сотрудников, графике отпусков и Legal Hub.'}</span>
+                  <button type="button" className="uep-profile__archive-btn" disabled={archiveBusy} onClick={() => void toggleManualArchived()}>
+                    {archiveBusy ? 'Сохраняем…' : user.is_archived ? 'Вернуть из архива' : 'Перенести в архив'}
+                  </button>
+                  {archiveError ? <span className="uep-profile__archive-error" role="alert">{archiveError}</span> : null}
+                </div>
+              ) : null}
             </div>
           </div>
           <dl className="uep-profile__meta">

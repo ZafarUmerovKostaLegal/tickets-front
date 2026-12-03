@@ -31,7 +31,7 @@ export function CreateManualTimeTrackingUserModal({ canManage, onClose, onCreate
     const [displayName, setDisplayName] = useState('');
     const [position, setPosition] = useState('');
     const [email, setEmail] = useState('');
-    const [isArchived, setIsArchived] = useState(true);
+    const [isArchived, setIsArchived] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [positionOptions, setPositionOptions] = useState<string[]>(() => mergePositionOptions([]));
