@@ -559,6 +559,8 @@ export type VacationLeaveRequestApi = {
     managing_partner_full_name: string | null;
     managing_partner_email: string | null;
     pdf_url: string;
+    filed_by_user_id?: number | null;
+    filed_by_name?: string | null;
     created_at: string;
     updated_at: string | null;
 };
@@ -574,6 +576,9 @@ export type CreateVacationLeaveRequestBody = {
     date_to: string;
     partner_user_id: number;
     reason?: string | null;
+    /** Staff member without a portal account the request is filed for (schedule managers only). */
+    employee_user_id?: number | null;
+    employee_full_name?: string | null;
 };
 
 export type VacationLeaveBalanceApi = {
@@ -680,6 +685,8 @@ function coerceVacationLeaveRequestApi(raw: unknown): VacationLeaveRequestApi | 
         managing_partner_full_name: strOrNull(o.managing_partner_full_name ?? o.managingPartnerFullName),
         managing_partner_email: strOrNull(o.managing_partner_email ?? o.managingPartnerEmail),
         pdf_url: str(o.pdf_url ?? o.pdfUrl) || `/api/v1/vacations/leave-requests/${id}/pdf`,
+        filed_by_user_id: typeof (o.filed_by_user_id ?? o.filedByUserId) === 'number' ? Number(o.filed_by_user_id ?? o.filedByUserId) : null,
+        filed_by_name: str(o.filed_by_name ?? o.filedByName) || null,
         created_at: str(o.created_at ?? o.createdAt),
         updated_at: strOrNull(o.updated_at ?? o.updatedAt),
     };
@@ -762,6 +769,11 @@ export async function createVacationLeaveRequest(body: CreateVacationLeaveReques
     };
     if (body.reason != null && body.reason.trim().length > 0)
         payload.reason = body.reason.trim();
+    if (body.employee_user_id != null) {
+        payload.employee_user_id = body.employee_user_id;
+        if (body.employee_full_name)
+            payload.employee_full_name = body.employee_full_name;
+    }
     const res = await vacationApiFetch('/api/v1/vacations/leave-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

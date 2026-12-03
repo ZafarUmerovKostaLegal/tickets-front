@@ -3,6 +3,7 @@ import { filesApi, type StatsResponse } from '../api/filesApi';
 import { formatBytes, formatDateTime } from '../lib/filesFormat';
 import { Icon, StateBlock, useFm, useLoad, type IconName } from './fmShared';
 import { DeletedFilesCard } from './DeletedFilesCard';
+import { DiskCard } from './DiskCard';
 import './MonitoringView.css';
 
 type Tone = 'accent' | 'ok' | 'warn' | 'alert' | 'muted';
@@ -119,8 +120,15 @@ export function MonitoringView({ onOpenAudit, onOpenRequests, onOpenTrash, onOpe
                             </button>
                         </div>
 
-                        {data.deniedDay || data.pendingRequests ? (
+                        {data.deniedDay || data.pendingRequests || (data.disk && data.disk.level !== 'ok') ? (
                             <div className="fm-mon__alerts">
+                                {data.disk && data.disk.level !== 'ok' ? (
+                                    <a href="#fm-disk-title" className={`fm-mon-alert ${data.disk.level === 'critical' ? 'is-alert' : 'is-warn'}`}>
+                                        <Icon name="pulse" />
+                                        <span>{tr('monitoringX.disk.alert', { free: formatBytes(data.disk.freeBytes, locale), percent: data.disk.usedPercent })}</span>
+                                        <Icon name="chevron" />
+                                    </a>
+                                ) : null}
                                 {data.deniedDay ? (
                                     <button type="button" className="fm-mon-alert is-alert" onClick={onOpenAudit}>
                                         <Icon name="shield" />
@@ -151,6 +159,10 @@ export function MonitoringView({ onOpenAudit, onOpenRequests, onOpenTrash, onOpe
                             <Kpi icon="inbox" tone={data.pendingRequests ? 'warn' : 'muted'} label={tr('monitoring.pending')} value={data.pendingRequests}
                                 onClick={onOpenRequests} />
                         </div>
+
+                        {data.disk ? (
+                            <DiskCard disk={data.disk} tree={data.tree} fileBytes={data.uniqueBytes ?? data.storedBytes} onChanged={stats.reload} />
+                        ) : null}
 
                         <div className="fm-mon__grid">
                             <Ranked

@@ -606,3 +606,8 @@ body[data-theme='dark'] .vac-lr-panel__reset {
   border-color: var(--app-border, #334155);
   color: var(--app-text, #e2e8f0);
 }
+
+.vac-lr-card__filed {
+  color: var(--app-accent, #4f46e5);
+  font-weight: 600;
+}

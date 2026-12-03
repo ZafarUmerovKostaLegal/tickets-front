@@ -7,13 +7,17 @@ import {
     getVacationPartners,
     invalidateVacationLeaveRequests,
     isVacationManagingPartner,
+    listVacationScheduleEmployees,
     type VacationLeaveBalanceApi,
     type VacationLeaveKindApi,
     type VacationLeaveRequestApi,
     type VacationLeaveRequestKind,
     type VacationPartnerApi,
 } from '@entities/vacation';
+import { listTimeTrackingUsers } from '@entities/time-tracking';
+import { isManualTtAuthUserId, isWithoutAuthRegistration } from '@entities/time-tracking/model/manualUsers';
 import { useCurrentUser } from '@shared/hooks';
+import { canEditVacationSchedule } from '../model/vacationScheduleAccess';
 import { DatePicker, SearchableSelect, useAppToast } from '@shared/ui';
 import {
     emptyAnnualOverlapCache,
@@ -35,6 +39,32 @@ type PartnerOption = {
     position: string | null;
     email: string;
 };
+
+type StaffOption = { id: string; userId: number; label: string; position: string | null; search: string };
+
+/** Staff without a portal account: hand-made time-tracking users and schedule rows with their ids. */
+async function loadAccountLessStaff(year: number): Promise<StaffOption[]> {
+    const [ttUsers, schedule] = await Promise.all([
+        listTimeTrackingUsers().catch(() => []),
+        listVacationScheduleEmployees(year).catch(() => []),
+    ]);
+    const byId = new Map<number, StaffOption>();
+    const add = (userId: number, name: string, position: string | null) => {
+        const label = name.trim();
+        if (!label || byId.has(userId))
+            return;
+        byId.set(userId, { id: String(userId), userId, label, position, search: `${label} ${position ?? ''}`.toLowerCase() });
+    };
+    for (const row of ttUsers) {
+        if (isWithoutAuthRegistration(row) && !row.is_archived && !row.is_blocked)
+            add(row.id, row.display_name || row.email || '', row.position ?? null);
+    }
+    for (const row of schedule) {
+        if (row.auth_user_id != null && isManualTtAuthUserId(row.auth_user_id))
+            add(row.auth_user_id, row.full_name, null);
+    }
+    return [...byId.values()].sort((a, b) => a.label.localeCompare(b.label, 'ru', { sensitivity: 'base' }));
+}
 
 type Props = {
     open: boolean;
@@ -94,6 +124,12 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
     const [balance, setBalance] = useState<VacationLeaveBalanceApi | null>(null);
     const [balanceLoading, setBalanceLoading] = useState(false);
     const [teamWarning, setTeamWarning] = useState<string | null>(null);
+    const canFileForStaff = canEditVacationSchedule(user);
+    const [forStaff, setForStaff] = useState(false);
+    const [staff, setStaff] = useState<StaffOption[]>([]);
+    const [staffLoading, setStaffLoading] = useState(false);
+    const [staffId, setStaffId] = useState('');
+    const selectedStaff = useMemo(() => staff.find((item) => item.id === staffId) ?? null, [staff, staffId]);
     const overlapCache = useRef(emptyAnnualOverlapCache());
 
     const dayCount = useMemo(() => countCalendarDaysInclusive(dateFrom, dateTo), [dateFrom, dateTo]);
@@ -118,8 +154,29 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
         setSubmitting(false);
         setBalance(null);
         setTeamWarning(null);
+        setForStaff(false);
+        setStaffId('');
         overlapCache.current = emptyAnnualOverlapCache();
     }, [open]);
+
+    useEffect(() => {
+        if (!open || !forStaff || staff.length > 0)
+            return;
+        let cancelled = false;
+        setStaffLoading(true);
+        void loadAccountLessStaff(new Date().getFullYear())
+            .then((list) => {
+                if (!cancelled)
+                    setStaff(list);
+            })
+            .finally(() => {
+                if (!cancelled)
+                    setStaffLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [open, forStaff, staff.length]);
 
     useEffect(() => {
         if (!open)
@@ -139,7 +196,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
     }, [open]);
 
     useEffect(() => {
-        if (!open || kind !== 'annual_vacation')
+        if (!open || kind !== 'annual_vacation' || forStaff)
             return;
         let cancelled = false;
         setBalanceLoading(true);
@@ -159,7 +216,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
         return () => {
             cancelled = true;
         };
-    }, [open, kind, balanceYear]);
+    }, [open, kind, balanceYear, forStaff]);
 
     useEffect(() => {
         if (!open)
@@ -217,12 +274,13 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
     }, [open, onClose, submitting]);
 
     useEffect(() => {
-        if (!open || kind !== 'annual_vacation' || !dateFrom || !dateTo || dayCount < 1 || user?.id == null) {
+        const subjectId = forStaff ? selectedStaff?.userId : user?.id;
+        if (!open || kind !== 'annual_vacation' || !dateFrom || !dateTo || dayCount < 1 || subjectId == null) {
             setTeamWarning(null);
             return;
         }
         let cancelled = false;
-        const userId = user.id;
+        const userId = subjectId;
         const from = dateFrom.slice(0, 10);
         const to = dateTo.slice(0, 10);
         setTeamWarning(null);
@@ -238,7 +296,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
         return () => {
             cancelled = true;
         };
-    }, [open, kind, dateFrom, dateTo, dayCount, user?.id]);
+    }, [open, kind, dateFrom, dateTo, dayCount, user?.id, forStaff, selectedStaff?.userId]);
 
     const handleSubmit = useCallback(async (e: FormEvent) => {
         e.preventDefault();
@@ -259,7 +317,11 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
             setError('Проверьте выбранный период.');
             return;
         }
-        if (kind === 'annual_vacation' && balance) {
+        if (forStaff && !selectedStaff) {
+            setError('Выберите сотрудника, за которого подаётся заявка.');
+            return;
+        }
+        if (kind === 'annual_vacation' && balance && !forStaff) {
             if (dayCount > balance.remaining_days) {
                 setError(
                     `Недостаточно дней отпуска: доступно ${balance.remaining_days}, в заявке — ${dayCount}.`,
@@ -293,10 +355,13 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
                 date_to: dateTo.slice(0, 10),
                 partner_user_id: partner.userId,
                 reason: reason.trim() || null,
+                ...(forStaff && selectedStaff ? { employee_user_id: selectedStaff.userId, employee_full_name: selectedStaff.label } : {}),
             });
             pushToast({
                 variant: 'success',
-                message: `Заявка #${created.id} отправлена курирующему партнёру ${partner.label}.`,
+                message: forStaff && selectedStaff
+                    ? `Заявка #${created.id} за сотрудника ${selectedStaff.label} отправлена курирующему партнёру ${partner.label}.`
+                    : `Заявка #${created.id} отправлена курирующему партнёру ${partner.label}.`,
             });
             invalidateVacationLeaveRequests();
             onSubmitted?.(created);
@@ -308,7 +373,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
         finally {
             setSubmitting(false);
         }
-    }, [user, dateFrom, dateTo, dayCount, partners, partnerId, kind, balance, reason, onClose, onSubmitted, pushToast]);
+    }, [user, dateFrom, dateTo, dayCount, partners, partnerId, kind, balance, reason, onClose, onSubmitted, pushToast, forStaff, selectedStaff]);
 
     if (!open)
         return null;
@@ -340,7 +405,51 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
                     </button>
                 </div>
                 <div className="vac-imp-modal__body vac-req-modal__body">
-                    {kind === 'annual_vacation' && (
+                    {canFileForStaff ? (
+                        <fieldset className="vac-req-modal__section">
+                            <legend className="vac-req-modal__legend">Чья заявка</legend>
+                            <div className="vac-req-modal__who" role="radiogroup" aria-label="Чья заявка">
+                                <label className={`vac-req-modal__who-opt${!forStaff ? ' is-on' : ''}`}>
+                                    <input type="radio" name={`${uid}-who`} checked={!forStaff} onChange={() => setForStaff(false)} />
+                                    Моя заявка
+                                </label>
+                                <label className={`vac-req-modal__who-opt${forStaff ? ' is-on' : ''}`}>
+                                    <input type="radio" name={`${uid}-who`} checked={forStaff} onChange={() => setForStaff(true)} />
+                                    За сотрудника без учётной записи
+                                </label>
+                            </div>
+                            {forStaff ? (
+                                <>
+                                    {staffLoading ? (
+                                        <span className="vac-req-modal__hint">Загрузка технического персонала…</span>
+                                    ) : (
+                                        <SearchableSelect<StaffOption>
+                                            portalDropdown
+                                            className="vac-req-modal__select"
+                                            buttonClassName="vac-req-modal__select-btn"
+                                            aria-label="Сотрудник без учётной записи"
+                                            placeholder={staff.length === 0 ? 'Нет сотрудников без учётной записи' : 'Выберите сотрудника…'}
+                                            emptyListText="Нет в списке"
+                                            noMatchText="Не найдено"
+                                            value={staffId}
+                                            items={staff}
+                                            getOptionValue={(o) => o.id}
+                                            getOptionLabel={(o) => (o.position ? `${o.label} (${o.position})` : o.label)}
+                                            getSearchText={(o) => o.search}
+                                            disabled={staff.length === 0}
+                                            onSelect={(o) => setStaffId(o.id)}
+                                        />
+                                    )}
+                                    <p className="vac-req-modal__tip">
+                                        Для технического персонала без входа в портал: заявка уйдёт партнёру от имени сотрудника, в ней будет отмечено, что подали вы.
+                                        Отозвать или отменить её сможете вы и другие ответственные за график. Остаток дней проверяется при отправке.
+                                        {staff.length === 0 && !staffLoading ? ' Сотрудника без учётной записи можно добавить в «Учёте времени».' : ''}
+                                    </p>
+                                </>
+                            ) : null}
+                        </fieldset>
+                    ) : null}
+                    {kind === 'annual_vacation' && !forStaff && (
                         <div className="vac-req-modal__balance" aria-live="polite">
                             {balanceLoading && !balance ? (
                                 <p className="vac-req-modal__hint">Загрузка баланса отпуска…</p>

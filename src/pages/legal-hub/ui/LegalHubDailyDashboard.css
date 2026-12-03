@@ -99,7 +99,7 @@
   background: var(--app-surface);
 }
 
-.lh-daily__kpi > span:first-child {
+.lh-daily__kpi>span:first-child {
   color: var(--app-muted);
   font-size: 0.78rem;
   font-weight: 600;
@@ -174,7 +174,7 @@
   overflow: hidden;
 }
 
-.lh-daily__panel > .lh-daily__none {
+.lh-daily__panel>.lh-daily__none {
   padding: 0 1rem 1rem;
 }
 
@@ -267,11 +267,11 @@
   border-top: 1px solid var(--app-border-soft, var(--app-border));
 }
 
-.lh-daily__rows > li + li {
+.lh-daily__rows>li+li {
   border-top: 1px solid var(--app-border-soft, var(--app-border));
 }
 
-.lh-daily__rows > li.is-open {
+.lh-daily__rows>li.is-open {
   background: color-mix(in srgb, var(--app-text) 2%, transparent);
 }
 
@@ -304,7 +304,7 @@
   outline-offset: -2px;
 }
 
-.lh-daily__rows > li.is-idle .lh-daily__avatar {
+.lh-daily__rows>li.is-idle .lh-daily__avatar {
   background: var(--lh-d-track);
   color: var(--app-muted);
 }
@@ -379,7 +379,7 @@
   transition: transform 0.15s ease;
 }
 
-.lh-daily__rows > li.is-open .lh-daily__chev {
+.lh-daily__rows>li.is-open .lh-daily__chev {
   transform: rotate(90deg);
 }
 
@@ -528,7 +528,7 @@
   background: var(--lh-d-track);
 }
 
-.lh-daily__feed-item button > span:last-child {
+.lh-daily__feed-item button>span:last-child {
   display: grid;
   gap: 0.1rem;
   min-width: 0;
@@ -578,12 +578,29 @@
     row-gap: 0.35rem;
   }
 
-  .lh-daily__row > .lh-daily__avatar { grid-area: av; }
-  .lh-daily__row-main { grid-area: main; }
-  .lh-daily__row-bar { grid-area: bar; }
-  .lh-daily__row > .lh-daily__row-num:not(.lh-daily__row-num--events) { grid-area: hours; }
-  .lh-daily__row-num--events { grid-area: events; }
-  .lh-daily__chev { grid-area: chev; }
+  .lh-daily__row>.lh-daily__avatar {
+    grid-area: av;
+  }
+
+  .lh-daily__row-main {
+    grid-area: main;
+  }
+
+  .lh-daily__row-bar {
+    grid-area: bar;
+  }
+
+  .lh-daily__row>.lh-daily__row-num:not(.lh-daily__row-num--events) {
+    grid-area: hours;
+  }
+
+  .lh-daily__row-num--events {
+    grid-area: events;
+  }
+
+  .lh-daily__chev {
+    grid-area: chev;
+  }
 
   .lh-daily__kpi strong {
     font-size: 1.35rem;
@@ -597,6 +614,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   .lh-daily__chev,
   .lh-daily .lh-daily__wday {
     transition: none;

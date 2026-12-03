@@ -1,0 +1,932 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kosta Legal — карта системы</title>
+  <style>
+    :root {
+      --bg: #070b16;
+      --bg-2: #0b1122;
+      --panel: rgba(16, 24, 46, 0.86);
+      --line: rgba(120, 150, 220, 0.18);
+      --text: #e6ecff;
+      --muted: #8a97b8;
+      --rest: #38bdf8;
+      --ws: #a78bfa;
+      --db: #fbbf24;
+      --ext: #f472b6;
+      --internal: #34d399;
+      --queue: #fb923c;
+      --font: "Montserrat", "Segoe UI", system-ui, sans-serif;
+      --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+    }
+
+    body {
+      background:
+        radial-gradient(1200px 700px at 20% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+        radial-gradient(900px 600px at 100% 110%, rgba(167, 139, 250, 0.10), transparent 60%),
+        var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      overflow: hidden;
+    }
+
+    .app {
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+      height: 100%;
+    }
+
+    header.top {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+      padding: 14px 20px 10px;
+    }
+
+    .brand {
+      display: grid;
+      gap: 2px;
+      margin-right: auto;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      letter-spacing: 0.01em;
+    }
+
+    .brand span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .kpis {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .kpi {
+      min-width: 128px;
+      padding: 8px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent), var(--bg-2);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+    }
+
+    .kpi small {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .kpi b {
+      font-size: 22px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi i {
+      display: block;
+      height: 2px;
+      margin-top: 6px;
+      border-radius: 2px;
+      box-shadow: 0 0 10px currentColor;
+    }
+
+    .bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 0 20px 10px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--bg-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 12px;
+      cursor: pointer;
+      transition: opacity .15s, border-color .15s;
+    }
+
+    .chip i {
+      width: 18px;
+      height: 2px;
+      border-radius: 2px;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    .chip[aria-pressed="false"] {
+      opacity: .38;
+    }
+
+    .chip:hover {
+      border-color: rgba(160, 190, 255, .45);
+    }
+
+    .search {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 10px;
+      height: 32px;
+      min-width: 220px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg-2);
+    }
+
+    .search input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+    }
+
+    .tools {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tool {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--bg-2);
+      color: var(--text);
+      font: inherit;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .tool.wide {
+      width: auto;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+
+    .stage {
+      position: relative;
+      overflow: hidden;
+      border-top: 1px solid var(--line);
+    }
+
+    svg#map {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    svg#map.dragging {
+      cursor: grabbing;
+    }
+
+    .zone rect {
+      fill: rgba(20, 30, 60, 0.28);
+      stroke: rgba(120, 150, 220, 0.22);
+      stroke-dasharray: 6 6;
+      rx: 18;
+    }
+
+    .zone text {
+      fill: #6f7ea3;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .edge {
+      fill: none;
+      stroke-width: 1.6;
+      opacity: .55;
+      transition: opacity .2s;
+    }
+
+    .edge.flow {
+      stroke-dasharray: 6 10;
+      animation: flow 1.6s linear infinite;
+    }
+
+    .edge.dim {
+      opacity: .06;
+    }
+
+    .edge.hot {
+      opacity: 1;
+      stroke-width: 2.4;
+      filter: url(#glow);
+    }
+
+    @keyframes flow {
+      to {
+        stroke-dashoffset: -32;
+      }
+    }
+
+    .packet {
+      opacity: .95;
+      filter: url(#glow);
+    }
+
+    .packet.dim {
+      opacity: 0;
+    }
+
+    .node {
+      cursor: pointer;
+    }
+
+    .node .card {
+      fill: rgba(14, 22, 44, 0.94);
+      stroke-width: 1.3;
+      rx: 12;
+      transition: stroke-width .15s;
+    }
+
+    .node:hover .card,
+    .node.sel .card {
+      stroke-width: 2.4;
+    }
+
+    .node .title {
+      fill: var(--text);
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .node .sub {
+      fill: var(--muted);
+      font-size: 11px;
+      font-family: var(--mono);
+    }
+
+    .node .dot {
+      filter: url(#glow);
+    }
+
+    .node .tag {
+      font-size: 10px;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+
+    .node.dim {
+      opacity: .22;
+    }
+
+    .node.db .card {
+      rx: 9;
+    }
+
+    aside.info {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 320px;
+      max-height: calc(100% - 28px);
+      overflow: auto;
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, .45);
+      transform: translateX(calc(100% + 20px));
+      transition: transform .25s ease;
+    }
+
+    aside.info.open {
+      transform: none;
+    }
+
+    aside.info h2 {
+      margin: 0 0 2px;
+      font-size: 17px;
+    }
+
+    aside.info .kind {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    aside.info p {
+      color: #c5cfea;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    aside.info dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 12px;
+      margin: 10px 0;
+      font-size: 12.5px;
+    }
+
+    aside.info dt {
+      color: var(--muted);
+    }
+
+    aside.info dd {
+      margin: 0;
+      font-family: var(--mono);
+      overflow-wrap: anywhere;
+    }
+
+    aside.info h3 {
+      margin: 14px 0 6px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    aside.info ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 4px;
+    }
+
+    aside.info li button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 0;
+      background: rgba(255, 255, 255, .03);
+      color: var(--text);
+      font: inherit;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+
+    aside.info li button:hover {
+      background: rgba(255, 255, 255, .08);
+    }
+
+    aside.info li i {
+      width: 14px;
+      height: 2px;
+      border-radius: 2px;
+      flex: none;
+    }
+
+    aside.info li em {
+      margin-left: auto;
+      color: var(--muted);
+      font-style: normal;
+      font-size: 11px;
+    }
+
+    .close {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 0;
+      background: rgba(255, 255, 255, .06);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .hint {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      color: var(--muted);
+      font-size: 11.5px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(10, 16, 32, .7);
+      border: 1px solid var(--line);
+    }
+
+    .tip {
+      position: absolute;
+      pointer-events: none;
+      z-index: 5;
+      padding: 6px 9px;
+      border-radius: 8px;
+      font-size: 12px;
+      background: rgba(8, 12, 26, .95);
+      border: 1px solid var(--line);
+      color: var(--text);
+      transform: translate(-50%, calc(-100% - 10px));
+      white-space: nowrap;
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .edge.flow {
+        animation: none;
+      }
+
+      .packet {
+        display: none;
+      }
+    }
+
+    @media (max-width: 760px) {
+      .kpis {
+        display: none;
+      }
+
+      .search {
+        min-width: 0;
+        flex: 1;
+        margin-left: 0;
+      }
+
+      aside.info {
+        width: auto;
+        left: 10px;
+        right: 10px;
+        top: auto;
+        bottom: 10px;
+        max-height: 55%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app">
+    <header class="top">
+      <div class="brand">
+        <h1>Kosta Legal — карта системы</h1>
+        <span>Клиенты → nginx → gateway → микросервисы → базы данных и внешние сервисы</span>
+      </div>
+      <div class="kpis" id="kpis"></div>
+    </header>
+    <div class="bar">
+      <div id="chips" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+      <label class="search" aria-label="Поиск узла">
+        <span aria-hidden="true">⌕</span>
+        <input id="q" type="search" placeholder="Найти сервис, базу, порт…">
+      </label>
+      <div class="tools">
+        <button class="tool" id="zin" title="Приблизить" aria-label="Приблизить">+</button>
+        <button class="tool" id="zout" title="Отдалить" aria-label="Отдалить">−</button>
+        <button class="tool wide" id="fit">Вся схема</button>
+        <button class="tool wide" id="anim" aria-pressed="true">Пакеты: вкл</button>
+      </div>
+    </div>
+    <div class="stage" id="stage">
+      <svg id="map" role="img" aria-label="Схема взаимодействия сервисов">
+        <defs>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.4" result="b" />
+            <feMerge>
+              <feMergeNode in="b" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+          <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="1" fill="rgba(140,165,230,0.13)" />
+          </pattern>
+        </defs>
+        <g id="world">
+          <rect x="-2000" y="-2000" width="6200" height="5200" fill="url(#grid)" />
+          <g id="zones"></g>
+          <g id="edges"></g>
+          <g id="packets"></g>
+          <g id="nodes"></g>
+        </g>
+      </svg>
+      <div class="tip" id="tip"></div>
+      <aside class="info" id="info" aria-live="polite"></aside>
+      <div class="hint">Колесо — масштаб · перетаскивание — сдвиг · клик по узлу — связи и детали · Esc — сброс</div>
+    </div>
+  </div>
+
+  <script>
+    const KINDS = {
+      rest: { label: 'HTTP / REST', color: 'var(--rest)' },
+      ws: { label: 'WebSocket / push', color: 'var(--ws)' },
+      internal: { label: 'Сервис → сервис', color: 'var(--internal)' },
+      db: { label: 'База данных', color: 'var(--db)' },
+      queue: { label: 'Очереди и фон', color: 'var(--queue)' },
+      ext: { label: 'Внешние сервисы', color: 'var(--ext)' },
+    };
+
+    const ZONES = [
+      { id: 'clients', title: 'Клиенты', x: 20, y: 40, w: 300, h: 640 },
+      { id: 'edge', title: 'Вход', x: 360, y: 40, w: 290, h: 640 },
+      { id: 'services', title: 'Микросервисы (FastAPI)', x: 690, y: 40, w: 560, h: 900 },
+      { id: 'data', title: 'Данные', x: 1290, y: 40, w: 270, h: 1080 },
+      { id: 'workers', title: 'Фоновые задачи', x: 690, y: 970, w: 560, h: 150 },
+      { id: 'external', title: 'Внешние сервисы', x: 1600, y: 40, w: 290, h: 640 },
+    ];
+
+    const W = 230, H = 62;
+    const N = [];
+    const add = (n) => { N.push({ w: W, h: H, ...n }); };
+
+    // clients
+    add({
+      id: 'spa', zone: 'clients', x: 55, y: 90, title: 'Портал (SPA)', sub: 'React + Vite · tickets.kostalegal.com', tag: 'WEB', color: 'var(--rest)',
+      desc: 'Основное веб-приложение: Legal Hub, учёт времени, счета, отпуска, расходы, Kosta Daily, заявки. Ходит в API через gateway, держит WebSocket для чата и уведомлений, регистрирует Service Worker для push.'
+    });
+    add({
+      id: 'sw', zone: 'clients', x: 55, y: 180, title: 'Service Worker', sub: 'web push · офлайн-кэш', tag: 'PWA', color: 'var(--ws)',
+      desc: 'Получает push-уведомления чата и показывает системные уведомления, открывает нужный чат по клику.'
+    });
+    add({
+      id: 'outlook', zone: 'clients', x: 55, y: 270, title: 'Outlook-надстройка', sub: '/outlook-addin · Office.js', tag: 'ADDIN', color: 'var(--rest)',
+      desc: 'Сохранение писем и вложений в файловый менеджер проекта прямо из Outlook. Статика отдаётся nginx, API — через gateway.'
+    });
+    add({
+      id: 'desktop', zone: 'clients', x: 55, y: 360, title: 'Desktop (Tauri)', sub: 'Windows · src-tauri', tag: 'APP', color: 'var(--rest)',
+      desc: 'Нативная обёртка портала для Windows с системными уведомлениями.'
+    });
+    add({
+      id: 'android', zone: 'clients', x: 55, y: 450, title: 'Android (Tauri)', sub: 'gen/android', tag: 'APP', color: 'var(--rest)',
+      desc: 'Мобильная сборка портала.'
+    });
+    add({
+      id: 'kfile', zone: 'clients', x: 55, y: 540, title: 'Kosta File (агент)', sub: 'Tauri · агент на ПК', tag: 'AGENT', color: 'var(--internal)',
+      desc: 'Агент на рабочих станциях: отчитывается в file_guard по агентскому токену.'
+    });
+
+    // edge
+    add({
+      id: 'nginx', zone: 'edge', x: 390, y: 150, title: 'nginx', sub: 'статика SPA · /outlook-addin', tag: ':80', color: 'var(--rest)',
+      desc: 'Отдаёт собранный фронтенд (dist), ассеты с долгим кэшем и Outlook-надстройку. SPA-фолбэк на index.html.'
+    });
+    add({
+      id: 'gateway', zone: 'edge', x: 390, y: 300, h: 150, title: 'API Gateway', sub: 'ticketsback.kostalegal.com · :1234', tag: 'GW', color: 'var(--rest)',
+      desc: 'Единая точка входа API: проверка сессии и ролей, проксирование в сервисы (часть маршрутов — явные, legal-hub и kosta-daily — целиком), WebSocket чата, внутренний push, прокси OpenAI и приём событий с камер Hikvision.',
+      meta: { 'Порт': '1234', 'БД': 'users_db (сессии)', 'Протоколы': 'REST, WebSocket' }
+    });
+
+    // services (two columns)
+    const SVC = [
+      ['auth', 'auth', 1236, 'users_db', 'Вход через Microsoft, JWT, пользователи, роли, токены Outlook.'],
+      ['tickets', 'tickets', 1235, 'tickets_db', 'Заявки в IT/АХО.'],
+      ['notifications', 'notifications', 1237, 'notifications_db', 'Лента уведомлений и WebSocket-рассылка.'],
+      ['inventory', 'inventory', 1238, 'inventory_db', 'Учёт техники и инвентаря.'],
+      ['attendance', 'attendance', 1239, 'attendance_db', 'Посещаемость: события с турникетов/камер Hikvision.'],
+      ['todos', 'todos', 1240, 'todos_db', 'Списки дел, синхронизация с Microsoft To Do.'],
+      ['time_tracking', 'time_tracking', 1241, 'time_tracking_db', 'Учёт времени, клиенты и проекты, ставки, счета (инвойсы), реестр, команды, дневная статистика.'],
+      ['expenses', 'expenses', 1242, 'expenses_db', 'Заявки на расходы, касса, курсы ЦБ, письма согласования.'],
+      ['vacation', 'vacation', 1244, 'vacation_db', 'График отпусков, заявки, согласование по почте.'],
+      ['call_schedule', 'call_schedule', 1245, 'call_schedule_db', 'Расписание звонков, календари Outlook.'],
+      ['contacts', 'contacts', 1248, 'SQLite · contacts.db', 'Справочник коллег и контактов клиентов.'],
+      ['correspondence', 'correspondence', 1249, 'correspondence_db', 'Входящая/исходящая корреспонденция, ссылки на скачивание.'],
+      ['hr', 'hr', 1250, 'SQLite · hr.db', 'Кадровые настройки и справочники.'],
+      ['kosta_daily', 'kosta_daily', 1251, 'chat_db', 'Kosta Daily: комнаты, сообщения, опросы, чек-листы, закрепы, отключение уведомлений, «Тайный Санта».'],
+      ['chat_api', 'chat (legacy)', 1252, 'chat_db', 'Прежний сервис чата, делит базу chat_db.'],
+      ['file_guard', 'file_guard', 1253, 'SQLite · file_guard.db', 'Контроль файлов на ПК через агента Kosta File.'],
+      ['legal_hub', 'legal_hub', 1254, 'SQLite · legal_hub.db', 'Legal Hub: задачи, доска, проверки, команды, дневная активность, письма исполнителям.'],
+      ['file_manager', 'file_manager', 1255, 'SQLite · file_manager.db', 'Файловый менеджер проектов, приём писем из Outlook, превью документов.'],
+    ];
+    SVC.forEach(([id, title, port, db, desc], i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      add({
+        id, zone: 'services', x: 720 + col * 270, y: 80 + row * 95, title, sub: `:${port} · ${db}`, tag: 'API', color: 'var(--internal)', desc,
+        meta: { 'Порт': String(port), 'Хранилище': db }
+      });
+    });
+
+    // data
+    const PG = ['users_db', 'tickets_db', 'notifications_db', 'inventory_db', 'attendance_db', 'todos_db', 'time_tracking_db', 'expenses_db', 'vacation_db', 'call_schedule_db', 'chat_db', 'correspondence_db'];
+    PG.forEach((id, i) => add({
+      id, zone: 'data', x: 1315, y: 80 + i * 66, w: 220, h: 48, cls: 'db', title: id, sub: 'PostgreSQL 16', tag: 'PG', color: 'var(--db)',
+      desc: `База PostgreSQL 16 (${id}). Входит в ночной бэкап.`
+    }));
+    add({
+      id: 'sqlite', zone: 'data', x: 1315, y: 80 + 12 * 66, w: 220, h: 62, cls: 'db', title: 'SQLite-тома', sub: 'legal_hub · hr · contacts · file_manager · file_guard', tag: 'FILE', color: 'var(--db)',
+      desc: 'Лёгкие сервисы хранят данные в SQLite на docker-томах ./data.'
+    });
+    add({
+      id: 'redis', zone: 'data', x: 1315, y: 80 + 12 * 66 + 84, w: 220, h: 48, cls: 'db', title: 'Redis 7', sub: 'брокер Celery', tag: 'MQ', color: 'var(--queue)',
+      desc: 'Очередь задач и расписание для фоновых задач учёта времени.'
+    });
+
+    // workers
+    add({ id: 'celery_worker', zone: 'workers', x: 720, y: 1020, w: 160, title: 'celery worker', sub: 'time_tracking', tag: 'BG', color: 'var(--queue)', desc: 'Фоновые задачи учёта времени: отчёты, напоминания, пересчёты.' });
+    add({ id: 'celery_beat', zone: 'workers', x: 900, y: 1020, w: 160, title: 'celery beat', sub: 'расписание', tag: 'CRON', color: 'var(--queue)', desc: 'Планировщик периодических задач.' });
+    add({ id: 'backup', zone: 'workers', x: 1080, y: 1020, w: 150, title: 'backup', sub: ':1247 · pg_dump', tag: 'BAK', color: 'var(--queue)', desc: 'Резервные копии всех баз PostgreSQL.' });
+
+    // external
+    const EXT = [
+      ['graph', 'Microsoft Graph', 'Entra ID · почта · календари · To Do', 'Вход через Microsoft, письма Outlook, календари, задачи To Do.'],
+      ['openai', 'OpenAI API', 'AI-помощник', 'Запросы к модели проксируются через gateway — ключ не уходит в браузер.'],
+      ['hikvision', 'Hikvision', 'камеры и турникеты', 'События прохода сотрудников для посещаемости.'],
+      ['smtp', 'SMTP', 'почта согласований', 'Письма согласования расходов и отпусков, уведомления Legal Hub, счета.'],
+      ['cbu', 'ЦБ Узбекистана', 'cbu.uz · курсы валют', 'Курсы валют для счетов и расходов.'],
+      ['webpush', 'Web Push', 'браузеры и телефоны · VAPID', 'Доставка push-уведомлений чата в браузеры и на телефоны.'],
+    ];
+    EXT.forEach(([id, title, sub, desc], i) => add({ id, zone: 'external', x: 1630, y: 90 + i * 95, title, sub, tag: 'EXT', color: 'var(--ext)', desc }));
+
+    const E = [];
+    const link = (from, to, kind, label) => E.push({ from, to, kind, label });
+    link('spa', 'nginx', 'rest', 'HTML/JS/CSS');
+    link('outlook', 'nginx', 'rest', 'надстройка');
+    link('spa', 'gateway', 'rest', 'REST API');
+    link('spa', 'gateway', 'ws', 'WebSocket: чат и уведомления');
+    link('sw', 'spa', 'ws', 'уведомление → открыть чат');
+    link('outlook', 'gateway', 'rest', 'сохранение писем');
+    link('desktop', 'gateway', 'rest', 'REST API');
+    link('android', 'gateway', 'rest', 'REST API');
+    link('kfile', 'gateway', 'rest', 'агентский токен');
+    SVC.forEach(([id]) => link('gateway', id, 'rest', 'прокси'));
+    SVC.forEach(([id, , , db]) => link(id, db.startsWith('SQLite') ? 'sqlite' : db, 'db', db));
+    [['contacts', 'auth'], ['contacts', 'time_tracking'], ['file_manager', 'auth'], ['file_manager', 'time_tracking'], ['legal_hub', 'auth'],
+    ['legal_hub', 'notifications'], ['kosta_daily', 'auth'], ['vacation', 'auth'], ['todos', 'auth'], ['correspondence', 'auth'],
+    ['call_schedule', 'auth'], ['hr', 'auth'], ['file_guard', 'auth'], ['file_guard', 'notifications']].forEach(([a, b]) => link(a, b, 'internal', 'проверка токена / данные'));
+    link('kosta_daily', 'gateway', 'ws', 'внутренний push в WebSocket');
+    link('notifications', 'gateway', 'ws', 'рассылка уведомлений');
+    link('celery_worker', 'redis', 'queue', 'очередь');
+    link('celery_beat', 'redis', 'queue', 'расписание');
+    link('celery_worker', 'time_tracking_db', 'db', 'time_tracking_db');
+    link('backup', 'users_db', 'queue', 'pg_dump всех баз');
+    [['auth', 'graph'], ['call_schedule', 'graph'], ['file_manager', 'graph'], ['todos', 'graph'], ['gateway', 'openai'], ['attendance', 'hikvision'],
+    ['gateway', 'hikvision'], ['correspondence', 'smtp'], ['expenses', 'smtp'], ['legal_hub', 'smtp'], ['time_tracking', 'smtp'], ['vacation', 'smtp'],
+    ['expenses', 'cbu'], ['time_tracking', 'cbu'], ['kosta_daily', 'webpush'], ['chat_api', 'webpush']].forEach(([a, b]) => link(a, b, 'ext', ''));
+    link('webpush', 'sw', 'ws', 'push');
+
+    const byId = new Map(N.map((n) => [n.id, n]));
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const el = (tag, attrs = {}, parent) => {
+      const node = document.createElementNS(svgNS, tag);
+      for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+      if (parent) parent.appendChild(node);
+      return node;
+    };
+
+    const zonesG = document.getElementById('zones');
+    ZONES.forEach((z) => {
+      const g = el('g', { class: 'zone' }, zonesG);
+      el('rect', { x: z.x, y: z.y, width: z.w, height: z.h, rx: 18 }, g);
+      el('text', { x: z.x + 18, y: z.y + 26 }, g).textContent = z.title;
+    });
+
+    function anchor(n, other) {
+      const cx = n.x + n.w / 2, cy = n.y + n.h / 2;
+      const ox = other.x + other.w / 2, oy = other.y + other.h / 2;
+      if (Math.abs(ox - cx) > (n.w + other.w) / 2 - 10)
+        return { x: ox > cx ? n.x + n.w : n.x, y: cy, dir: ox > cx ? 1 : -1, horiz: true };
+      return { x: cx, y: oy > cy ? n.y + n.h : n.y, dir: oy > cy ? 1 : -1, horiz: false };
+    }
+    function pathOf(a, b, offset) {
+      const p = anchor(a, b), q = anchor(b, a);
+      const k = Math.max(40, Math.abs(q.x - p.x) * 0.45);
+      const off = offset * 7;
+      if (p.horiz && q.horiz)
+        return `M${p.x},${p.y + off} C${p.x + k * p.dir},${p.y + off} ${q.x + k * q.dir},${q.y + off} ${q.x},${q.y + off}`;
+      const kv = Math.max(40, Math.abs(q.y - p.y) * 0.45);
+      return `M${p.x + off},${p.y} C${p.x + off},${p.y + kv * p.dir} ${q.x + off},${q.y + kv * q.dir} ${q.x + off},${q.y}`;
+    }
+
+    const edgesG = document.getElementById('edges');
+    const packetsG = document.getElementById('packets');
+    const pairCount = new Map();
+    E.forEach((e, i) => {
+      const a = byId.get(e.from), b = byId.get(e.to);
+      if (!a || !b) return;
+      const key = [e.from, e.to].sort().join('|');
+      const n = pairCount.get(key) ?? 0;
+      pairCount.set(key, n + 1);
+      e.d = pathOf(a, b, n === 0 ? 0 : (n % 2 ? 1 : -1) * Math.ceil(n / 2));
+      e.el = el('path', { d: e.d, class: 'edge flow', stroke: KINDS[e.kind].color, id: `e${i}` }, edgesG);
+      e.el.style.animationDuration = `${1.2 + (i % 7) * 0.25}s`;
+      e.packet = el('circle', { r: 3.2, fill: KINDS[e.kind].color, class: 'packet' }, packetsG);
+      const mo = el('animateMotion', { dur: `${2.4 + (i % 9) * 0.45}s`, repeatCount: 'indefinite', begin: `-${(i % 11) * 0.3}s` }, e.packet);
+      el('mpath', { href: `#e${i}` }, mo);
+    });
+
+    const nodesG = document.getElementById('nodes');
+    N.forEach((n) => {
+      const g = el('g', { class: `node ${n.cls ?? ''}`, transform: `translate(${n.x},${n.y})`, tabindex: 0, role: 'button', 'aria-label': n.title }, nodesG);
+      el('rect', { class: 'card', width: n.w, height: n.h, stroke: n.color }, g);
+      el('rect', { x: 0, y: 10, width: 3, height: n.h - 20, rx: 1.5, fill: n.color, class: 'dot' }, g);
+      el('circle', { cx: n.w - 14, cy: 14, r: 3.5, fill: n.color, class: 'dot' }, g);
+      el('text', { class: 'title', x: 16, y: n.h > 56 ? 26 : 22 }, g).textContent = n.title;
+      const sub = el('text', { class: 'sub', x: 16, y: n.h > 56 ? 45 : 38 }, g);
+      const max = Math.floor((n.w - 30) / 6.4);
+      sub.textContent = n.sub.length > max ? n.sub.slice(0, max - 1) + '…' : n.sub;
+      if (n.sub.length > max) el('title', {}, g).textContent = n.sub;
+      if (n.tag) {
+        const tw = n.tag.length * 6.6 + 10;
+        el('rect', { x: n.w - tw - 24, y: 6, width: tw, height: 16, rx: 8, fill: 'rgba(255,255,255,0.05)', stroke: n.color, 'stroke-opacity': .5 }, g);
+        const t = el('text', { class: 'tag', x: n.w - 24 - tw / 2, y: 18, 'text-anchor': 'middle', fill: n.color }, g);
+        t.textContent = n.tag;
+      }
+      n.el = g;
+      g.addEventListener('click', (ev) => { ev.stopPropagation(); select(n.id); });
+      g.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); select(n.id); } });
+      g.addEventListener('mouseenter', () => hoverNode(n.id));
+      g.addEventListener('mouseleave', () => hoverNode(null));
+    });
+
+    // KPIs
+    const services = SVC.length, pgCount = PG.length, extCount = EXT.length;
+    const kpis = [
+      ['Микросервисов', services, 'var(--internal)'],
+      ['Баз PostgreSQL', pgCount, 'var(--db)'],
+      ['Внешних интеграций', extCount, 'var(--ext)'],
+      ['Связей на схеме', E.length, 'var(--rest)'],
+    ];
+    document.getElementById('kpis').innerHTML = kpis.map(([l, v, c]) => `<div class="kpi"><small>${l}</small><b>${v}</b><i style="color:${c};background:${c}"></i></div>`).join('');
+
+    // filters
+    const enabled = new Set(Object.keys(KINDS));
+    const chips = document.getElementById('chips');
+    Object.entries(KINDS).forEach(([k, v]) => {
+      const b = document.createElement('button');
+      b.className = 'chip'; b.type = 'button'; b.setAttribute('aria-pressed', 'true');
+      b.innerHTML = `<i style="color:${v.color}"></i>${v.label} <span style="color:var(--muted)">${E.filter((e) => e.kind === k).length}</span>`;
+      b.addEventListener('click', () => {
+        enabled.has(k) ? enabled.delete(k) : enabled.add(k);
+        b.setAttribute('aria-pressed', String(enabled.has(k)));
+        paint();
+      });
+      chips.appendChild(b);
+    });
+
+    let selected = null, hovered = null, query = '';
+    function neighbours(id) {
+      const ids = new Set([id]);
+      E.forEach((e) => { if (enabled.has(e.kind) && (e.from === id || e.to === id)) { ids.add(e.from); ids.add(e.to); } });
+      return ids;
+    }
+    function paint() {
+      const focus = hovered ?? selected;
+      const near = focus ? neighbours(focus) : null;
+      const q = query.trim().toLowerCase();
+      const match = (n) => !q || `${n.title} ${n.sub} ${n.id}`.toLowerCase().includes(q);
+      N.forEach((n) => {
+        n.el.classList.toggle('sel', n.id === selected);
+        n.el.classList.toggle('dim', Boolean((near && !near.has(n.id)) || (q && !match(n))));
+      });
+      E.forEach((e) => {
+        if (!e.el) return;
+        const on = enabled.has(e.kind);
+        const hot = Boolean(focus && (e.from === focus || e.to === focus));
+        e.el.style.display = on ? '' : 'none';
+        e.packet.style.display = on && animOn ? '' : 'none';
+        e.el.classList.toggle('hot', hot);
+        e.el.classList.toggle('dim', Boolean(focus && !hot) || Boolean(q && !(match(byId.get(e.from)) || match(byId.get(e.to)))));
+        e.packet.classList.toggle('dim', Boolean(focus && !hot));
+      });
+    }
+
+    const info = document.getElementById('info');
+    function select(id) {
+      selected = id;
+      paint();
+      if (!id) { info.classList.remove('open'); return; }
+      const n = byId.get(id);
+      const rel = E.filter((e) => e.from === id || e.to === id);
+      const zone = ZONES.find((z) => z.id === n.zone)?.title ?? '';
+      const meta = n.meta ?? {};
+      info.innerHTML = `
+    <button class="close" aria-label="Закрыть">×</button>
+    <h2>${n.title}</h2>
+    <div class="kind">${zone} · ${n.sub}</div>
+    <p>${n.desc ?? ''}</p>
+    ${Object.keys(meta).length ? `<dl>${Object.entries(meta).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>` : ''}
+    <h3>Связи · ${rel.length}</h3>
+    <ul>${rel.map((e) => {
+        const other = byId.get(e.from === id ? e.to : e.from);
+        const arrow = e.from === id ? '→' : '←';
+        return `<li><button data-go="${other.id}"><i style="background:${KINDS[e.kind].color}"></i>${arrow} ${other.title}<em>${e.label || KINDS[e.kind].label}</em></button></li>`;
+      }).join('')}</ul>`;
+      info.classList.add('open');
+      info.querySelector('.close').addEventListener('click', () => select(null));
+      info.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { focusOn(b.dataset.go); select(b.dataset.go); }));
+    }
+
+    const tip = document.getElementById('tip');
+    function hoverNode(id) {
+      hovered = id;
+      paint();
+      if (!id) { tip.style.display = 'none'; return; }
+      const n = byId.get(id);
+      const r = n.el.getBoundingClientRect(), s = stage.getBoundingClientRect();
+      const count = E.filter((e) => enabled.has(e.kind) && (e.from === id || e.to === id)).length;
+      tip.textContent = `${n.title} · связей: ${count}`;
+      tip.style.left = `${r.left - s.left + r.width / 2}px`;
+      tip.style.top = `${r.top - s.top}px`;
+      tip.style.display = 'block';
+    }
+
+    // pan & zoom
+    const svg = document.getElementById('map');
+    const world = document.getElementById('world');
+    const stage = document.getElementById('stage');
+    let view = { x: 0, y: 0, k: 1 };
+    const apply = () => world.setAttribute('transform', `translate(${view.x},${view.y}) scale(${view.k})`);
+    function fit() {
+      const r = stage.getBoundingClientRect();
+      const bw = 1900, bh = 1150;
+      view.k = Math.min(r.width / bw, r.height / bh) * 0.96;
+      view.x = (r.width - bw * view.k) / 2;
+      view.y = (r.height - bh * view.k) / 2 + 10;
+      apply();
+    }
+    function zoomAt(f, cx, cy) {
+      const k = Math.min(3, Math.max(0.25, view.k * f));
+      view.x = cx - (cx - view.x) * (k / view.k);
+      view.y = cy - (cy - view.y) * (k / view.k);
+      view.k = k;
+      apply();
+    }
+    function focusOn(id) {
+      const n = byId.get(id), r = stage.getBoundingClientRect();
+      view.k = Math.max(view.k, 1);
+      view.x = r.width / 2 - (n.x + n.w / 2) * view.k;
+      view.y = r.height / 2 - (n.y + n.h / 2) * view.k;
+      apply();
+    }
+    svg.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      const r = svg.getBoundingClientRect();
+      zoomAt(ev.deltaY < 0 ? 1.12 : 1 / 1.12, ev.clientX - r.left, ev.clientY - r.top);
+    }, { passive: false });
+    let drag = null;
+    svg.addEventListener('pointerdown', (ev) => {
+      if (ev.target.closest('.node')) return;
+      drag = { x: ev.clientX, y: ev.clientY, vx: view.x, vy: view.y, moved: false };
+      svg.setPointerCapture(ev.pointerId);
+      svg.classList.add('dragging');
+    });
+    svg.addEventListener('pointermove', (ev) => {
+      if (!drag) return;
+      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+      view.x = drag.vx + dx; view.y = drag.vy + dy; apply();
+    });
+    svg.addEventListener('pointerup', () => {
+      if (drag && !drag.moved) select(null);
+      drag = null; svg.classList.remove('dragging');
+    });
+    document.getElementById('zin').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(1.25, r.width / 2, r.height / 2); });
+    document.getElementById('zout').addEventListener('click', () => { const r = stage.getBoundingClientRect(); zoomAt(0.8, r.width / 2, r.height / 2); });
+    document.getElementById('fit').addEventListener('click', fit);
+    let animOn = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const animBtn = document.getElementById('anim');
+    const syncAnim = () => {
+      animBtn.textContent = `Пакеты: ${animOn ? 'вкл' : 'выкл'}`;
+      animBtn.setAttribute('aria-pressed', String(animOn));
+      document.querySelectorAll('.edge').forEach((p) => p.classList.toggle('flow', animOn));
+      paint();
+    };
+    animBtn.addEventListener('click', () => { animOn = !animOn; syncAnim(); });
+    document.getElementById('q').addEventListener('input', (ev) => {
+      query = ev.target.value;
+      paint();
+      const hit = query.trim() && N.find((n) => `${n.title} ${n.sub} ${n.id}`.toLowerCase().includes(query.trim().toLowerCase()));
+      if (hit) focusOn(hit.id);
+    });
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { select(null); document.getElementById('q').value = ''; query = ''; paint(); }
+    });
+    window.addEventListener('resize', fit);
+    fit();
+    syncAnim();
+  </script>
+</body>
+
+</html>

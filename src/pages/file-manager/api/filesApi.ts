@@ -444,6 +444,27 @@ export type StatsResponse = {
     activeMatters: Array<{ matterId: string; name: string; events: number }>;
     topDownloaders: Array<{ userId: number; name: string; downloads: number }>;
     recentDenied: AuditRow[];
+    uniqueBytes?: number;
+    disk?: {
+        totalBytes: number;
+        usedBytes: number;
+        freeBytes: number;
+        reserveBytes: number;
+        usedPercent: number;
+        level: 'ok' | 'warning' | 'critical';
+        warnPercent: number;
+        criticalPercent: number;
+    };
+    tree?: {
+        root: string;
+        matters: number;
+        files: number;
+        pending: number;
+        errors: number;
+        lastError: string;
+        lastSyncAt: string | null;
+        lastFullSyncAt: string | null;
+    };
 };
 
 export class FilesApiError extends Error {
@@ -622,6 +643,7 @@ export const filesApi = {
     audit: (params: { matterId?: string; userId?: number; action?: string; q?: string; limit?: number; offset?: number }) =>
         request<{ items: AuditRow[]; total: number }>(`/audit${query(params)}`),
     stats: () => request<StatsResponse>('/stats'),
+    rebuildTree: () => request<{ matters: number; files: number }>('/stats/tree/rebuild', { method: 'POST' }),
     mailRules: () => request<MailRulesResponse>('/mail/rules'),
     createMailRule: (body: { match: string; subject?: string; matterId: string; folderId?: string | null; scope: 'personal' | 'shared' }) =>
         request<{ rule: MailRule }>('/mail/rules', json('POST', body)),

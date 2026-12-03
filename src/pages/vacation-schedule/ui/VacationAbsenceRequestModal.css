@@ -439,3 +439,40 @@ body[data-theme='dark'] .vac-req-modal__rule {
 body[data-theme='dark'] .vac-req-modal__cat--on {
   background: color-mix(in srgb, var(--app-accent, #4f46e5) 14%, var(--app-surface, #0f172a));
 }
+
+.vac-req-modal__who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.vac-req-modal__who-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 10px;
+  background: var(--app-surface, #fff);
+  color: var(--app-text, #0f172a);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vac-req-modal__who-opt.is-on {
+  border-color: var(--app-accent-border, var(--app-accent, #4f46e5));
+  background: var(--app-accent-light-bg, rgba(79, 70, 229, 0.08));
+  color: var(--app-accent, #4f46e5);
+}
+
+.vac-req-modal__who-opt input {
+  accent-color: var(--app-accent, #4f46e5);
+}
+
+body[data-theme='dark'] .vac-req-modal__who-opt {
+  background: var(--app-surface, #1e293b);
+  border-color: var(--app-border, #334155);
+  color: var(--app-text, #e2e8f0);
+}

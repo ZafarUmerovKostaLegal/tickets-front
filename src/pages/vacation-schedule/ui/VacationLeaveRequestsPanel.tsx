@@ -8,6 +8,7 @@ import {
     type VacationLeaveRequestStatus,
 } from '@entities/vacation';
 import { useCurrentUser } from '@shared/hooks';
+import { canEditVacationSchedule } from '../model/vacationScheduleAccess';
 import { SearchableSelect } from '@shared/ui';
 import {
     EMPTY_LEAVE_FILTERS,
@@ -227,6 +228,10 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
 
     const isMine = mode === 'mine';
     const isAll = mode === 'all';
+    const managesSchedule = canEditVacationSchedule(user);
+    /** The employee, or — for a request filed for staff without an account — its filer or a schedule manager. */
+    const actsAsAuthor = useCallback((req: VacationLeaveRequestApi) => req.employee_user_id === user?.id
+        || (req.filed_by_user_id != null && (req.filed_by_user_id === user?.id || managesSchedule)), [user?.id, managesSchedule]);
     const isPartner = canDecideVacationLeaveRequests(user);
     const canActAsDecider = mode === 'to_decide' || mode === 'all';
     const calendarActions = useMemo(() => {
@@ -235,11 +240,11 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
         return leaveRequestAvailableActions(calendarRequest, {
             userId: user?.id,
             userEmail: user?.email,
-            isAuthor: calendarRequest.employee_user_id === user?.id,
+            isAuthor: actsAsAuthor(calendarRequest),
             canActAsDecider,
             isPartner,
         });
-    }, [calendarRequest, canActAsDecider, isPartner, user?.email, user?.id]);
+    }, [calendarRequest, canActAsDecider, isPartner, user?.email, user?.id, actsAsAuthor]);
 
     return (
         <div className="vac-lr-panel">
@@ -346,16 +351,18 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
                         const statusLabel = leaveStatusLabel(req.status, req);
                         const kindLabel = leaveKindLabel(req.kind, kinds);
                         const range = formatRuRange(req.date_from, req.date_to);
-                        const personLabel = isMine
+                        const filedForOther = req.filed_by_user_id != null && req.employee_user_id !== user?.id;
+                        const showPartner = isMine && !filedForOther;
+                        const personLabel = showPartner
                             ? (req.partner_full_name || req.partner_email || `#${req.partner_user_id}`)
                             : (req.employee_full_name || req.employee_email || `#${req.employee_user_id}`);
-                        const personRole = isMine ? 'Согласующий' : 'Сотрудник';
-                        const personPosition = !isMine ? req.employee_position : null;
+                        const personRole = showPartner ? 'Согласующий' : filedForOther ? 'Сотрудник без учётной записи' : 'Сотрудник';
+                        const personPosition = !showPartner ? req.employee_position : null;
                         const waitingFor = leaveApprovalWaitingFor(req);
                         const cardActions = leaveRequestAvailableActions(req, {
                             userId: user?.id,
                             userEmail: user?.email,
-                            isAuthor: req.employee_user_id === user?.id,
+                            isAuthor: actsAsAuthor(req),
                             canActAsDecider,
                             isPartner,
                         });
@@ -398,7 +405,10 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
 
                                     <div className="vac-lr-card__meta">
                                         <span>Отправлено {formatTimestampShort(req.created_at)}</span>
-                                        {!isMine ? (
+                                        {req.filed_by_name ? (
+                                            <span className="vac-lr-card__filed">Подал(а) за сотрудника: {req.filed_by_name}</span>
+                                        ) : null}
+                                        {!showPartner ? (
                                             <span>Курирующий: {req.partner_full_name || req.partner_email || `#${req.partner_user_id}`}</span>
                                         ) : null}
                                         {waitingFor ? (
