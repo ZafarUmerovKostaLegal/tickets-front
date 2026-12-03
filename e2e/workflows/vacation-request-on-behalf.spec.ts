@@ -43,6 +43,11 @@ test.describe('@e2e Отпуска: заявка за сотрудника бе�
             await dialog.getByText('За сотрудника без учётной записи').click();
             await expect(dialog.getByText('Ежегодный отпуск ·')).toHaveCount(0);  // the filer's own balance is hidden
             await dialog.getByRole('button', { name: 'Выберите сотрудника…' }).click();
+            await expect(page.getByRole('option', { name: 'Rustam Driver (Водитель)' })).toBeVisible();
+            await dialog.locator('.vac-req-modal__body').evaluate((el) => { el.scrollTop = el.scrollHeight; });
+            await expect(page.getByRole('option', { name: 'Rustam Driver (Водитель)' })).toHaveCount(0);  // the list does not float away from its field
+            await dialog.locator('.vac-req-modal__body').evaluate((el) => { el.scrollTop = 0; });
+            await dialog.getByRole('button', { name: 'Выберите сотрудника…' }).click();
             await expect(page.getByRole('option', { name: /Anna Lawyer/ })).toHaveCount(0);
             await page.getByRole('option', { name: 'Rustam Driver (Водитель)' }).click();
 

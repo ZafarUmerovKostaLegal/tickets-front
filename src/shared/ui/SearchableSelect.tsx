@@ -230,12 +230,28 @@ function SearchableSelectInner<T>({
                 ? { ...box, maxH: Math.min(box.maxH, portalMaxHeight) }
                 : box);
         };
+        // A scroll inside a modal body can carry the field out of sight while the fixed list stays on screen:
+        // close the list once its field leaves the visible part of the scrolled container.
+        const onScroll = (event: Event) => {
+            const target = event.target;
+            const anchor = wrapRef.current;
+            if (anchor && target instanceof Element && target !== document.documentElement
+                && !dropdownRef.current?.contains(target) && target.contains(anchor)) {
+                const area = target.getBoundingClientRect();
+                const field = anchor.getBoundingClientRect();
+                if (field.bottom <= area.top || field.top >= area.bottom) {
+                    setOpen(false);
+                    return;
+                }
+            }
+            update();
+        };
         update();
         window.addEventListener('resize', update);
-        window.addEventListener('scroll', update, true);
+        window.addEventListener('scroll', onScroll, true);
         return () => {
             window.removeEventListener('resize', update);
-            window.removeEventListener('scroll', update, true);
+            window.removeEventListener('scroll', onScroll, true);
         };
     }, [open, portalDropdown, portalMinWidth, portalMaxHeight]);
 
