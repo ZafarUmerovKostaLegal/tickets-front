@@ -55,7 +55,7 @@ function typedBlob(blob: Blob, name: string): Blob {
     const type = ext === 'pdf'
         ? 'application/pdf'
         : IMAGE_EXT.has(ext)
-            ? `image/${ext === 'jpg' ? 'jpeg' : ext}`
+            ? `image/${ext === 'jpg' ? 'jpeg' : ext === 'svg' ? 'svg+xml' : ext}`
             : TEXT_EXT.has(ext)
                 ? 'text/plain'
                 : '';

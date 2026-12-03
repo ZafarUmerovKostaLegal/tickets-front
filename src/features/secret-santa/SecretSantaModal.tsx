@@ -385,6 +385,8 @@ function AdminTab({ onChanged }: { onChanged: () => void }) {
     }, [apply, t]);
 
     const drawn = state?.game?.status === 'drawn';
+    const locked = useMemo(() => new Set(drawn ? state?.participants.map((p) => p.userId) : []), [drawn, state]);
+    const added = drawn ? [...picked.keys()].filter((id) => !locked.has(id)).length : 0;
     const needle = query.trim().toLowerCase();
     const shownUsers = useMemo(() => users
         .filter((row) => !needle || userName(row).toLowerCase().includes(needle) || row.email.toLowerCase().includes(needle))
@@ -406,8 +408,14 @@ function AdminTab({ onChanged }: { onChanged: () => void }) {
         }
     };
     const participants = (): SantaParticipant[] => [...picked.entries()].map(([userId, name]) => ({ userId, name }));
-    const save = () => run(() => saveSantaGame({ title, budget, exchangeOn, participants: participants() }), t('homeHub.santaSaved'));
+    const save = async () => {
+        if (added > 0 && !(await showConfirm({ message: t('homeHub.santaAddConfirm').replace('{count}', String(added)) })))
+            return;
+        await run(() => saveSantaGame({ title, budget, exchangeOn, participants: participants() }), t(added > 0 ? 'homeHub.santaAdded' : 'homeHub.santaSaved'));
+    };
     const toggle = (row: SantaUser) => setPicked((current) => {
+        if (locked.has(row.id))
+            return current;
         const next = new Map(current);
         if (next.has(row.id))
             next.delete(row.id);
@@ -463,10 +471,10 @@ function AdminTab({ onChanged }: { onChanged: () => void }) {
                     onChange={(e) => setQuery(e.target.value)}
                 />
                 <ul className="santa__people-list">
-                    {(drawn ? shownUsers.filter((row) => picked.has(row.id)) : shownUsers).map((row) => (
-                        <li key={row.id}>
+                    {(drawn ? [...shownUsers.filter((row) => locked.has(row.id)), ...shownUsers.filter((row) => !locked.has(row.id))] : shownUsers).map((row) => (
+                        <li key={row.id} className={drawn && !locked.has(row.id) && picked.has(row.id) ? 'is-new' : undefined}>
                             <label>
-                                <input type="checkbox" checked={picked.has(row.id)} disabled={drawn} onChange={() => toggle(row)} />
+                                <input type="checkbox" checked={picked.has(row.id)} disabled={locked.has(row.id)} onChange={() => toggle(row)} />
                                 <span>{userName(row)}</span>
                                 {row.position ? <em>{row.position}</em> : null}
                             </label>

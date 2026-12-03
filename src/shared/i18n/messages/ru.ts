@@ -86,7 +86,9 @@ export const ruMessages: Messages = {
         santaStatusDraft: 'Жеребьёвка не проведена',
         santaStatusDrawn: 'Жеребьёвка проведена · узнали {revealed} из {total}',
         santaMinPeople: 'Нужно минимум 3 участника',
-        santaLocked: 'После жеребьёвки состав участников не меняется — сначала сбросьте её.',
+        santaLocked: 'Жеребьёвка проведена: текущих участников убрать нельзя, но можно добавить новых — отметьте их и сохраните.',
+        santaAddConfirm: 'Добавить в игру: {count}? Новые игроки встанут в общий круг, пары тех, кто уже узнал получателя, не изменятся.',
+        santaAdded: 'Игроки добавлены',
         greeting: {
             morning: 'Доброе утро',
             afternoon: 'Доброго дня',
@@ -1489,6 +1491,8 @@ export type Messages = {
         santaStatusDrawn: string;
         santaMinPeople: string;
         santaLocked: string;
+        santaAddConfirm: string;
+        santaAdded: string;
         greeting: Record<'morning' | 'afternoon' | 'evening', string>;
         sections: Record<'daily' | 'finance' | 'team', string>;
     };

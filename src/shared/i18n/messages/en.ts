@@ -86,7 +86,9 @@ export const enMessages = {
         santaStatusDraft: 'The draw has not happened yet',
         santaStatusDrawn: 'Draw done · {revealed} of {total} revealed',
         santaMinPeople: 'At least 3 participants are needed',
-        santaLocked: 'After the draw the list cannot change — reset the draw first.',
+        santaLocked: 'The draw is done: current players cannot be removed, but you can add new ones — tick them and save.',
+        santaAddConfirm: 'Add to the game: {count}? New players join the circle; pairs already revealed stay the same.',
+        santaAdded: 'Players added',
         greeting: {
             morning: 'Good morning',
             afternoon: 'Good afternoon',

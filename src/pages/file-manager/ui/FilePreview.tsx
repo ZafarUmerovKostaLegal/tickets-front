@@ -130,7 +130,28 @@ function PdfPreview({ source }: { source: PreviewSource }) {
     return <iframe className="fm-pv fm-pv--pdf" src={`${url}#${source.noDownload ? 'toolbar=0&navpanes=0&' : ''}view=FitH`} title={source.name} />;
 }
 
+/** The server sends SVG as plain text (it could run scripts as a page); inside <img> an SVG never runs scripts. */
+function SvgPreview({ source }: { source: PreviewSource }) {
+    const { data: blob, error } = useAsync(source.blob, [source.key]);
+    const url = useMemo(() => (blob ? URL.createObjectURL(new Blob([blob], { type: 'image/svg+xml' })) : ''), [blob]);
+    useEffect(() => () => {
+        if (url)
+            URL.revokeObjectURL(url);
+    }, [url]);
+    if (error)
+        return <Note>{error}</Note>;
+    if (!url)
+        return <Loading />;
+    return <div className="fm-pv fm-pv--image"><img src={url} alt={source.name} /></div>;
+}
+
 function MediaPreview({ source, kind }: { source: PreviewSource; kind: 'pdf' | 'image' | 'video' | 'audio' }) {
+    if (kind === 'image' && /\.svgz?$/i.test(source.name))
+        return <SvgPreview source={source} />;
+    return <LinkedMediaPreview source={source} kind={kind} />;
+}
+
+function LinkedMediaPreview({ source, kind }: { source: PreviewSource; kind: 'pdf' | 'image' | 'video' | 'audio' }) {
     const { tr } = useFm();
     const { data: url, error } = useAsync(() => (kind === 'pdf' ? Promise.resolve('') : source.link({ inline: true })), [source.key]);
     if (kind === 'pdf')
@@ -324,56 +345,56 @@ function EmailView({ source }: { source: PreviewSource }) {
             </dl>
             {data.attachments.length ? (
                 <>
-                <ul className="fm-att">
-                    {data.attachments.map((item) => {
-                        const saved = savedNow[item.index] ?? item.saved ?? null;
-                        const ext = (/\.([a-z0-9]{1,5})$/i.exec(item.name)?.[1] ?? 'file').toLowerCase();
-                        const busy = saving === item.index;
-                        return (
-                            <li key={item.index} className={`fm-att__card${saved ? ' is-saved' : ''}`}>
-                                <span className={`fm-att__ext fm-att__ext--${ext}`} aria-hidden>{ext.slice(0, 4)}</span>
-                                <span className="fm-att__main">
-                                    <strong title={item.name}>{item.name}</strong>
-                                    <small>
-                                        {saved ? (
-                                            <span title={tr('preview.attachmentSavedTitle', { folder: saved.folderPath || tr('preview.matterRoot'), name: saved.savedBy || '—' })}>
-                                                <Icon name="check" />{saved.folderPath || tr('preview.matterRoot')}{saved.savedBy ? ` · ${saved.savedBy}` : ''}
-                                            </span>
-                                        ) : formatBytes(item.size, locale)}
-                                    </small>
-                                </span>
-                                {saved ? (
-                                    <button type="button" className="fm-att__btn is-open" disabled={!source.openSaved} onClick={() => source.openSaved?.(saved)}>
-                                        <Icon name={saved.visible ? 'eye' : 'folderOpen'} />
-                                        <span>{saved.visible ? tr('preview.attachmentOpen') : tr('preview.attachmentOpenFolder')}</span>
-                                    </button>
-                                ) : source.saveAttachment ? (
-                                    <button type="button" className={`fm-att__btn is-save${picking === item.index ? ' is-active' : ''}`} disabled={saving !== null}
-                                        title={tr('preview.attachmentSaveTitle')} aria-expanded={picking === item.index}
-                                        onClick={() => setPicking((prev) => (prev === item.index ? null : item.index))}>
-                                        <Icon name={busy ? 'clock' : 'upload'} />
-                                        <span>{busy ? tr('preview.attachmentSaving') : tr('preview.attachmentSave')}</span>
-                                    </button>
-                                ) : source.noDownload ? null : (
-                                    <button type="button" className="fm-att__btn" aria-label={tr('preview.download')} title={tr('preview.download')}
-                                        onClick={() => void source.emailAttachment?.(item.index).then((blob) => saveBlob(blob, item.name))}>
-                                        <Icon name="download" />
-                                    </button>
-                                )}
-                                {picking === item.index && !saved && source.attachmentFolders ? (
-                                    <AttachmentFolderPicker
-                                        load={source.attachmentFolders}
-                                        initialFolderId={source.attachmentDefaultFolderId ?? null}
-                                        busy={busy}
-                                        onCancel={() => setPicking(null)}
-                                        onSave={(folderId) => void saveOne(item.index, folderId)}
-                                    />
-                                ) : null}
-                            </li>
-                        );
-                    })}
-                </ul>
-                {saveError ? <p className="fm-pv__save-error">{saveError}</p> : null}
+                    <ul className="fm-att">
+                        {data.attachments.map((item) => {
+                            const saved = savedNow[item.index] ?? item.saved ?? null;
+                            const ext = (/\.([a-z0-9]{1,5})$/i.exec(item.name)?.[1] ?? 'file').toLowerCase();
+                            const busy = saving === item.index;
+                            return (
+                                <li key={item.index} className={`fm-att__card${saved ? ' is-saved' : ''}`}>
+                                    <span className={`fm-att__ext fm-att__ext--${ext}`} aria-hidden>{ext.slice(0, 4)}</span>
+                                    <span className="fm-att__main">
+                                        <strong title={item.name}>{item.name}</strong>
+                                        <small>
+                                            {saved ? (
+                                                <span title={tr('preview.attachmentSavedTitle', { folder: saved.folderPath || tr('preview.matterRoot'), name: saved.savedBy || '—' })}>
+                                                    <Icon name="check" />{saved.folderPath || tr('preview.matterRoot')}{saved.savedBy ? ` · ${saved.savedBy}` : ''}
+                                                </span>
+                                            ) : formatBytes(item.size, locale)}
+                                        </small>
+                                    </span>
+                                    {saved ? (
+                                        <button type="button" className="fm-att__btn is-open" disabled={!source.openSaved} onClick={() => source.openSaved?.(saved)}>
+                                            <Icon name={saved.visible ? 'eye' : 'folderOpen'} />
+                                            <span>{saved.visible ? tr('preview.attachmentOpen') : tr('preview.attachmentOpenFolder')}</span>
+                                        </button>
+                                    ) : source.saveAttachment ? (
+                                        <button type="button" className={`fm-att__btn is-save${picking === item.index ? ' is-active' : ''}`} disabled={saving !== null}
+                                            title={tr('preview.attachmentSaveTitle')} aria-expanded={picking === item.index}
+                                            onClick={() => setPicking((prev) => (prev === item.index ? null : item.index))}>
+                                            <Icon name={busy ? 'clock' : 'upload'} />
+                                            <span>{busy ? tr('preview.attachmentSaving') : tr('preview.attachmentSave')}</span>
+                                        </button>
+                                    ) : source.noDownload ? null : (
+                                        <button type="button" className="fm-att__btn" aria-label={tr('preview.download')} title={tr('preview.download')}
+                                            onClick={() => void source.emailAttachment?.(item.index).then((blob) => saveBlob(blob, item.name))}>
+                                            <Icon name="download" />
+                                        </button>
+                                    )}
+                                    {picking === item.index && !saved && source.attachmentFolders ? (
+                                        <AttachmentFolderPicker
+                                            load={source.attachmentFolders}
+                                            initialFolderId={source.attachmentDefaultFolderId ?? null}
+                                            busy={busy}
+                                            onCancel={() => setPicking(null)}
+                                            onSave={(folderId) => void saveOne(item.index, folderId)}
+                                        />
+                                    ) : null}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                    {saveError ? <p className="fm-pv__save-error">{saveError}</p> : null}
                 </>
             ) : null}
             {html && hasRemote && !remoteAllowed ? (
