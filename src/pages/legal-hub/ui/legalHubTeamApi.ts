@@ -86,7 +86,7 @@ let teamsCache: { at: number; value: Promise<HubTeams> } | null = null;
 export function fetchHubTeams(force = false): Promise<HubTeams> {
     if (!force && teamsCache && Date.now() - teamsCache.at < 60_000)
         return teamsCache.value;
-    const value = getJson<HubTeams>('/teams').catch((error: unknown) => {
+    const value = getJson<unknown>('/teams').then(normalizeHubTeams).catch((error: unknown) => {
         teamsCache = null;
         throw error;
     });
@@ -121,8 +121,46 @@ export function fetchProjectMap() {
     return getJson<{ stages: ProjectStage[]; projects: ProjectMapRow[] }>('/projects/map');
 }
 
-export function fetchTeamStats() {
-    return getJson<TeamStats>('/stats');
+export function normalizeHubTeams(raw: unknown): HubTeams {
+    const body = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof HubTeams, unknown>>;
+    const teams = (Array.isArray(body.teams) ? body.teams : [])
+        .filter((team): team is HubTeam => team != null && typeof team === 'object')
+        .map((team) => ({
+            ...team,
+            memberIds: Array.isArray(team.memberIds) ? team.memberIds : [],
+            members: Array.isArray(team.members) ? team.members : [],
+            temps: Array.isArray(team.temps) ? team.temps : [],
+        }));
+    return {
+        userId: typeof body.userId === 'number' ? body.userId : 0,
+        mates: Array.isArray(body.mates) ? body.mates.filter((id): id is number => typeof id === 'number') : [],
+        teams,
+    };
+}
+
+export async function fetchTeamStats(): Promise<TeamStats> {
+    return normalizeTeamStats(await getJson<unknown>('/stats'));
+}
+
+export function normalizeTeamStats(raw: unknown): TeamStats {
+    const body = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof TeamStats, unknown>>;
+    const totals = (body.totals && typeof body.totals === 'object' ? body.totals : {}) as Partial<TeamStats['totals']>;
+    const num = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
+    return {
+        totals: {
+            open: num(totals.open),
+            overdue: num(totals.overdue),
+            dueWeek: num(totals.dueWeek),
+            review: num(totals.review),
+            changes: num(totals.changes),
+            done30: num(totals.done30),
+            returned30: num(totals.returned30),
+        },
+        people: (Array.isArray(body.people) ? body.people : [])
+            .filter((row): row is TeamStats['people'][number] => row != null && typeof row === 'object')
+            .map((row) => ({ ...row, byStage: row.byStage && typeof row.byStage === 'object' ? row.byStage : {} })),
+        projects: (Array.isArray(body.projects) ? body.projects : []) as ProjectMapRow[],
+    };
 }
 
 export async function runTaskAction(taskId: string, action: TaskActionId, options: { comment?: string; userId?: number } = {}): Promise<{

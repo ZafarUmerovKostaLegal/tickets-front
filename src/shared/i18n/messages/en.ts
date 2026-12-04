@@ -500,6 +500,7 @@ export const enMessages = {
         myTasksInstructionsPh: 'What exactly needs to be done?',
         myTasksCancel: 'Cancel',
         myTasksCreate: 'Create task',
+        myTasksCreating: 'Creating…',
         myTasksTitleRequired: 'Enter a title.',
         myTasksProjectRequired: 'Choose a project.',
         myTasksDateRequired: 'Choose the client deadline.',

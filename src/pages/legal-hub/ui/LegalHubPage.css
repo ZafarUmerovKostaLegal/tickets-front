@@ -6274,6 +6274,54 @@ body[data-theme='dark'] .lh-tasks__route { color: #c4b5fd; }
   color: var(--app-surface);
 }
 
+.lh-my__dialog footer button[type='submit'] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.lh-my__dialog footer button:disabled {
+  cursor: default;
+}
+
+.lh-my__dialog footer button[type='button']:disabled {
+  opacity: 0.55;
+}
+
+.lh-my__dialog footer button.is-busy {
+  cursor: progress;
+  opacity: 0.9;
+}
+
+.lh-my__dialog.is-saving .lh-drawer__grid,
+.lh-my__dialog.is-saving .lh-drawer__field,
+.lh-my__dialog.is-saving .lh-my__switch {
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+.lh-my__spinner {
+  width: 0.85rem;
+  height: 0.85rem;
+  flex: none;
+  border: 2px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-top-color: currentColor;
+  border-radius: 999px;
+  animation: lh-my-spin 0.7s linear infinite;
+}
+
+@keyframes lh-my-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lh-my__spinner {
+    animation-duration: 1.6s;
+  }
+}
+
 .lh-my__error {
   margin: 0;
   color: var(--app-error);

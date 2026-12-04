@@ -320,7 +320,7 @@ export function DatePicker({ value, onChange, min, max, disabled = false, isDate
         if (!isDisabledDay(today))
             pick(today);
     };
-    const popover = (<div ref={popRef} id={gridId} className={`ttp-pop${portal ? ' ttp-pop--portal' : ''}`} role="dialog" aria-label="Календарь" style={portal && portalBox
+    const popover = open ? (<div ref={popRef} id={gridId} className={`ttp-pop${portal ? ' ttp-pop--portal' : ''}`} role="dialog" aria-label="Календарь" style={portal && portalBox
             ? { position: 'fixed', top: portalBox.top, left: portalBox.left, zIndex: portalZIndex }
             : undefined}>
       <div className="ttp-pop__head">
@@ -364,7 +364,7 @@ export function DatePicker({ value, onChange, min, max, disabled = false, isDate
           Сегодня
         </button>
       </div>
-    </div>);
+    </div>) : null;
     const ico = (<span className="ttp__ico" aria-hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="5" width="18" height="16" rx="2"/>

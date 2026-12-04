@@ -500,6 +500,7 @@ export const ruMessages: Messages = {
         myTasksInstructionsPh: 'Что именно нужно сделать?',
         myTasksCancel: 'Отмена',
         myTasksCreate: 'Создать задачу',
+        myTasksCreating: 'Создаём…',
         myTasksTitleRequired: 'Укажите название.',
         myTasksProjectRequired: 'Выберите проект.',
         myTasksDateRequired: 'Укажите срок клиента.',
@@ -1894,6 +1895,7 @@ export type Messages = {
         myTasksInstructionsPh: string;
         myTasksCancel: string;
         myTasksCreate: string;
+        myTasksCreating: string;
         myTasksTitleRequired: string;
         myTasksProjectRequired: string;
         myTasksDateRequired: string;

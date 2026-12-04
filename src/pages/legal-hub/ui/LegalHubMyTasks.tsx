@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useI18n } from '@shared/i18n';
@@ -353,7 +353,7 @@ export function LegalHubMyTasks({
     const [inner, setInner] = useState<MineTask[]>(() => mineFrom(source ?? HUB_TASKS));
     const tasks = tasksProp ?? inner;
     const setTasks = (updater: MineTask[] | ((current: MineTask[]) => MineTask[])) => {
-        const next = typeof updater === 'function' ? updater(tasks) : updater;
+        const next = typeof updater === 'function' ? updater(latest.current) : updater;
         if (onTasks)
             onTasks(next);
         else
@@ -387,7 +387,7 @@ export function LegalHubMyTasks({
     };
     const [hideEmpty, setHideEmptyState] = useState<boolean>(() => readStored<boolean>(HIDE_EMPTY_KEY, false));
     const setHideEmpty = (next: boolean) => {
-        flip.current = 'columns';
+        armFlip('columns');
         setHideEmptyState(next);
         writeStored(HIDE_EMPTY_KEY, next);
     };
@@ -408,14 +408,29 @@ export function LegalHubMyTasks({
     const filterScope = boardFilterScope(mode, scope);
     const columnsReady = useRef(false);
     const columnsTouched = useRef(false);
+    const savedColumns = useRef('');
+    const pendingColumns = useRef<(() => void) | null>(null);
     const filtersReady = useRef(false);
     const titleKey = `lh-board-title-${boardScope}`;
     const [boardTitle, setBoardTitle] = useState('');
     const [dragging, setDragging] = useState<string | null>(null);
+    const endDrag = useCallback(() => setDragging(null), []);
     const boardRef = useRef<HTMLDivElement>(null);
     const flip = useRef<null | 'cards' | 'columns'>(null);
     const cardBoxes = useRef(new Map<string, { left: number; top: number }>());
     const colBoxes = useRef(new Map<string, { left: number; top: number }>());
+    const armFlip = (kind: 'cards' | 'columns') => {
+        const board = boardRef.current;
+        flip.current = kind;
+        if (!board)
+            return;
+        const [selector, attr, store] = kind === 'columns'
+            ? ['[data-col]', 'data-col', colBoxes.current] as const
+            : ['[data-card]', 'data-card', cardBoxes.current] as const;
+        store.clear();
+        for (const [id, , box] of measureBoard(board, selector, attr))
+            store.set(id, box);
+    };
     const [composer, setComposer] = useState(false);
     const seenCreate = useRef(createSignal);
     useEffect(() => {
@@ -450,6 +465,7 @@ export function LegalHubMyTasks({
             if (remote && !columnsAreDefault(remote.columns)) {
                 const custom = remote.columns.custom;
                 const order = mergeColumnOrder(remote.columns.order, custom.map((column) => column.id));
+                savedColumns.current = JSON.stringify({ custom, order, collapsed: remote.columns.collapsed });
                 setCustomColumns(custom);
                 setColumnOrder(order);
                 setCollapsedState(remote.columns.collapsed);
@@ -458,11 +474,13 @@ export function LegalHubMyTasks({
                 writeStored(COLLAPSED_KEY, remote.columns.collapsed);
             }
             else if (remote && hasLocalColumnPrefs()) {
-                void saveLegalHubColumns({
+                const local = {
                     custom: localCustom,
                     order: readColumnOrder(localCustom.map((column) => column.id)),
                     collapsed: readStored<string[]>(COLLAPSED_KEY, ['done']),
-                });
+                };
+                if (!columnsAreDefault(local))
+                    void saveLegalHubColumns(local);
             }
             columnsReady.current = true;
         });
@@ -477,14 +495,20 @@ export function LegalHubMyTasks({
         writeStored(COLUMN_ORDER_KEY, columnOrder);
         writeStored(COLLAPSED_KEY, collapsed);
         const payload = { custom: customColumns, order: columnOrder, collapsed };
-        const handle = window.setTimeout(() => {
-            void saveLegalHubColumns(payload);
-        }, 400);
-        return () => {
-            window.clearTimeout(handle);
+        const json = JSON.stringify(payload);
+        if (json === savedColumns.current)
+            return undefined;
+        pendingColumns.current = () => {
+            pendingColumns.current = null;
+            if (savedColumns.current === json)
+                return;
+            savedColumns.current = json;
             void saveLegalHubColumns(payload);
         };
+        const handle = window.setTimeout(() => pendingColumns.current?.(), 400);
+        return () => window.clearTimeout(handle);
     }, [collapsed, columnOrder, customColumns]);
+    useEffect(() => () => pendingColumns.current?.(), []);
     useEffect(() => {
         let cancelled = false;
         filtersReady.current = false;
@@ -542,7 +566,8 @@ export function LegalHubMyTasks({
     const [showArchived, setShowArchived] = useState(false);
     const [cardMenu, setCardMenu] = useState<{ x: number; y: number; id: string } | null>(null);
     const moveHistory = useRef(new Map<string, string>());
-    const needle = query.trim().toLowerCase();
+    const deferredQuery = useDeferredValue(query);
+    const needle = deferredQuery.trim().toLowerCase();
     const openTask = tasks.find((task) => task.id === openId) ?? null;
 
     const scoped = useMemo(() => tasks.filter((task) => {
@@ -627,7 +652,7 @@ export function LegalHubMyTasks({
             setOpenId(id);
             return;
         }
-        flip.current = 'cards';
+        armFlip('cards');
         let changed = false;
         let before: MineTask | null = null;
         setTasks((current) => current.map((task) => {
@@ -710,7 +735,7 @@ export function LegalHubMyTasks({
     const reorderColumns = (from: string, to: string) => {
         if (from === to)
             return;
-        flip.current = 'columns';
+        armFlip('columns');
         columnsTouched.current = true;
         columnsReady.current = true;
         setColumnOrder((current) => {
@@ -733,7 +758,7 @@ export function LegalHubMyTasks({
         if (!name)
             return;
         const id = `c-${Date.now().toString(36)}`;
-        flip.current = 'columns';
+        armFlip('columns');
         setCustomColumns((current) => {
             const next = [...current, { id, title: name }];
             writeStored(CUSTOM_COLUMNS_KEY, next);
@@ -752,7 +777,7 @@ export function LegalHubMyTasks({
     };
 
     const removeColumn = (id: string) => {
-        flip.current = 'columns';
+        armFlip('columns');
         setCustomColumns((current) => {
             const next = current.filter((column) => column.id !== id);
             writeStored(CUSTOM_COLUMNS_KEY, next);
@@ -779,41 +804,28 @@ export function LegalHubMyTasks({
 
     useLayoutEffect(() => {
         const board = boardRef.current;
-        if (!board)
-            return;
         const kind = flip.current;
         flip.current = null;
-        const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const place = (node: HTMLElement) => {
-            const nodeBox = node.getBoundingClientRect();
-            const boardBox = board.getBoundingClientRect();
-            return {
-                left: nodeBox.left - boardBox.left + board.scrollLeft,
-                top: nodeBox.top - boardBox.top + board.scrollTop,
-            };
-        };
-        const sync = (selector: string, attr: string, store: Map<string, { left: number; top: number }>, animate: boolean) => {
-            board.querySelectorAll<HTMLElement>(selector).forEach((node) => {
-                const id = node.getAttribute(attr);
-                if (!id)
-                    return;
-                const next = place(node);
-                const prev = store.get(id);
-                if (animate && motion && prev) {
-                    const dx = prev.left - next.left;
-                    const dy = prev.top - next.top;
-                    if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-                        node.animate(
-                            [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
-                            { duration: animate && attr === 'data-col' ? 320 : 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
-                        );
-                    }
-                }
-                store.set(id, next);
-            });
-        };
-        sync('[data-col]', 'data-col', colBoxes.current, kind === 'columns');
-        sync('[data-card]', 'data-card', cardBoxes.current, kind === 'cards');
+        if (!board || kind == null || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+            return;
+        const [selector, attr, store] = kind === 'columns'
+            ? ['[data-col]', 'data-col', colBoxes.current] as const
+            : ['[data-card]', 'data-card', cardBoxes.current] as const;
+        const next = measureBoard(board, selector, attr);
+        for (const [id, node, box] of next) {
+            const prev = store.get(id);
+            if (!prev)
+                continue;
+            const dx = prev.left - box.left;
+            const dy = prev.top - box.top;
+            if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+                node.animate(
+                    [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+                    { duration: kind === 'columns' ? 320 : 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+                );
+            }
+        }
+        store.clear();
     });
 
     useEffect(() => {
@@ -1000,7 +1012,7 @@ export function LegalHubMyTasks({
                     <h1 title={shownTitle}>{shownTitle}</h1>
                     {headingNote?.trim() ? <span className="lh-bt__client">{headingNote.trim()}</span> : null}
                     <span className="lh-bt__meta" hidden={loading && tasks.length === 0}>
-                        {t(taskCountKey(visible.filter((task) => !task.done).length)).replace('{count}', String(visible.filter((task) => !task.done).length))}
+                        {t(taskCountKey(visible.length)).replace('{count}', String(visible.length))}
                         {lateCount > 0 ? <em>{t('legalHub.boardLate').replace('{count}', String(lateCount))}</em> : null}
                     </span>
                 </div>
@@ -1049,7 +1061,7 @@ export function LegalHubMyTasks({
                                         type="button"
                                         className="lh-bt__reset"
                                         onClick={() => {
-                                            flip.current = 'columns';
+                                            armFlip('columns');
                                             columnsTouched.current = true;
                                             setColumnOrder(mergeColumnOrder([], customColumns.map((column) => column.id)));
                                         }}
@@ -1121,7 +1133,7 @@ export function LegalHubMyTasks({
             column={composeColumn}
             onClose={closeComposer}
             onCreate={(created) => {
-                setTasks((current) => [...current, created]);
+                setTasks((current) => [...current.filter((item) => item.id !== created.id), created]);
                 closeComposer();
             }}
         />
@@ -1277,7 +1289,7 @@ export function LegalHubMyTasks({
                                 canAdd={column.canAdd}
                                 onMove={(id) => moveTask(id, column.id)}
                                 onDragStart={setDragging}
-                                onDragEnd={() => setDragging(null)}
+                                onDragEnd={endDrag}
                                 onOpen={setOpenId}
                                 onCardMenu={setCardMenu}
                                 onRemove={column.custom ? () => removeColumn(column.id) : undefined}
@@ -1292,6 +1304,19 @@ export function LegalHubMyTasks({
             {cardMenuNode}
         </div>
     );
+}
+
+function measureBoard(board: HTMLElement, selector: string, attr: string): Array<[string, HTMLElement, { left: number; top: number }]> {
+    const boardBox = board.getBoundingClientRect();
+    const out: Array<[string, HTMLElement, { left: number; top: number }]> = [];
+    board.querySelectorAll<HTMLElement>(selector).forEach((node) => {
+        const id = node.getAttribute(attr);
+        if (!id)
+            return;
+        const box = node.getBoundingClientRect();
+        out.push([id, node, { left: box.left - boardBox.left + board.scrollLeft, top: box.top - boardBox.top + board.scrollTop }]);
+    });
+    return out;
 }
 
 function BoardColumnView({ id, title, hint, review, cards, showProject, collapsed, onToggleCollapsed, droppable, dragging, reorderable, columnDrag, columnOver, onColumnDragStart, onColumnDragEnd, onColumnOver, onColumnDrop, onAdd, canAdd, onMove, onDragStart, onDragEnd, onOpen, onCardMenu, onRemove }: {
@@ -1421,10 +1446,10 @@ function BoardColumnView({ id, title, hint, review, cards, showProject, collapse
                             showProject={showProject}
                             draggable={droppable && !columnDrag && id !== 'done'}
                             lifting={dragging === task.id}
-                            onDragStart={() => onDragStart(task.id)}
+                            onDragStart={onDragStart}
                             onDragEnd={onDragEnd}
-                            onOpen={() => onOpen(task.id)}
-                            onMenu={(x, y) => onCardMenu({ x, y, id: task.id })}
+                            onOpen={onOpen}
+                            onMenu={onCardMenu}
                         />
                     ))}
                 </ul>
@@ -1528,15 +1553,15 @@ function IconFlag() {
     );
 }
 
-function TaskCard({ task, showProject, draggable, lifting, onDragStart, onDragEnd, onOpen, onMenu }: {
+const TaskCard = memo(function TaskCard({ task, showProject, draggable, lifting, onDragStart, onDragEnd, onOpen, onMenu }: {
     task: MineTask;
     showProject: boolean;
     draggable: boolean;
     lifting: boolean;
-    onDragStart: () => void;
+    onDragStart: (id: string) => void;
     onDragEnd: () => void;
-    onOpen: () => void;
-    onMenu: (x: number, y: number) => void;
+    onOpen: (id: string) => void;
+    onMenu: (menu: { x: number; y: number; id: string }) => void;
 }) {
     const { t, locale } = useI18n();
     const dragged = useRef(false);
@@ -1561,7 +1586,7 @@ function TaskCard({ task, showProject, draggable, lifting, onDragStart, onDragEn
             aria-label={`${task.title}. ${due}`}
             onDragStart={() => {
                 dragged.current = true;
-                onDragStart();
+                onDragStart(task.id);
             }}
             onDragEnd={() => {
                 onDragEnd();
@@ -1572,17 +1597,17 @@ function TaskCard({ task, showProject, draggable, lifting, onDragStart, onDragEn
             onClick={() => {
                 if (dragged.current)
                     return;
-                onOpen();
+                onOpen(task.id);
             }}
             onContextMenu={(event) => {
                 event.preventDefault();
                 event.stopPropagation();
-                onMenu(event.clientX, event.clientY);
+                onMenu({ x: event.clientX, y: event.clientY, id: task.id });
             }}
             onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault();
-                    onOpen();
+                    onOpen(task.id);
                 }
             }}
         >
@@ -1630,14 +1655,14 @@ function TaskCard({ task, showProject, draggable, lifting, onDragStart, onDragEn
                 onClick={(event) => {
                     event.stopPropagation();
                     const box = event.currentTarget.getBoundingClientRect();
-                    onMenu(box.right - 220, box.bottom + 4);
+                    onMenu({ x: box.right - 220, y: box.bottom + 4, id: task.id });
                 }}
             >
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
             </button>
         </li>
     );
-}
+});
 
 function BoardSkeleton({ label }: { label: string }) {
     const shape = [3, 2, 1, 2, 0, 1];
@@ -1743,7 +1768,12 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
     const [approval, setApproval] = useState(false);
     const [instructions, setInstructions] = useState('');
     const [error, setError] = useState('');
-    const [saving, setSaving] = useState(false);
+    const [saving, setSavingState] = useState(false);
+    const savingRef = useRef(false);
+    const setSaving = (value: boolean) => {
+        savingRef.current = value;
+        setSavingState(value);
+    };
     const priorities = (['normal', 'high', 'low'] as const).map((id) => ({ id, label: t(PRIORITY_LABEL[id]) }));
     useEffect(() => {
         if (projectId && openProjects.some((project) => project.id === projectId))
@@ -1764,17 +1794,21 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
             setOwnerId(next);
     }, [assignees, boardOwnerId, me?.id, ownerId]);
 
+    const close = useCallback(() => {
+        if (!savingRef.current)
+            onClose();
+    }, [onClose]);
     useEffect(() => {
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape')
                 return;
             if (document.querySelector('.ttp-pop, .tsp-srch--open'))
                 return;
-            onClose();
+            close();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => window.removeEventListener('keydown', onKeyDown);
-    }, [onClose]);
+    }, [close]);
 
     const submit = async () => {
         const project = openProjects.find((item) => item.id === projectId) ?? null;
@@ -1796,8 +1830,11 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
             return;
         }
         const columnId = column && isBuiltin(column) ? column : 'todo';
+        if (saving)
+            return;
+        setError('');
         setSaving(true);
-        const created = await createLegalHubTask({
+        const { task: created, error: failure } = await createLegalHubTask({
             title: title.trim(),
             projectId: project.id,
             projectLabel: project.client ? `${project.name} · ${project.client}` : project.name,
@@ -1813,21 +1850,22 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
             approval,
             boardColumn: column && !isBuiltin(column) ? column : columnId,
         });
-        setSaving(false);
         if (created == null) {
-            setError(t('legalHub.taskSaveError'));
+            setSaving(false);
+            setError(failure || t('legalHub.taskSaveError'));
             return;
         }
         onCreate(created);
     };
 
     return createPortal(
-        <div className="lh-my__overlay" role="presentation" onMouseDown={onClose}>
+        <div className="lh-my__overlay" role="presentation" onMouseDown={close}>
             <form
-                className="lh-my__dialog"
+                className={`lh-my__dialog${saving ? ' is-saving' : ''}`}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="lh-new-task-title"
+                aria-busy={saving || undefined}
                 onMouseDown={(event) => event.stopPropagation()}
                 onSubmit={(event) => {
                     event.preventDefault();
@@ -1836,7 +1874,7 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
             >
                 <header>
                     <h2 id="lh-new-task-title">{t('legalHub.myTasksNew')}</h2>
-                    <button type="button" className="lh-drawer__close" aria-label={t('legalHub.taskDrawerClose')} onClick={onClose}>
+                    <button type="button" className="lh-drawer__close" aria-label={t('legalHub.taskDrawerClose')} disabled={saving} onClick={close}>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                             <path d="M6 6l12 12M18 6 6 18" />
                         </svg>
@@ -1940,8 +1978,11 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
                 </label>
                 {error ? <p className="lh-my__error">{error}</p> : null}
                 <footer>
-                    <button type="button" onClick={onClose}>{t('legalHub.myTasksCancel')}</button>
-                    <button type="submit" disabled={saving}>{t('legalHub.myTasksCreate')}</button>
+                    <button type="button" disabled={saving} onClick={close}>{t('legalHub.myTasksCancel')}</button>
+                    <button type="submit" className={saving ? 'is-busy' : undefined} disabled={saving} aria-live="polite">
+                        {saving ? <span className="lh-my__spinner" aria-hidden /> : null}
+                        {saving ? t('legalHub.myTasksCreating') : t('legalHub.myTasksCreate')}
+                    </button>
                 </footer>
             </form>
         </div>,

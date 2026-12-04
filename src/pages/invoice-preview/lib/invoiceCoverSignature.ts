@@ -28,6 +28,7 @@ export type CoverSignaturePng = {
     png: Uint8Array;
     widthPx: number;
     heightPx: number;
+
 };
 
 const EMBEDDED_PNG_RE = /(?:xlink:)?href="data:image\/png;base64,([^"]+)"/i;
@@ -124,7 +125,7 @@ export function mergeCoverSignatoryOptions(
 export function coverSignaturePublicUrl(initialsOrPartner: string | CoverSignatoryPartner | null | undefined): string | null {
     const partner = typeof initialsOrPartner === 'string' || initialsOrPartner == null
         ? findCoverSignatoryPartnerByInitials(initialsOrPartner)
-            ?? findCoverSignatoryPartnerByName(typeof initialsOrPartner === 'string' ? initialsOrPartner : null)
+        ?? findCoverSignatoryPartnerByName(typeof initialsOrPartner === 'string' ? initialsOrPartner : null)
         : initialsOrPartner;
     if (!partner)
         return null;

@@ -310,6 +310,7 @@ function LegalHubPageBody() {
     const [displayOpen, setDisplayOpen] = useState(false);
     const displayPhase = useRef<'boot' | 'ready'>('boot');
     const savedFolders = useRef('');
+    const pendingFolders = useRef<(() => void) | null>(null);
     const [query, setQuery] = useState('');
     const [projectQuery, setProjectQuery] = useState('');
     const [openClients, setOpenClients] = useState<Set<string>>(() => new Set());
@@ -407,15 +408,17 @@ function LegalHubPageBody() {
         const json = JSON.stringify(projectDisplay);
         if (json === savedFolders.current)
             return undefined;
-        savedFolders.current = json;
-        const handle = window.setTimeout(() => {
-            void saveLegalHubFolders(userId, projectDisplay);
-        }, 400);
-        return () => {
-            window.clearTimeout(handle);
+        pendingFolders.current = () => {
+            pendingFolders.current = null;
+            if (savedFolders.current === json)
+                return;
+            savedFolders.current = json;
             void saveLegalHubFolders(userId, projectDisplay);
         };
+        const handle = window.setTimeout(() => pendingFolders.current?.(), 400);
+        return () => window.clearTimeout(handle);
     }, [projectDisplay, userId]);
+    useEffect(() => () => pendingFolders.current?.(), []);
     const visibleProjects = useMemo(() => {
         const needle = projectQuery.trim().toLowerCase();
         const rows = projectDisplay.hideLocked ? projects.filter((project) => canOpenProject(project.id)) : projects;

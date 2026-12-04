@@ -300,4 +300,35 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(page.locator('.lh-stats__tile', { hasText: 'Готово за 30 дней' })).toContainText('2');
         await page.screenshot({ path: 'test-results/legal-hub-project-map.png', fullPage: true });
     });
+    test('новая задача: виден индикатор создания, окно нельзя закрыть до ответа', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        await page.route('**/api/v1/time-tracking/projects?**', (route) => route.fulfill({ json: [{ id: 'p1', name: 'Project Falcon', client_id: 'c1', partner_auth_user_ids: [ME], participant_auth_user_ids: [11] }] }));
+        const hub = await openHub(page);
+        let release: () => void = () => {};
+        const answered = new Promise<void>((resolve) => { release = resolve; });
+        await page.route('**/api/v1/legal-hub/tasks', async (route) => {
+            if (route.request().method() !== 'POST')
+                return route.fallback();
+            await answered;
+            const body = route.request().postDataJSON() as Record<string, unknown>;
+            const row = { ...body, id: 't9', status: 'todo', boardColumn: 'todo', assigneeUserId: ME, reviewerUserId: null, createdAt: NOW, updatedAt: NOW };
+            hub.tasks.push(row as never);
+            return route.fulfill({ status: 201, json: row });
+        });
+        await expect(page.getByText('SPA review').first()).toBeVisible({ timeout: 30_000 });
+        await page.getByRole('button', { name: /Новая задача/ }).first().click();
+        const dialog = page.getByRole('dialog', { name: 'Новая задача' });
+        await dialog.getByPlaceholder(/./).first().fill('Due diligence memo');
+        await dialog.getByRole('button', { name: 'Создать задачу' }).click();
+
+        await expect(dialog.getByRole('button', { name: 'Создаём…' })).toBeDisabled();
+        await expect(dialog).toHaveAttribute('aria-busy', 'true');
+        await expect(dialog.getByRole('button', { name: 'Отмена' })).toBeDisabled();
+        await page.keyboard.press('Escape');
+        await expect(dialog).toBeVisible();
+
+        release();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByText('Due diligence memo').first()).toBeVisible();
+    });
 });

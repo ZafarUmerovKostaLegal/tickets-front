@@ -127,7 +127,7 @@ export async function createLegalHubTask(input: {
     instructions: string;
     approval: boolean;
     boardColumn: string;
-}): Promise<MineTask | null> {
+}): Promise<{ task: MineTask | null; error: string }> {
     try {
         const response = await apiFetch('/api/v1/legal-hub/tasks', {
             method: 'POST',
@@ -151,11 +151,21 @@ export async function createLegalHubTask(input: {
             }),
         });
         if (!response.ok)
-            return null;
-        return mineTaskFromApi(await response.json() as ApiTask);
+            return { task: null, error: await readErrorDetail(response) };
+        return { task: mineTaskFromApi(await response.json() as ApiTask), error: '' };
     }
     catch {
-        return null;
+        return { task: null, error: '' };
+    }
+}
+
+async function readErrorDetail(response: Response): Promise<string> {
+    try {
+        const body = await response.json() as { detail?: unknown };
+        return typeof body.detail === 'string' ? body.detail.trim() : '';
+    }
+    catch {
+        return '';
     }
 }
 
