@@ -1718,6 +1718,7 @@ export const timeTrackingPageExtraMessages = {
             dueDate: 'Срок оплаты',
             amount: 'Сумма',
             paid: 'Оплачено',
+            bankCommission: 'Банк комиссия',
             balance: 'Остаток',
             workedAmount: 'Наработано',
             preview: 'Предпросмотр',

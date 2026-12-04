@@ -52,6 +52,8 @@ export type InvoiceDto = {
     totalAmount: number;
     amountPaid: number;
     balanceDue: number;
+    /** Bank fee withheld from the client's payment; subtracted from the balance. */
+    bankCommission?: number | null;
     clientNote: string | null;
     internalNote: string | null;
     documentOverrides?: Record<string, unknown> | null;
@@ -935,7 +937,10 @@ export function normalizeInvoiceDto(raw: unknown): InvoiceDto {
     let amountPaid = coalesceInvoiceMoney(o.amountPaid, o.amount_paid, invoice.amountPaid);
     if (paidFromPayments > 1e-9)
         amountPaid = Math.max(amountPaid, paidFromPayments);
-    const balanceDue = Math.max(0, Math.round((totalAmount - amountPaid) * 100) / 100);
+    const commissionRaw = o.bankCommission ?? o.bank_commission;
+    const commissionNum = commissionRaw == null || commissionRaw === '' ? null : Number(commissionRaw);
+    const bankCommission = commissionNum != null && Number.isFinite(commissionNum) ? commissionNum : null;
+    const balanceDue = Math.max(0, Math.round((totalAmount - amountPaid - (bankCommission ?? 0)) * 100) / 100);
 
     let statusPick: InvoiceUiStatus = invoice.status;
     const effRaw = o.status ?? o.effective_status ?? o.effectiveStatus;
@@ -954,6 +959,7 @@ export function normalizeInvoiceDto(raw: unknown): InvoiceDto {
         totalAmount,
         amountPaid,
         balanceDue,
+        bankCommission,
         ...(paymentsNorm.length > 0 ? { payments: paymentsNorm } : {}),
         ...(pf ? { partnerBillingPeriodFrom: pf } : {}),
         ...(pt ? { partnerBillingPeriodTo: pt } : {}),
@@ -1196,7 +1202,7 @@ export async function markInvoiceViewed(id: string): Promise<InvoiceDto> {
     await throwIfNotOk(res);
     return normalizeInvoiceDto(await res.json());
 }
-export async function setInvoiceBankCommission(id: string, amount: number | null): Promise<number | null> {
+export async function setInvoiceBankCommission(id: string, amount: number | null): Promise<InvoiceDto> {
     const res = await apiFetch(`/api/v1/time-tracking/invoices/${encodeURIComponent(id)}/bank-commission`, {
         ...invoiceApiFetchInit,
         method: 'PUT',
@@ -1204,9 +1210,7 @@ export async function setInvoiceBankCommission(id: string, amount: number | null
         body: JSON.stringify({ amount: amount == null ? '' : String(amount) }),
     });
     await throwIfNotOk(res);
-    const data = await res.json() as { bankCommission?: string | null };
-    const value = data.bankCommission == null ? null : Number(data.bankCommission);
-    return value != null && Number.isFinite(value) ? value : null;
+    return normalizeInvoiceDto(await res.json());
 }
 export async function registerInvoicePayment(id: string, body: InvoicePaymentInput = {}): Promise<InvoiceDto> {
     const payload: Record<string, unknown> = {};

@@ -1827,7 +1827,14 @@ export function InvoiceRegistryPanel({
             try {
                 const saved = await setInvoiceBankCommission(invoiceId, amount);
                 setRows((prev) => prev.map((item) => (
-                    item.id === row.id ? { ...item, bankCommission: saved == null ? '' : registryMoney(saved) } : item
+                    item.id === row.id
+                        ? {
+                            ...item,
+                            bankCommission: saved.bankCommission == null ? '' : registryMoney(saved.bankCommission),
+                            balance: registryMoney(saved.balanceDue, true),
+                            statusNote: INVOICE_STATUS_LABELS[saved.status] ?? item.statusNote ?? '',
+                        }
+                        : item
                 )));
                 showToast({ message: t('timeTrackingPage.invoices.registry.commissionSaved'), variant: 'success' });
             }

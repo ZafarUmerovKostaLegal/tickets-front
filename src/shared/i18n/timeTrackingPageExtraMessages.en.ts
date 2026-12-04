@@ -1720,6 +1720,7 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
             dueDate: 'Due date',
             amount: 'Amount',
             paid: 'Paid',
+            bankCommission: 'Bank fee',
             balance: 'Balance',
             workedAmount: 'Worked',
             preview: 'Preview',

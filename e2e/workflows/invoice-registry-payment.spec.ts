@@ -33,7 +33,9 @@ async function mockRegistry(page: Page, state: State) {
     await page.route('**/api/v1/time-tracking/invoices/inv-1/bank-commission', async (route) => {
         const body = route.request().postDataJSON() as { amount: string };
         state.commissions.push(body);
-        return json(route, { invoiceId: 'inv-1', bankCommission: body.amount ? `${Number(body.amount).toFixed(4)}` : null });
+        const fee = body.amount ? Number(body.amount) : 0;
+        const balance = Math.max(0, 5000 - state.paid - fee);
+        return json(route, { id: 'inv-1', status: balance <= 0 ? 'paid' : 'partial_paid', amountPaid: state.paid, totalAmount: 5000, bankCommission: body.amount ? fee : null, lines: [], payments: [] });
     });
 }
 
@@ -85,17 +87,25 @@ test.describe('@e2e Реестр инвойсов 2026 (система): опл�
         await expect(paid).toContainText('2,500.00');
     });
 
-    test('банк комиссия сохраняется отдельно и не трогает оплату', async ({ page, loginAs }) => {
+    test('банк комиссия вычитается из остатка и закрывает счёт, оплату не трогает', async ({ page, loginAs }) => {
         await loginAs('admin');
-        const state: State = { payments: [], commissions: [], paid: 1000 };
+        const state: State = { payments: [], commissions: [], paid: 4980 };
         await mockRegistry(page, state);
         await openSheet(page);
         const fee = page.locator('td.tt-inv-reg__td--sys-money').nth(1);
         await fee.click();
-        await page.locator('td.tt-inv-reg__td--editing input').fill('25,5');
+        await page.locator('td.tt-inv-reg__td--editing input').fill('5');
         await page.keyboard.press('Enter');
-        await expect(fee).toContainText('25.50');
-        expect(state.commissions).toEqual([{ amount: '25.5' }]);
+        await expect(fee).toContainText('5.00');
+        const row = page.getByRole('row').nth(1);
+        await expect(row.getByRole('gridcell', { name: /^Остаток/ })).toHaveText(/^\s*15\.00\s*$/);
+        await fee.click();
+        await page.locator('td.tt-inv-reg__td--editing input').fill('20');
+        await page.keyboard.press('Enter');
+        await expect(fee).toContainText('20.00');
+        await expect(row).toContainText('Оплачен');
+        await expect(row.getByRole('gridcell', { name: /^Остаток/ })).toHaveText(/^\s*$/);
+        expect(state.commissions).toEqual([{ amount: '5' }, { amount: '20' }]);
         expect(state.payments).toHaveLength(0);
     });
 });

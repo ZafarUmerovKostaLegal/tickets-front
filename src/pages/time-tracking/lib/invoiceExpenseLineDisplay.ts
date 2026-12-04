@@ -103,6 +103,7 @@ export function invoiceDisplayMoneyTotals(
     invoice: {
         totalAmount: number;
         amountPaid: number;
+        bankCommission?: number | null;
         balanceDue: number;
         currency: string;
         lines?: readonly InvoiceLineDto[] | null;
@@ -111,7 +112,8 @@ export function invoiceDisplayMoneyTotals(
 ): { totalAmount: number; balanceDue: number } {
     const base = Number(invoice.totalAmount);
     const paid = Number(invoice.amountPaid);
-    const paidSafe = Number.isFinite(paid) ? paid : 0;
+    const commission = Number(invoice.bankCommission ?? 0);
+    const paidSafe = (Number.isFinite(paid) ? paid : 0) + (Number.isFinite(commission) ? commission : 0);
     const lines = invoice.lines ?? [];
     const skipRegistryForZeroExpense = invoiceHasBilledOverrideLines(lines);
 

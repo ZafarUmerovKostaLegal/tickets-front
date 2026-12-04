@@ -913,6 +913,12 @@ export function InvoiceDetailPage() {
                     <span className="tt-reports__summary-label">{t('timeTrackingPage.invoices.detail.paid')}</span>
                     <span className="tt-reports__summary-value" style={{ fontSize: '1.05rem' }}>{fmtMoney(detail.amountPaid, detail.currency, locale)}</span>
                   </div>
+                  {Number(detail.bankCommission ?? 0) > 1e-9 ? (
+                    <div className="tt-reports__summary-card tt-inv__summary-card--muted">
+                      <span className="tt-reports__summary-label">{t('timeTrackingPage.invoices.detail.bankCommission')}</span>
+                      <span className="tt-reports__summary-value" style={{ fontSize: '1.05rem' }}>{fmtMoney(Number(detail.bankCommission), detail.currency, locale)}</span>
+                    </div>
+                  ) : null}
                   <div className={`tt-reports__summary-card${displayBalanceDue > 1e-9 ? ' tt-inv__summary-card--danger' : ' tt-inv__summary-card--muted'}`}>
                     <span className="tt-reports__summary-label">{t('timeTrackingPage.invoices.detail.balance')}</span>
                     <span className="tt-reports__summary-value" style={{ fontSize: '1.05rem' }}>{fmtMoney(displayBalanceDue, detail.currency, locale)}</span>
