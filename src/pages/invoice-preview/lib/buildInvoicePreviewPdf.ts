@@ -397,7 +397,12 @@ function drawRightFitPdfBold(
     if (!t.length)
         return;
     const maxW = Math.max(4, cellW - CELL_PAD_X * 2);
-    const fitted = fitPdfCellText(t, maxW, fontBold, DOC_FS, DOC_FS * 0.68);
+    const minSize = DOC_FS * 0.68;
+    // A total is never cut: when it does not fit, the currency code goes first (the column header names it).
+    const bare = t.replace(/^[A-Z]{3}\s+(?=[-−\d])/, '');
+    const fitted = fontBold.widthOfTextAtSize(t, minSize) <= maxW || bare === t
+        ? fitPdfCellText(t, maxW, fontBold, DOC_FS, minSize)
+        : fitPdfCellText(bare, maxW, fontBold, DOC_FS, minSize);
     if (!fitted.text)
         return;
     const tw = fontBold.widthOfTextAtSize(fitted.text, fitted.size);
@@ -568,7 +573,61 @@ type PdfTimeReportPagePlan = {
     showDetailTotals: boolean;
     showSummarySection: boolean;
     showDetailGrid: boolean;
+    /** Expense rows [from, to) drawn on this page; a long list continues on the next pages. */
+    expenseFrom?: number;
+    expenseTo?: number;
+    showExpenseTotal?: boolean;
 };
+
+const EXPENSE_FIXED_FS_COLS = new Set([2]);
+const EXPENSE_WRAP_COLS = new Set([1]);
+/** Expense-only pages start the title a line below the band so it never touches the header. */
+const EXPENSE_PAGE_TOP_PAD = DOC_FS;
+
+function expenseTableHeight(
+    rows: readonly InvoiceTimeReportDetailRow[],
+    model: InvoiceCoverLetterModel,
+    font: PDFFont,
+    fontBold: PDFFont,
+    withFooter: boolean,
+): number {
+    const labels = getTimeReportLabels(model.coverLanguage);
+    const headers = [labels.date, labels.description, labels.amount(packCurrencyCode(model))];
+    const body = rows.map((r) => [r.date, r.description, r.amount]);
+    return estimateGridTableHeight(
+        W - ML - MR,
+        TIME_REPORT_PDF_EXPENSE_WEIGHTS,
+        headers,
+        body.length ? body : [['', '', '']],
+        EXPENSE_WRAP_COLS,
+        font,
+        fontBold,
+        withFooter,
+        EXPENSE_FIXED_FS_COLS,
+    );
+}
+
+/** How many expense rows starting at ``from`` fit into ``avail`` points (title included). */
+function fitExpenseRows(
+    rows: readonly InvoiceTimeReportDetailRow[],
+    from: number,
+    avail: number,
+    leadGap: number,
+    model: InvoiceCoverLetterModel,
+    font: PDFFont,
+    fontBold: PDFFont,
+): number {
+    let take = 0;
+    for (let n = 1; from + n <= rows.length; n++) {
+        const last = from + n === rows.length;
+        const h = leadGap + TR_SUMMARY_TITLE_GAP + expenseTableHeight(rows.slice(from, from + n), model, font, fontBold, last);
+        if (h <= avail)
+            take = n;
+        else
+            break;
+    }
+    return take;
+}
 
 function paginateDetailRowsForPdf(
     rows: readonly InvoiceTimeReportDetailRow[],
@@ -579,16 +638,6 @@ function paginateDetailRowsForPdf(
     showInitiatorName = false,
 ): PdfTimeReportPagePlan[] {
     const trimmed = trimTrailingEmptyDetailSlots(rows);
-    if (trimmed.length === 0) {
-        return [{
-            slice: [{ date: '', initials: '', task: '', description: '', hours: '', hourlyRate: '', amount: '' }],
-            continuation: false,
-            showDetailTotals: true,
-            showSummarySection: true,
-            showDetailGrid: true,
-        }];
-    }
-
     const tableW = W - ML - MR;
     const labels = getTimeReportLabels(model.coverLanguage);
     const cur = packCurrencyCode(model);
@@ -627,7 +676,33 @@ function paginateDetailRowsForPdf(
             true,
             new Set([2]),
         );
-    const summaryReserve = summaryOnlyReserve + fixedFeeReserve;
+    const mehnatRows = trimTrailingEmptyDetailSlots(pack.mehnatSlots ?? []);
+    const mehnatHoursIndex = showInitiatorName ? 5 : 4;
+    const mehnatReserve = mehnatRows.length === 0
+        ? 0
+        : TR_SECTION_GAP + TR_SUMMARY_TITLE_GAP + estimateGridTableHeight(
+            tableW,
+            showInitiatorName ? TIME_REPORT_PDF_MEHNAT_NAME_WEIGHTS : TIME_REPORT_PDF_MEHNAT_WEIGHTS,
+            detailHeaders.map((header, index) => (index === mehnatHoursIndex ? labels.perRecording : header)),
+            mehnatRows.map((r) => detailPdfRowCells(r, showInitiatorName, model.coverLanguage)),
+            detailWrap,
+            font,
+            fontBold,
+            true,
+            detailFixed,
+        );
+    const summaryReserve = summaryOnlyReserve + fixedFeeReserve + mehnatReserve;
+
+    if (trimmed.length === 0) {
+        const emptyPage: PdfTimeReportPagePlan = {
+            slice: [{ date: '', initials: '', task: '', description: '', hours: '', hourlyRate: '', amount: '' }],
+            continuation: false,
+            showDetailTotals: true,
+            showSummarySection: true,
+            showDetailGrid: true,
+        };
+        return withExpensePages([emptyPage], emptyPage.slice, model, pack, font, fontBold, showInitiatorName, summaryReserve);
+    }
 
     const pages: PdfTimeReportPagePlan[] = [];
     let i = 0;
@@ -685,7 +760,7 @@ function paginateDetailRowsForPdf(
 
         if (take >= remaining) {
             const detailH = heightFor(remaining, true);
-            const roomForSummary = detailH + summaryOnlyReserve <= maxH;
+            const roomForSummary = detailH + summaryReserve <= maxH;
             pages.push({
                 slice: trimmed.slice(i),
                 continuation,
@@ -729,89 +804,72 @@ function paginateDetailRowsForPdf(
         });
     }
 
-    return pages;
+    return withExpensePages(pages, trimmed, model, pack, font, fontBold, showInitiatorName, summaryReserve);
 }
 
-function trimDetailSliceToFitPage(
-    slice: InvoiceTimeReportDetailRow[],
-    yGridTop: number,
-    tableW: number,
-    detailHeaders: readonly string[],
-    showDetailTotals: boolean,
+function withExpensePages(
+    pages: PdfTimeReportPagePlan[],
+    detailRows: readonly InvoiceTimeReportDetailRow[],
+    model: InvoiceCoverLetterModel,
+    pack: InvoiceTimeReportPack,
     font: PDFFont,
     fontBold: PDFFont,
-    showInitiatorName = false,
-    lang?: InvoiceCoverLetterModel['coverLanguage'],
-): InvoiceTimeReportDetailRow[] {
-    const detailWeights = showInitiatorName ? TIME_REPORT_PDF_DETAIL_NAME_WEIGHTS : TIME_REPORT_PDF_DETAIL_WEIGHTS;
-    const detailWrap = showInitiatorName ? TR_DETAIL_NAME_WRAP_COLS : TR_DETAIL_WRAP_COLS;
-    const maxDetailHeight = yGridTop - PAGE_FOOTER_ZONE_TOP;
-    let trimmed = [...slice];
-    while (trimmed.length > 1) {
-        const body = trimmed.map((r) => detailPdfRowCells(r, showInitiatorName, lang));
-        const h = estimateGridTableHeight(
+    showInitiatorName: boolean,
+    summaryReserve: number,
+): PdfTimeReportPagePlan[] {
+    const expenses = trimTrailingEmptyDetailSlots(pack.expenseSlots);
+    const summaryAt = pages.findIndex((p) => p.showSummarySection);
+    if (expenses.length === 0 || summaryAt < 0)
+        return pages;
+    const tableW = W - ML - MR;
+    const labels = getTimeReportLabels(model.coverLanguage);
+    const cur = packCurrencyCode(model);
+    const summaryPage = pages[summaryAt]!;
+    let used = summaryReserve;
+    if (summaryPage.showDetailGrid && detailRows.length > 0) {
+        const detailHeaders = showInitiatorName
+            ? [labels.date, labels.initials, labels.task, labels.description, labels.initiatorName, labels.hours, labels.rate, labels.amount(cur)]
+            : [labels.date, labels.initials, labels.task, labels.description, labels.hours, labels.rate, labels.amount(cur)];
+        const body = summaryPage.slice.map((r) => detailPdfRowCells(r, showInitiatorName, model.coverLanguage));
+        used += estimateGridTableHeight(
             tableW,
-            detailWeights,
+            showInitiatorName ? TIME_REPORT_PDF_DETAIL_NAME_WEIGHTS : TIME_REPORT_PDF_DETAIL_WEIGHTS,
             detailHeaders,
-            body,
-            detailWrap,
+            body.length ? body : [['', '', '', '', '', '', '']],
+            showInitiatorName ? TR_DETAIL_NAME_WRAP_COLS : TR_DETAIL_WRAP_COLS,
             font,
             fontBold,
-            showDetailTotals,
+            summaryPage.showDetailTotals,
+            showInitiatorName ? TR_DETAIL_NAME_FIXED_FS_COLS : TR_DETAIL_FIXED_FS_COLS,
         );
-        if (h <= maxDetailHeight)
-            break;
-        trimmed = trimmed.slice(0, -1);
     }
-    return trimmed;
-}
-
-function trimDetailSliceToFitSummary(
-    slice: InvoiceTimeReportDetailRow[],
-    yGridTop: number,
-    tableW: number,
-    detailHeaders: readonly string[],
-    summaryHeaders: readonly string[],
-    summaryBody: readonly (readonly string[])[],
-    showDetailTotals: boolean,
-    font: PDFFont,
-    fontBold: PDFFont,
-    expenseReserve = 0,
-    showInitiatorName = false,
-    lang?: InvoiceCoverLetterModel['coverLanguage'],
-): InvoiceTimeReportDetailRow[] {
-    const summaryReserve = expenseReserve + TR_SECTION_GAP + TR_SUMMARY_TITLE_GAP
-        + estimateGridTableHeight(
-            tableW,
-            TIME_REPORT_PDF_SUMMARY_WEIGHTS,
-            summaryHeaders,
-            summaryBody.length ? summaryBody : [['', '', '', '', '', '']],
-            TR_SUMMARY_WRAP_COLS,
-            font,
-            fontBold,
-            true,
-        );
-    const maxDetailHeight = yGridTop - PAGE_FOOTER_ZONE_TOP - summaryReserve;
-    let trimmed = [...slice];
-    while (trimmed.length > 1) {
-        const detailWeights = showInitiatorName ? TIME_REPORT_PDF_DETAIL_NAME_WEIGHTS : TIME_REPORT_PDF_DETAIL_WEIGHTS;
-        const detailWrap = showInitiatorName ? TR_DETAIL_NAME_WRAP_COLS : TR_DETAIL_WRAP_COLS;
-        const body = trimmed.map((r) => detailPdfRowCells(r, showInitiatorName, lang));
-        const h = estimateGridTableHeight(
-            tableW,
-            detailWeights,
-            detailHeaders,
-            body,
-            detailWrap,
-            font,
-            fontBold,
-            showDetailTotals,
-        );
-        if (h <= maxDetailHeight)
-            break;
-        trimmed = trimmed.slice(0, -1);
+    const summaryMax = estimateTimeReportTableTop(summaryPage.continuation, model, fontBold, pack) - PAGE_FOOTER_ZONE_TOP;
+    let from = 0;
+    const firstTake = fitExpenseRows(expenses, 0, summaryMax - used, TR_SECTION_GAP, model, font, fontBold);
+    const out = [...pages];
+    if (firstTake > 0) {
+        out[summaryAt] = { ...summaryPage, expenseFrom: 0, expenseTo: firstTake, showExpenseTotal: firstTake === expenses.length };
+        from = firstTake;
     }
-    return trimmed;
+    const contMax = estimateTimeReportTableTop(true, model, fontBold, pack) - PAGE_FOOTER_ZONE_TOP - EXPENSE_PAGE_TOP_PAD;
+    const extra: PdfTimeReportPagePlan[] = [];
+    while (from < expenses.length) {
+        const take = Math.max(1, fitExpenseRows(expenses, from, contMax, 0, model, font, fontBold));
+        const to = Math.min(expenses.length, from + take);
+        extra.push({
+            slice: [],
+            continuation: true,
+            showDetailTotals: false,
+            showSummarySection: false,
+            showDetailGrid: false,
+            expenseFrom: from,
+            expenseTo: to,
+            showExpenseTotal: to === expenses.length,
+        });
+        from = to;
+    }
+    out.splice(summaryAt + 1, 0, ...extra);
+    return out;
 }
 
 function computeHeaderLayouts(
@@ -1036,7 +1094,7 @@ const TIME_REPORT_PDF_MEHNAT_WEIGHTS = [12, 16, 11, 13, 15, 15, 18] as const;
 const TIME_REPORT_PDF_MEHNAT_NAME_WEIGHTS = [10, 14, 10, 11, 10, 14, 14, 17] as const;
 const TIME_REPORT_PDF_FIXED_FEE_WEIGHTS = [46, 24, 30] as const;
 const TIME_REPORT_PDF_EXPENSE_WEIGHTS = [18, 52, 30] as const;
-const TIME_REPORT_PDF_SUMMARY_WEIGHTS = [22, 18, 18, 10, 16, 16] as const;
+const TIME_REPORT_PDF_SUMMARY_WEIGHTS = [12, 18, 15, 10, 21, 24] as const;
 const TR_DETAIL_WRAP_COLS = new Set([2, 3, 5, 6]);
 const TR_DETAIL_NAME_WRAP_COLS = new Set([2, 3, 4, 6, 7]);
 const TR_SUMMARY_WRAP_COLS = new Set([1, 2, 4, 5]);
@@ -1154,6 +1212,9 @@ function drawSingleTimeReportPdfPage(
         showSummarySection: boolean;
         showDetailGrid?: boolean;
         showInitiatorName?: boolean;
+        expenseFrom?: number;
+        expenseTo?: number;
+        showExpenseTotal?: boolean;
     },
 ): void {
     const showInitiatorName = opts.showInitiatorName === true;
@@ -1177,26 +1238,42 @@ function drawSingleTimeReportPdfPage(
     const summaryRows = Math.max(summaryBody.length, 1);
 
     const showDetailGrid = opts.showDetailGrid !== false;
-    let detailSlice = slice;
-    if (showDetailGrid && opts.showSummarySection) {
-        detailSlice = trimDetailSliceToFitSummary(
-            slice,
-            yGridTop,
+    // The page plan already decided what fits; every row it gives is drawn, none is dropped here.
+    const detailSlice = slice;
+    const allExpenses = trimTrailingEmptyDetailSlots(pack.expenseSlots);
+    const expenseFrom = opts.expenseFrom ?? 0;
+    const expenseTo = opts.expenseTo ?? 0;
+    const pageExpenses = allExpenses.slice(expenseFrom, expenseTo);
+    const drawExpenses = (yTitle: number) => {
+        page.drawText(labels.expensesTitle, {
+            x: ML,
+            y: yTitle,
+            size: DOC_FS,
+            font: fontBold,
+            color: TR_RED,
+        });
+        drawTimeReportGridTable(page, {
+            tableLeft: ML,
             tableW,
-            detailHeaders,
-            summaryHeaders,
-            summaryBody,
-            opts.showDetailTotals,
+            yTopPdf: yTitle - TR_SUMMARY_TITLE_GAP,
+            colWeights: TIME_REPORT_PDF_EXPENSE_WEIGHTS,
+            headers: [labels.date, labels.description, amountHdr],
+            bodyRows: Math.max(pageExpenses.length, 1),
+            footerKind: 'detail',
+            summaryCurrency: null,
             font,
             fontBold,
-            0,
-            showInitiatorName,
-            model.coverLanguage,
-        );
-    }
-    else if (showDetailGrid) {
-        detailSlice = trimDetailSliceToFitPage(slice, yGridTop, tableW, detailHeaders, false, font, fontBold, showInitiatorName, model.coverLanguage);
-    }
+            bodyTexts: pageExpenses.length ? pageExpenses.map((r) => [r.date, r.description, r.amount]) : [['', '', '']],
+            rightAlignedBodyCols: new Set([2]),
+            wrapBodyCols: EXPENSE_WRAP_COLS,
+            fixedFsBodyCols: EXPENSE_FIXED_FS_COLS,
+            showInnerTotal: opts.showExpenseTotal === true,
+            totalLabel: labels.total,
+            footerTotals: opts.showExpenseTotal
+                ? { detail: { hours: '', amount: pack.expenseTotalAmountDisplay } }
+                : null,
+        });
+    };
 
     let yAfterDetail = yGridTop;
     if (showDetailGrid) {
@@ -1232,6 +1309,8 @@ function drawSingleTimeReportPdfPage(
     }
 
     if (!opts.showSummarySection) {
+        if (!showDetailGrid && pageExpenses.length > 0)
+            drawExpenses(yGridTop - EXPENSE_PAGE_TOP_PAD);
         drawTimeReportBandFooter(page, fontBold, pageTag);
         return;
     }
@@ -1351,43 +1430,9 @@ function drawSingleTimeReportPdfPage(
         },
     });
 
-    const expenseRows = trimTrailingEmptyDetailSlots(pack.expenseSlots);
-    if (expenseRows.length > 0) {
+    if (pageExpenses.length > 0) {
         yMid -= TR_SECTION_GAP;
-        page.drawText(labels.expensesTitle, {
-            x: ML,
-            y: yMid,
-            size: DOC_FS,
-            font: fontBold,
-            color: TR_RED,
-        });
-        yMid -= TR_SUMMARY_TITLE_GAP;
-        const expenseHeaders = [labels.date, labels.description, amountHdr] as const;
-        const expenseBody = expenseRows.map((r) => [r.date, r.description, r.amount] as const);
-        drawTimeReportGridTable(page, {
-            tableLeft: ML,
-            tableW,
-            yTopPdf: yMid,
-            colWeights: TIME_REPORT_PDF_EXPENSE_WEIGHTS,
-            headers: expenseHeaders,
-            bodyRows: Math.max(expenseBody.length, 1),
-            footerKind: 'detail',
-            summaryCurrency: null,
-            font,
-            fontBold,
-            bodyTexts: expenseBody.length ? expenseBody : [['', '', '']],
-            rightAlignedBodyCols: new Set([2]),
-            wrapBodyCols: new Set([1]),
-            fixedFsBodyCols: new Set([2]),
-            showInnerTotal: true,
-            totalLabel: labels.total,
-            footerTotals: {
-                detail: {
-                    hours: '',
-                    amount: pack.expenseTotalAmountDisplay,
-                },
-            },
-        });
+        drawExpenses(yMid);
     }
 
     drawTimeReportBandFooter(page, fontBold, pageTag);
@@ -1915,6 +1960,9 @@ export async function buildInvoicePreviewPdfBlob(rawInput: InvoicePreviewPackInp
             showSummarySection: plan.showSummarySection,
             showDetailGrid: plan.showDetailGrid,
             showInitiatorName,
+            expenseFrom: plan.expenseFrom,
+            expenseTo: plan.expenseTo,
+            showExpenseTotal: plan.showExpenseTotal,
         });
         trPageTag++;
     }
@@ -1972,4 +2020,29 @@ export async function buildCoverLetterOnlyPdfBlob(model: InvoiceCoverLetterModel
     const copy = new Uint8Array(bytes.byteLength);
     copy.set(bytes);
     return new Blob([copy], { type: 'application/pdf' });
+}
+
+/** Lays out the time-report pages exactly as the download does (used by tests). */
+export function layoutTimeReportPagesForTests(
+    doc: PDFDocument,
+    model: InvoiceCoverLetterModel,
+    pack: InvoiceTimeReportPack,
+    font: PDFFont,
+    fontBold: PDFFont,
+): { plans: PdfTimeReportPagePlan[]; pages: PDFPage[]; bodyBottomLimit: number } {
+    const plans = paginateDetailRowsForPdf(pack.detailSlots, model, pack, font, fontBold, false);
+    const pages = plans.map((plan, index) => {
+        const page = doc.addPage([W, H]);
+        drawSingleTimeReportPdfPage(page, model, pack, font, fontBold, 2 + index, plan.slice, {
+            continuation: plan.continuation,
+            showDetailTotals: plan.showDetailTotals,
+            showSummarySection: plan.showSummarySection,
+            showDetailGrid: plan.showDetailGrid,
+            expenseFrom: plan.expenseFrom,
+            expenseTo: plan.expenseTo,
+            showExpenseTotal: plan.showExpenseTotal,
+        });
+        return page;
+    });
+    return { plans, pages, bodyBottomLimit: MB + 30 };
 }
