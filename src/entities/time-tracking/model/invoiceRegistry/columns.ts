@@ -21,6 +21,16 @@ function withAmountUsd(columns: InvoiceRegistryColumnDef[]): InvoiceRegistryColu
     return out;
 }
 
+const SYSTEM_LABELS: Readonly<Record<string, string>> = {
+    billedTo: 'Клиент',
+    dueOrPayment: 'Срок оплаты',
+    clientNumber: 'Номер инвойса',
+};
+
+const SYSTEM_PAID_COLUMN: InvoiceRegistryColumnDef = { key: 'advanceFee', label: 'Фактическая оплата', editor: 'systemMoney' };
+
+const SYSTEM_BANK_COMMISSION_COLUMN: InvoiceRegistryColumnDef = { key: 'bankCommission', label: 'Банк комиссия', editor: 'systemMoney' };
+
 const COL_2026: InvoiceRegistryColumnDef[] = withAmountUsd([
     { key: 'seqNo', label: '№' },
     { key: 'billedTo', label: 'Кому выставлено', wide: true },
@@ -136,7 +146,9 @@ export const INVOICE_REGISTRY_SHEETS: InvoiceRegistrySheetMeta[] = [
         sheetName: '2026 (система)',
         columns: [
             ...COL_2026.filter((col) => col.key !== 'details').flatMap((col) => (
-                col.key === INVOICE_REGISTRY_USD_COLUMN ? [col, PARTNER_NOTE_COLUMN] : [col]
+                col.key === INVOICE_REGISTRY_USD_COLUMN ? [col, PARTNER_NOTE_COLUMN]
+                    : col.key === 'advanceFee' ? [SYSTEM_PAID_COLUMN, SYSTEM_BANK_COMMISSION_COLUMN]
+                        : [SYSTEM_LABELS[col.key] ? { ...col, label: SYSTEM_LABELS[col.key]! } : col]
             )),
             { key: 'invoicePdf', label: 'PDF', editor: 'pdf' },
             { key: 'details', label: 'Внутреннее примечание', wide: true, editor: 'note' },

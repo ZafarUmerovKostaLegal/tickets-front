@@ -17,7 +17,7 @@ export type InvoiceRegistryColumnDef = {
     key: string;
     label: string;
     wide?: boolean;
-    editor?: 'text' | 'status' | 'pdf' | 'note';
+    editor?: 'text' | 'status' | 'pdf' | 'note' | 'systemMoney';
 };
 
 export type InvoiceRegistrySheetMeta = {

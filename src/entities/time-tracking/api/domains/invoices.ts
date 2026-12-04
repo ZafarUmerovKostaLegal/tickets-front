@@ -1196,6 +1196,18 @@ export async function markInvoiceViewed(id: string): Promise<InvoiceDto> {
     await throwIfNotOk(res);
     return normalizeInvoiceDto(await res.json());
 }
+export async function setInvoiceBankCommission(id: string, amount: number | null): Promise<number | null> {
+    const res = await apiFetch(`/api/v1/time-tracking/invoices/${encodeURIComponent(id)}/bank-commission`, {
+        ...invoiceApiFetchInit,
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: amount == null ? '' : String(amount) }),
+    });
+    await throwIfNotOk(res);
+    const data = await res.json() as { bankCommission?: string | null };
+    const value = data.bankCommission == null ? null : Number(data.bankCommission);
+    return value != null && Number.isFinite(value) ? value : null;
+}
 export async function registerInvoicePayment(id: string, body: InvoicePaymentInput = {}): Promise<InvoiceDto> {
     const payload: Record<string, unknown> = {};
     if (body.amount !== undefined && body.amount !== null && body.amount !== '') {

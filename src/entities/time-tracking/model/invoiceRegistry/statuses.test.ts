@@ -88,7 +88,7 @@ describe('2026 system sheet', () => {
         expect(system.sheetName).toBe('2026 (система)');
         expect(system.columns.map((column) => column.key)).toEqual([
             ...manual.columns.map((column) => column.key).filter((key) => key !== 'details').flatMap((key) => (
-                key === 'amountUsd' ? [key, 'partnerNote'] : [key]
+                key === 'amountUsd' ? [key, 'partnerNote'] : key === 'advanceFee' ? [key, 'bankCommission'] : [key]
             )),
             'invoicePdf',
             'details',
@@ -101,6 +101,11 @@ describe('2026 system sheet', () => {
         expect(noteAt).toBe(usdAt + 1);
         expect(system.columns.find((column) => column.key === 'details')?.label).toBe('Внутреннее примечание');
         expect(system.columns.find((column) => column.key === 'invoicePdf')?.editor).toBe('pdf');
+        const label = (key: string) => system.columns.find((column) => column.key === key)?.label;
+        expect([label('billedTo'), label('dueOrPayment'), label('clientNumber'), label('advanceFee'), label('bankCommission')])
+            .toEqual(['Клиент', 'Срок оплаты', 'Номер инвойса', 'Фактическая оплата', 'Банк комиссия']);
+        expect(system.columns.find((column) => column.key === 'advanceFee')?.editor).toBe('systemMoney');
+        expect(label('dueOrPayment') === getInvoiceRegistrySheet('2026').columns.find((column) => column.key === 'dueOrPayment')?.label).toBe(false);
     });
 
     it('keeps a status column on the older manual years', () => {

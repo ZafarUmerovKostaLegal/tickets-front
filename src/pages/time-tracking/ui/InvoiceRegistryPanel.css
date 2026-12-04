@@ -943,3 +943,27 @@ body[data-theme='dark'] .tt-inv-reg__tr:hover .tt-inv-reg__td:not(.tt-inv-reg__t
 body[data-theme='dark'] .tt-inv-reg-pdf__source--uploaded {
   color: #4ade80;
 }
+
+.tt-inv-reg__td--sys-money {
+  cursor: pointer;
+}
+
+.tt-inv-reg__td--sys-money .tt-inv-reg__cell-text {
+  min-width: 5rem;
+  border-bottom: 1px dashed color-mix(in srgb, var(--app-accent, #4f46e5) 35%, transparent);
+}
+
+.tt-inv-reg__td--sys-money:focus-visible {
+  outline: 2px solid var(--app-accent-focus, var(--app-accent, #4f46e5));
+  outline-offset: -2px;
+}
+
+.tt-inv-reg__td.is-busy {
+  opacity: 0.55;
+}
+
+@media (hover: hover) {
+  .tt-inv-reg__td--sys-money:hover {
+    background: color-mix(in srgb, var(--app-accent, #4f46e5) 6%, var(--app-surface, #fff));
+  }
+}

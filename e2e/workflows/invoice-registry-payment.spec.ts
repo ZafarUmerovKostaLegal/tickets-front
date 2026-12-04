@@ -1,0 +1,101 @@
+import type { Page, Route } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
+
+type State = { payments: unknown[]; commissions: unknown[]; paid: number };
+
+async function mockRegistry(page: Page, state: State) {
+    const json = (route: Route, body: unknown, status = 200) =>
+        route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+    await page.route('**/api/v1/time-tracking/invoice-registry/years', (route) => json(route, {
+        years: [{ id: '2026-system', sheetName: '2026 (система)', mode: 'system', rowCount: 1 }],
+        seedRevision2026: null,
+    }));
+    await page.route('**/api/v1/time-tracking/invoice-registry/2026-system**', (route) => json(route, {
+        year: '2026-system',
+        sheetName: '2026 (система)',
+        mode: 'system',
+        columns: [],
+        rows: [{
+            id: 'sys-inv-1', invoiceId: 'inv-1', seqNo: '1', billedTo: 'ООО Альфа', currency: 'USD', amount: '5,000.00',
+            partner: 'AA, VG, ShYu', partnerNote: '', details: '', issueDate: '2026-10-02', dueOrPayment: '2026-11-01',
+            clientNumber: 'INV-2026-00173', statusNote: 'Отправлен', advanceFee: '1,000.00', bankCommission: '',
+            balance: '4,000.00', pdfFileName: '', pdfUploadedAt: '',
+        }],
+        statuses: ['Отправлен', 'Частично оплачен', 'Оплачен'],
+    }));
+    await page.route('**/api/v1/time-tracking/invoices/inv-1/payments', async (route) => {
+        const body = route.request().postDataJSON() as { amount: string };
+        state.payments.push(body);
+        state.paid += Number(body.amount);
+        return json(route, { id: 'inv-1', status: 'partial_paid', amountPaid: state.paid, balanceDue: 5000 - state.paid, totalAmount: 5000, lines: [], payments: [] });
+    });
+    await page.route('**/api/v1/time-tracking/invoices/inv-1/bank-commission', async (route) => {
+        const body = route.request().postDataJSON() as { amount: string };
+        state.commissions.push(body);
+        return json(route, { invoiceId: 'inv-1', bankCommission: body.amount ? `${Number(body.amount).toFixed(4)}` : null });
+    });
+}
+
+async function openSheet(page: Page) {
+    await page.goto('/time-tracking?tab=invoices&invTab=registry');
+    await page.getByText('2026 (система)', { exact: true }).first().click();
+    await expect(page.locator('td.tt-inv-reg__td--sys-money').first()).toBeVisible({ timeout: 20_000 });
+}
+
+test.describe('@e2e Реестр инвойсов 2026 (система): оплата и комиссия', () => {
+    test('подписи, даты ДД-ММ-ГГГГ, партнёры в столбик', async ({ page, loginAs }) => {
+        await loginAs('admin');
+        await mockRegistry(page, { payments: [], commissions: [], paid: 1000 });
+        await openSheet(page);
+        const headers = page.locator('th');
+        for (const label of ['Клиент', 'Срок оплаты', 'Номер инвойса', 'Фактическая оплата', 'Банк комиссия'])
+            await expect(headers.filter({ hasText: new RegExp(`^${label}$`) })).toHaveCount(1);
+        await expect(headers.filter({ hasText: /Кому выставлено|Предполагаемая|для Клиента|Пред\.вознаграждение/ })).toHaveCount(0);
+        await expect(page.getByRole('row').nth(1)).toContainText('02-10-2026');
+        await expect(page.getByRole('row').nth(1)).toContainText('01-11-2026');
+        const partner = page.locator('td').filter({ hasText: /^AA\s+VG\s+ShYu$/ });
+        await expect(partner).toHaveCount(1);
+        expect((await partner.boundingBox())!.height).toBeGreaterThan(40);
+        await page.screenshot({ path: test.info().outputPath('registry-system.png') });
+    });
+
+    test('ввод фактической оплаты записывает разницу как оплату, уменьшение запрещено', async ({ page, loginAs }) => {
+        await loginAs('admin');
+        const state: State = { payments: [], commissions: [], paid: 1000 };
+        await mockRegistry(page, state);
+        await openSheet(page);
+        const url = page.url();
+        const paid = page.locator('td.tt-inv-reg__td--sys-money').first();
+        await paid.click();
+        await page.locator('td.tt-inv-reg__td--editing input').fill('2 500');
+        await page.keyboard.press('Enter');
+        await expect(page.getByText('Будет записана оплата на 1,500.00 USD', { exact: false })).toBeVisible();
+        await page.getByRole('button', { name: 'Записать оплату' }).click();
+        await expect.poll(() => state.payments).toEqual([{ amount: '1500.00', note: 'Внесено в реестре инвойсов' }]);
+        await expect(paid).toContainText('2,500.00');
+        await expect(page.getByRole('row').nth(1)).toContainText('2,500.00');
+        expect(page.url()).toBe(url);
+
+        await paid.click();
+        await page.locator('td.tt-inv-reg__td--editing input').fill('100');
+        await page.keyboard.press('Enter');
+        await expect(page.getByText('Уменьшить оплату можно только в карточке счёта', { exact: false })).toBeVisible();
+        expect(state.payments).toHaveLength(1);
+        await expect(paid).toContainText('2,500.00');
+    });
+
+    test('банк комиссия сохраняется отдельно и не трогает оплату', async ({ page, loginAs }) => {
+        await loginAs('admin');
+        const state: State = { payments: [], commissions: [], paid: 1000 };
+        await mockRegistry(page, state);
+        await openSheet(page);
+        const fee = page.locator('td.tt-inv-reg__td--sys-money').nth(1);
+        await fee.click();
+        await page.locator('td.tt-inv-reg__td--editing input').fill('25,5');
+        await page.keyboard.press('Enter');
+        await expect(fee).toContainText('25.50');
+        expect(state.commissions).toEqual([{ amount: '25.5' }]);
+        expect(state.payments).toHaveLength(0);
+    });
+});

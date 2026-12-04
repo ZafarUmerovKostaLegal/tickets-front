@@ -20,6 +20,7 @@ import {
     registryStatusToneClass,
     loadInvoiceRegistryRows,
     mergeRegistryPartnerNotes,
+    parseRegistryAmount,
     type InvoiceRegistryRow,
     type InvoiceRegistryYearId,
 } from '@entities/time-tracking/model/invoiceRegistry';
@@ -28,7 +29,9 @@ import {
     getInvoiceUploadedPdf,
     listInvoices,
     patchInvoice,
+    registerInvoicePayment,
     replaceInvoicePdf,
+    setInvoiceBankCommission,
     setInvoiceRegistryStatus,
     type InvoiceUploadedPdfMeta,
 } from '@entities/time-tracking/api/domains/invoices';
@@ -539,6 +542,114 @@ function emptyRow(year: InvoiceRegistryYearId, keys: string[], index: number): I
     for (const k of keys)
         row[k] = k === 'statusNote' ? 'Черновик' : '';
     return row;
+}
+
+const SYSTEM_DATE_KEYS = new Set(['issueDate', 'dueOrPayment']);
+
+export function formatSystemRegistryDate(value: string): string {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value.trim());
+    return match ? `${match[3]}-${match[2]}-${match[1]}` : value;
+}
+
+export function systemRegistryDisplayValue(key: string, value: string): string {
+    if (SYSTEM_DATE_KEYS.has(key))
+        return formatSystemRegistryDate(value);
+    if (key === 'partner')
+        return value.split(/\s*,\s*/).filter(Boolean).join('\n');
+    return value;
+}
+
+function RegistrySystemMoneyCell({
+    value,
+    ariaLabel,
+    hint,
+    editable,
+    onCommit,
+}: {
+    value: string;
+    ariaLabel: string;
+    hint: string;
+    editable: boolean;
+    onCommit: (next: string) => Promise<void>;
+}) {
+    const [draft, setDraft] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const editing = draft !== null;
+    useEffect(() => {
+        if (editing && inputRef.current) {
+            inputRef.current.focus();
+            inputRef.current.select();
+        }
+    }, [editing]);
+
+    const finish = async (next: string | null) => {
+        setDraft(null);
+        if (next === null || next.trim() === value.trim())
+            return;
+        setBusy(true);
+        try {
+            await onCommit(next);
+        }
+        catch {
+        }
+        finally {
+            setBusy(false);
+        }
+    };
+
+    if (draft !== null) {
+        return (
+            <td className="tt-inv-reg__td tt-inv-reg__td--editing tt-inv-reg__td--money" data-registry-edit="">
+                <input
+                    ref={inputRef}
+                    type="text"
+                    inputMode="decimal"
+                    className="tt-inv-reg__input"
+                    value={draft}
+                    aria-label={ariaLabel}
+                    onChange={(e) => setDraft(e.target.value)}
+                    onBlur={(e) => void finish(e.currentTarget.value)}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            e.currentTarget.blur();
+                        }
+                        else if (e.key === 'Escape') {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            void finish(null);
+                        }
+                    }}
+                />
+            </td>
+        );
+    }
+
+    return (
+        <td
+            className={`tt-inv-reg__td tt-inv-reg__td--money${editable ? ' tt-inv-reg__td--sys-money' : ''}${busy ? ' is-busy' : ''}`}
+            data-registry-edit={editable ? '' : undefined}
+            tabIndex={editable ? 0 : undefined}
+            role="gridcell"
+            aria-label={ariaLabel}
+            aria-busy={busy || undefined}
+            title={editable ? hint : (value || undefined)}
+            onClick={() => {
+                if (editable && !busy)
+                    setDraft(value);
+            }}
+            onKeyDown={(e) => {
+                if (editable && !busy && (e.key === 'Enter' || e.key === 'F2')) {
+                    e.preventDefault();
+                    setDraft(value);
+                }
+            }}
+        >
+            <span className="tt-inv-reg__cell-text">{value || '\u00a0'}</span>
+        </td>
+    );
 }
 
 function AdvanceFeeReadout({ value }: { value: string }) {
@@ -1604,7 +1715,13 @@ export function InvoiceRegistryPanel({
         setExportBusy(true);
         try {
             const file = await exportInvoiceRegistryExcel({
-                rows: filteredRows,
+                rows: year === '2026-system'
+                    ? filteredRows.map((row) => ({
+                        ...row,
+                        issueDate: formatSystemRegistryDate(String(row.issueDate ?? '')),
+                        dueOrPayment: formatSystemRegistryDate(String(row.dueOrPayment ?? '')),
+                    }))
+                    : filteredRows,
                 columns,
                 sheetName: sheet.sheetName,
                 yearLabel: yearExportLabel,
@@ -1628,7 +1745,7 @@ export function InvoiceRegistryPanel({
         finally {
             setExportBusy(false);
         }
-    }, [columns, exportBusy, filteredRows, sheet.sheetName, t, usdFailed, usdRates, yearExportLabel]);
+    }, [columns, exportBusy, filteredRows, sheet.sheetName, t, usdFailed, usdRates, year, yearExportLabel]);
 
     const toggleCurrency = (code: string) => {
         setCurrencies((prev) => {
@@ -1690,6 +1807,78 @@ export function InvoiceRegistryPanel({
         setDateTo('');
         setMonths(new Set());
     };
+
+    const saveSystemMoney = useCallback(async (row: InvoiceRegistryRow, key: string, next: string) => {
+        const invoiceId = systemInvoiceId(row);
+        if (!invoiceId || readOnly)
+            return;
+        const fail = (message: string) => {
+            showToast({ message, variant: 'error' });
+            throw new Error(message);
+        };
+        const amount = next.trim() ? parseRegistryAmount(next) : null;
+        if (next.trim() && (amount == null || amount < 0))
+            fail(t('timeTrackingPage.invoices.registry.paidInvalid'));
+        const errorText = (error: unknown) => (error instanceof Error && error.message
+            ? error.message
+            : t('timeTrackingPage.invoices.registry.loadFailed'));
+
+        if (key === 'bankCommission') {
+            try {
+                const saved = await setInvoiceBankCommission(invoiceId, amount);
+                setRows((prev) => prev.map((item) => (
+                    item.id === row.id ? { ...item, bankCommission: saved == null ? '' : registryMoney(saved) } : item
+                )));
+                showToast({ message: t('timeTrackingPage.invoices.registry.commissionSaved'), variant: 'success' });
+            }
+            catch (error: unknown) {
+                fail(errorText(error));
+            }
+            return;
+        }
+
+        const before = parseRegistryAmount(String(row.advanceFee ?? '')) ?? 0;
+        const after = amount ?? 0;
+        const delta = Math.round((after - before) * 100) / 100;
+        if (Math.abs(delta) < 0.005)
+            return;
+        if (delta < 0)
+            fail(t('timeTrackingPage.invoices.registry.paidDecrease'));
+        const currency = String(row.currency ?? '').trim();
+        const ok = await showConfirm({
+            title: t('timeTrackingPage.invoices.registry.paidConfirmTitle'),
+            message: t('timeTrackingPage.invoices.registry.paidConfirmMessage')
+                .replace('{invoice}', String(row.clientNumber ?? '') || invoiceId)
+                .replace('{from}', registryMoney(before))
+                .replace('{to}', registryMoney(after))
+                .replace('{delta}', registryMoney(delta))
+                .replace('{currency}', currency),
+            confirmLabel: t('timeTrackingPage.invoices.registry.paidConfirmConfirm'),
+            cancelLabel: t('timeTrackingPage.invoices.registry.paidConfirmCancel'),
+        });
+        if (!ok)
+            return;
+        try {
+            const saved = await registerInvoicePayment(invoiceId, {
+                amount: delta.toFixed(2),
+                note: t('timeTrackingPage.invoices.registry.paidNote'),
+            });
+            setRows((prev) => prev.map((item) => (
+                item.id === row.id
+                    ? {
+                        ...item,
+                        advanceFee: registryMoney(saved.amountPaid, true),
+                        balance: registryMoney(saved.balanceDue, true),
+                        statusNote: INVOICE_STATUS_LABELS[saved.status] ?? item.statusNote ?? '',
+                    }
+                    : item
+            )));
+            showToast({ message: t('timeTrackingPage.invoices.registry.paidSaved'), variant: 'success' });
+        }
+        catch (error: unknown) {
+            fail(errorText(error));
+        }
+    }, [readOnly, showConfirm, t]);
 
     const patchCell = useCallback((rowId: string, key: string, value: string) => {
         const apply = () => {
@@ -2138,9 +2327,10 @@ export function InvoiceRegistryPanel({
                                 >
                                     {columns.map((col) => {
                                         const usdColumn = col.key === INVOICE_REGISTRY_USD_COLUMN;
-                                        const val = usdColumn
+                                        const rawVal = usdColumn
                                             ? formatRegistryAmountUsd(row, usdRates, usdFailed)
                                             : (row[col.key] ?? '');
+                                        const val = year === '2026-system' ? systemRegistryDisplayValue(col.key, rawVal) : rawVal;
                                         const usdHint = usdColumn
                                             ? registryUsdRateHint(row, usdRates, usdFailed)
                                             : '';
@@ -2148,6 +2338,18 @@ export function InvoiceRegistryPanel({
                                         const money = isInvoiceRegistryMoneyColumnKey(col.key);
                                         const systemStatus = year === '2026-system' && col.key === 'statusNote';
                                         const canEditCell = !usdColumn && (canEditYear || (systemStatus && !readOnly));
+                                        if (col.editor === 'systemMoney') {
+                                            return (
+                                                <RegistrySystemMoneyCell
+                                                    key={col.key}
+                                                    value={val}
+                                                    hint={t('timeTrackingPage.invoices.registry.moneyCellHint')}
+                                                    editable={!readOnly && Boolean(invoiceId)}
+                                                    ariaLabel={`${col.label}, ${t('timeTrackingPage.invoices.registry.rowN').replace('{n}', String(idx + 1))}`}
+                                                    onCommit={(next) => saveSystemMoney(row, col.key, next)}
+                                                />
+                                            );
+                                        }
                                         return (
                                             <RegistryEditableCell
                                                 key={col.key}
