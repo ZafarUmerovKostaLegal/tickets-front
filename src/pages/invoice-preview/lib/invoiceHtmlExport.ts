@@ -1,3 +1,4 @@
+import { loadCoverSignaturePng } from './invoiceCoverSignature';
 import { apiFetch } from '@shared/api';
 
 const URL_IN_CSS = /url\(\s*(['"]?)([^'")]+)\1\s*\)/g;
@@ -115,6 +116,14 @@ async function inlineImages(root: HTMLElement): Promise<void> {
     await Promise.all(images.map(async (img) => {
         img.removeAttribute('srcset');
         img.removeAttribute('loading');
+        const signatureCode = img.getAttribute('data-cover-signature');
+        if (signatureCode) {
+            const signature = await loadCoverSignaturePng(signatureCode);
+            if (signature?.png.length) {
+                img.setAttribute('src', await blobToDataUrl(new Blob([signature.png as BlobPart], { type: 'image/png' })));
+                return;
+            }
+        }
         const src = img.currentSrc || img.src;
         if (!src)
             return;

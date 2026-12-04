@@ -266,6 +266,7 @@ export function InvoiceCoverLetter({
             <img
               className="tt-inv-cover__sig-image"
               src={signatureUrl}
+              data-cover-signature={activePartner?.initials ?? ''}
               alt=""
               decoding="async"
             />
