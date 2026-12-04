@@ -105,12 +105,12 @@ function RegistryStatusDropdown({
         const width = Math.max(r.width, 280);
         const left = Math.min(Math.max(8, r.left), window.innerWidth - width - 8);
         const below = r.bottom + 4;
-        const menuH = Math.min(280, 44 + options.length * 36);
+        const menuH = Math.min(360, window.innerHeight - 16, (allowCustom ? 52 : 12) + options.length * 34);
         const top = below + menuH > window.innerHeight - 8
             ? Math.max(8, r.top - menuH - 4)
             : below;
         setMenuPos({ top, left, width });
-    }, [options.length]);
+    }, [allowCustom, options.length]);
 
     useLayoutEffect(() => {
         if (!open)
@@ -121,7 +121,13 @@ function RegistryStatusDropdown({
     useEffect(() => {
         if (!open)
             return;
-        const onScroll = () => updatePos();
+        const onResize = () => updatePos();
+        const onScroll = (e: Event) => {
+            const target = e.target as Node | null;
+            if (target && menuRef.current?.contains(target))
+                return;
+            setOpen(false);
+        };
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape')
                 setOpen(false);
@@ -132,12 +138,12 @@ function RegistryStatusDropdown({
                 return;
             setOpen(false);
         };
-        window.addEventListener('resize', onScroll);
+        window.addEventListener('resize', onResize);
         window.addEventListener('scroll', onScroll, true);
         document.addEventListener('keydown', onKey);
         document.addEventListener('pointerdown', onPointer, true);
         return () => {
-            window.removeEventListener('resize', onScroll);
+            window.removeEventListener('resize', onResize);
             window.removeEventListener('scroll', onScroll, true);
             document.removeEventListener('keydown', onKey);
             document.removeEventListener('pointerdown', onPointer, true);
@@ -1036,7 +1042,13 @@ function RegistryMonthMenu({
     useEffect(() => {
         if (!open)
             return;
-        const onScroll = () => updatePos();
+        const onResize = () => updatePos();
+        const onScroll = (e: Event) => {
+            const target = e.target as Node | null;
+            if (target && menuRef.current?.contains(target))
+                return;
+            setOpen(false);
+        };
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape')
                 setOpen(false);
@@ -1047,12 +1059,12 @@ function RegistryMonthMenu({
                 return;
             setOpen(false);
         };
-        window.addEventListener('resize', onScroll);
+        window.addEventListener('resize', onResize);
         window.addEventListener('scroll', onScroll, true);
         document.addEventListener('keydown', onKey);
         document.addEventListener('pointerdown', onPointer, true);
         return () => {
-            window.removeEventListener('resize', onScroll);
+            window.removeEventListener('resize', onResize);
             window.removeEventListener('scroll', onScroll, true);
             document.removeEventListener('keydown', onKey);
             document.removeEventListener('pointerdown', onPointer, true);
@@ -1177,7 +1189,13 @@ function RegistryChoiceMenu({
     useEffect(() => {
         if (!open)
             return;
-        const onScroll = () => updatePos();
+        const onResize = () => updatePos();
+        const onScroll = (e: Event) => {
+            const target = e.target as Node | null;
+            if (target && menuRef.current?.contains(target))
+                return;
+            setOpen(false);
+        };
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape')
                 setOpen(false);
@@ -1188,12 +1206,12 @@ function RegistryChoiceMenu({
                 return;
             setOpen(false);
         };
-        window.addEventListener('resize', onScroll);
+        window.addEventListener('resize', onResize);
         window.addEventListener('scroll', onScroll, true);
         document.addEventListener('keydown', onKey);
         document.addEventListener('pointerdown', onPointer, true);
         return () => {
-            window.removeEventListener('resize', onScroll);
+            window.removeEventListener('resize', onResize);
             window.removeEventListener('scroll', onScroll, true);
             document.removeEventListener('keydown', onKey);
             document.removeEventListener('pointerdown', onPointer, true);
