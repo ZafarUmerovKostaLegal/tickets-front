@@ -12,6 +12,11 @@ export function canEditVacationSchedule(user: User | null | undefined): boolean 
         return fromApi;
     return roleCanEditVacationSchedule(user);
 }
+const VACATION_FILE_FOR_ANY_ROLE_KEYS = new Set(['Главный администратор', 'Администратор', 'Партнер'].map(normalizeOrgRoleKey));
+export function canFileVacationForAnyEmployee(user: User | null | undefined): boolean {
+    const k = normalizeOrgRoleKey(user?.role);
+    return k.length > 0 && VACATION_FILE_FOR_ANY_ROLE_KEYS.has(k);
+}
 export function canImportVacationSchedule(user: User | null | undefined): boolean {
     return canEditVacationSchedule(user);
 }

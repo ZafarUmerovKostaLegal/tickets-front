@@ -17,7 +17,7 @@ import {
 import { listTimeTrackingUsers } from '@entities/time-tracking';
 import { isManualTtAuthUserId, isWithoutAuthRegistration } from '@entities/time-tracking/model/manualUsers';
 import { useCurrentUser } from '@shared/hooks';
-import { canEditVacationSchedule } from '../model/vacationScheduleAccess';
+import { canEditVacationSchedule, canFileVacationForAnyEmployee } from '../model/vacationScheduleAccess';
 import { DatePicker, SearchableSelect, useAppToast } from '@shared/ui';
 import {
     emptyAnnualOverlapCache,
@@ -43,7 +43,7 @@ type PartnerOption = {
 type StaffOption = { id: string; userId: number; label: string; position: string | null; search: string };
 
 /** Staff without a portal account: hand-made time-tracking users and schedule rows with their ids. */
-async function loadAccountLessStaff(year: number): Promise<StaffOption[]> {
+async function loadStaff(year: number, withAccounts: boolean, selfId: number | null): Promise<StaffOption[]> {
     const [ttUsers, schedule] = await Promise.all([
         listTimeTrackingUsers().catch(() => []),
         listVacationScheduleEmployees(year).catch(() => []),
@@ -56,7 +56,9 @@ async function loadAccountLessStaff(year: number): Promise<StaffOption[]> {
         byId.set(userId, { id: String(userId), userId, label, position, search: `${label} ${position ?? ''}`.toLowerCase() });
     };
     for (const row of ttUsers) {
-        if (isWithoutAuthRegistration(row) && !row.is_archived && !row.is_blocked)
+        if (row.is_archived || row.is_blocked || row.id === selfId)
+            continue;
+        if (withAccounts || isWithoutAuthRegistration(row))
             add(row.id, row.display_name || row.email || '', row.position ?? null);
     }
     for (const row of schedule) {
@@ -124,12 +126,15 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
     const [balance, setBalance] = useState<VacationLeaveBalanceApi | null>(null);
     const [balanceLoading, setBalanceLoading] = useState(false);
     const [teamWarning, setTeamWarning] = useState<string | null>(null);
-    const canFileForStaff = canEditVacationSchedule(user);
+    const canFileForAny = canFileVacationForAnyEmployee(user);
+    const canFileForStaff = canFileForAny || canEditVacationSchedule(user);
     const [forStaff, setForStaff] = useState(false);
     const [staff, setStaff] = useState<StaffOption[]>([]);
     const [staffLoading, setStaffLoading] = useState(false);
     const [staffId, setStaffId] = useState('');
     const selectedStaff = useMemo(() => staff.find((item) => item.id === staffId) ?? null, [staff, staffId]);
+    const anyLength = forStaff && canFileForAny;
+    const balanceSubject = forStaff ? (selectedStaff?.userId ?? null) : null;
     const overlapCache = useRef(emptyAnnualOverlapCache());
 
     const dayCount = useMemo(() => countCalendarDaysInclusive(dateFrom, dateTo), [dateFrom, dateTo]);
@@ -164,7 +169,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
             return;
         let cancelled = false;
         setStaffLoading(true);
-        void loadAccountLessStaff(new Date().getFullYear())
+        void loadStaff(new Date().getFullYear(), canFileForAny, user?.id ?? null)
             .then((list) => {
                 if (!cancelled)
                     setStaff(list);
@@ -176,7 +181,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
         return () => {
             cancelled = true;
         };
-    }, [open, forStaff, staff.length]);
+    }, [open, forStaff, staff.length, canFileForAny, user?.id]);
 
     useEffect(() => {
         if (!open)
@@ -196,11 +201,12 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
     }, [open]);
 
     useEffect(() => {
-        if (!open || kind !== 'annual_vacation' || forStaff)
+        setBalance(null);
+        if (!open || kind !== 'annual_vacation' || (forStaff && balanceSubject == null))
             return;
         let cancelled = false;
         setBalanceLoading(true);
-        void getVacationLeaveBalance(balanceYear)
+        void getVacationLeaveBalance(balanceYear, balanceSubject)
             .then((b) => {
                 if (!cancelled)
                     setBalance(b);
@@ -216,7 +222,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
         return () => {
             cancelled = true;
         };
-    }, [open, kind, balanceYear, forStaff]);
+    }, [open, kind, balanceYear, forStaff, balanceSubject]);
 
     useEffect(() => {
         if (!open)
@@ -321,14 +327,14 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
             setError('Выберите сотрудника, за которого подаётся заявка.');
             return;
         }
-        if (kind === 'annual_vacation' && balance && !forStaff) {
+        if (kind === 'annual_vacation' && balance) {
             if (dayCount > balance.remaining_days) {
                 setError(
                     `Недостаточно дней отпуска: доступно ${balance.remaining_days}, в заявке — ${dayCount}.`,
                 );
                 return;
             }
-            if (!balance.continuous_14_satisfied && dayCount < balance.min_continuous_days) {
+            if (!anyLength && !balance.continuous_14_satisfied && dayCount < balance.min_continuous_days) {
                 if (dayCount > balance.flexible_days_remaining) {
                     setError(
                         balance.flexible_days_remaining > 0
@@ -373,7 +379,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
         finally {
             setSubmitting(false);
         }
-    }, [user, dateFrom, dateTo, dayCount, partners, partnerId, kind, balance, reason, onClose, onSubmitted, pushToast, forStaff, selectedStaff]);
+    }, [user, dateFrom, dateTo, dayCount, partners, partnerId, kind, balance, reason, onClose, onSubmitted, pushToast, forStaff, selectedStaff, anyLength]);
 
     if (!open)
         return null;
@@ -386,7 +392,9 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
             : 'Укажите корректный период';
 
     const ruleHint = kind === 'annual_vacation' && balance
-        ? (balance.continuous_14_satisfied
+        ? (anyLength
+            ? `Заявку за сотрудника можно оформить на любое число дней — в пределах остатка ${balance.remaining_days} из ${balance.entitled_days} дн. оплачиваемого отпуска.`
+            : balance.continuous_14_satisfied
             ? `Остаток можно оформлять любыми частями (не больше ${balance.remaining_days} дн.).`
             : balance.flexible_days_remaining > 0
                 ? `Дробный ежегодный отпуск: ещё ${balance.flexible_days_remaining} из ${balance.flexible_days_max} дн. (по 1–2–3…). Дальше — непрерывные ${balance.min_continuous_days} дн. или неоплачиваемый отпуск.`
@@ -415,20 +423,20 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
                                 </label>
                                 <label className={`vac-req-modal__who-opt${forStaff ? ' is-on' : ''}`}>
                                     <input type="radio" name={`${uid}-who`} checked={forStaff} onChange={() => setForStaff(true)} />
-                                    За сотрудника без учётной записи
+                                    {canFileForAny ? 'За сотрудника' : 'За сотрудника без учётной записи'}
                                 </label>
                             </div>
                             {forStaff ? (
                                 <>
                                     {staffLoading ? (
-                                        <span className="vac-req-modal__hint">Загрузка технического персонала…</span>
+                                        <span className="vac-req-modal__hint">{canFileForAny ? 'Загрузка сотрудников…' : 'Загрузка технического персонала…'}</span>
                                     ) : (
                                         <SearchableSelect<StaffOption>
                                             portalDropdown
                                             className="vac-req-modal__select"
                                             buttonClassName="vac-req-modal__select-btn"
-                                            aria-label="Сотрудник без учётной записи"
-                                            placeholder={staff.length === 0 ? 'Нет сотрудников без учётной записи' : 'Выберите сотрудника…'}
+                                            aria-label={canFileForAny ? 'Сотрудник' : 'Сотрудник без учётной записи'}
+                                            placeholder={staff.length === 0 ? (canFileForAny ? 'Нет сотрудников' : 'Нет сотрудников без учётной записи') : 'Выберите сотрудника…'}
                                             emptyListText="Нет в списке"
                                             noMatchText="Не найдено"
                                             value={staffId}
@@ -441,15 +449,16 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
                                         />
                                     )}
                                     <p className="vac-req-modal__tip">
-                                        Для технического персонала без входа в портал: заявка уйдёт партнёру от имени сотрудника, в ней будет отмечено, что подали вы.
-                                        Отозвать или отменить её сможете вы и другие ответственные за график. Остаток дней проверяется при отправке.
-                                        {staff.length === 0 && !staffLoading ? ' Сотрудника без учётной записи можно добавить в «Учёте времени».' : ''}
+                                        {canFileForAny
+                                            ? 'Заявка уйдёт партнёру от имени сотрудника, в ней будет отмечено, что подали вы. Ежегодный отпуск можно оформить на любое число дней в пределах остатка оплачиваемого отпуска. Отозвать заявку смогут сотрудник, вы и другие ответственные за график.'
+                                            : 'Для технического персонала без входа в портал: заявка уйдёт партнёру от имени сотрудника, в ней будет отмечено, что подали вы. Отозвать или отменить её сможете вы и другие ответственные за график. Остаток дней проверяется при отправке.'}
+                                        {staff.length === 0 && !staffLoading && !canFileForAny ? ' Сотрудника без учётной записи можно добавить в «Учёте времени».' : ''}
                                     </p>
                                 </>
                             ) : null}
                         </fieldset>
                     ) : null}
-                    {kind === 'annual_vacation' && !forStaff && (
+                    {kind === 'annual_vacation' && (!forStaff || selectedStaff != null) && (
                         <div className="vac-req-modal__balance" aria-live="polite">
                             {balanceLoading && !balance ? (
                                 <p className="vac-req-modal__hint">Загрузка баланса отпуска…</p>
@@ -457,9 +466,9 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
                                 <>
                                     <div className="vac-req-modal__balance-top">
                                         <p className="vac-req-modal__balance-title">
-                                            Ежегодный отпуск · {balance.year}
+                                            Ежегодный отпуск · {forStaff && selectedStaff ? `${selectedStaff.label} · ` : ''}{balance.year}
                                         </p>
-                                        {!balance.continuous_14_satisfied && (
+                                        {!balance.continuous_14_satisfied && !anyLength && (
                                             <span className="vac-req-modal__flex-pill" title="Оставшиеся дробные дни">
                                                 Дробные {balance.flexible_days_remaining}/{balance.flexible_days_max}
                                             </span>

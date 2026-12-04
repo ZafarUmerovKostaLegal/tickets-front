@@ -325,6 +325,7 @@ export const enMessages = {
         taskCheckAddBtn: 'Add',
         taskCheckComment: 'Comment',
         taskCheckFile: 'File',
+        taskCheckEdit: 'Edit item',
         taskCheckNote: 'Comment on this item',
         taskCheckClearFile: 'Remove file',
         taskCheckClearNote: 'Remove comment',

@@ -331,4 +331,46 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(dialog).toHaveCount(0);
         await expect(page.getByText('Due diligence memo').first()).toBeVisible();
     });
+    test('пункт чеклиста можно переименовать, Escape отменяет правку и не закрывает карточку', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        const hub = await openHub(page);
+        const checks = [{ id: 'c1', label: 'Проверка редактирования', done: false, notes: [] }];
+        const labels: unknown[] = [];
+        await page.route('**/api/v1/legal-hub/tasks/t1**', async (route) => {
+            const request = route.request();
+            const path = new URL(request.url()).pathname;
+            const task = hub.tasks.find((row) => row.id === 't1')!;
+            const detail = () => ({ ...task, priority: 'normal', createdAt: NOW, updatedAt: NOW, comments: [], files: [], checks, history: [], actions: ['take'] });
+            if (path.endsWith('/checks/c1') && request.method() === 'PATCH') {
+                const body = request.postDataJSON() as { label?: string };
+                labels.push(body);
+                if (body.label)
+                    checks[0]!.label = body.label;
+                return route.fulfill({ json: detail() });
+            }
+            if (path.endsWith('/tasks/t1') && request.method() === 'GET')
+                return route.fulfill({ json: detail() });
+            return route.fallback();
+        });
+        await page.getByText('SPA review').first().click();
+        const drawer = page.locator('.lh-drawer__panel');
+        await expect(drawer.getByText('Проверка редактирования')).toBeVisible({ timeout: 30_000 });
+
+        await drawer.getByRole('button', { name: 'Изменить пункт: Проверка редактирования' }).click();
+        const input = drawer.getByRole('textbox', { name: 'Изменить пункт' });
+        await input.fill('Черновик, который не сохраним');
+        await input.press('Escape');
+        await expect(input).toHaveCount(0);
+        await expect(drawer).toBeVisible();
+        await expect(drawer.getByText('Проверка редактирования')).toBeVisible();
+        expect(labels).toEqual([]);
+
+        await drawer.getByRole('button', { name: 'Изменить пункт: Проверка редактирования' }).click();
+        await page.screenshot({ path: 'test-results/legal-hub-check-edit.png' });
+        await input.fill('Проверка редактирования договора');
+        await input.press('Enter');
+        await expect(drawer.getByRole('button', { name: 'Проверка редактирования договора', exact: true })).toBeVisible();
+        expect(labels).toEqual([{ label: 'Проверка редактирования договора' }]);
+        await expect(drawer).toBeVisible();
+    });
 });

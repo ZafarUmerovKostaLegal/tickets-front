@@ -733,8 +733,13 @@ function coerceVacationLeaveBalanceApi(raw: unknown): VacationLeaveBalanceApi | 
     };
 }
 
-export async function getVacationLeaveBalance(year?: number): Promise<VacationLeaveBalanceApi> {
-    const q = year != null ? `?year=${encodeURIComponent(String(year))}` : '';
+export async function getVacationLeaveBalance(year?: number, employeeUserId?: number | null): Promise<VacationLeaveBalanceApi> {
+    const params = new URLSearchParams();
+    if (year != null)
+        params.set('year', String(year));
+    if (employeeUserId != null)
+        params.set('employeeUserId', String(employeeUserId));
+    const q = params.toString() ? `?${params}` : '';
     const res = await vacationApiFetch(`/api/v1/vacations/leave-balance${q}`);
     if (res.status === 401)
         throw new Error('Не авторизован');

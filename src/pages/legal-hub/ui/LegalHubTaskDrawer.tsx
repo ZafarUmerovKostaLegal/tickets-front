@@ -12,6 +12,7 @@ import {
     deleteLegalHubFile,
     fetchLegalHubTaskActivity,
     patchLegalHubCheck,
+    renameLegalHubCheck,
     patchLegalHubTask,
     uploadLegalHubFiles,
     type LegalHubTaskActivity,
@@ -174,6 +175,13 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     const [instructions, setInstructions] = useState(stored.instructions || seed.instructions);
     const [checks, setChecks] = useState<TaskCheck[]>(seed.checks);
     const [checkDraft, setCheckDraft] = useState('');
+    const [checkEdit, setCheckEditState] = useState<{ id: string; label: string } | null>(null);
+    const checkEditRef = useRef<{ id: string; label: string } | null>(null);
+    const setCheckEdit = (next: { id: string; label: string } | null) => {
+        checkEditRef.current = next;
+        setCheckEditState(next);
+    };
+    const [checkSaving, setCheckSaving] = useState<string | null>(null);
     const [panel, setPanel] = useState<{ id: string; kind: 'notes' | 'files' } | null>(null);
     const [noteDraft, setNoteDraft] = useState('');
     const threadRef = useRef<HTMLDivElement>(null);
@@ -398,6 +406,28 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
             }
             applyActivity(activity);
             setCheckDraft('');
+        });
+    };
+    const saveCheckLabel = () => {
+        const editing = checkEditRef.current;
+        if (editing == null)
+            return;
+        const { id, label } = editing;
+        const next = label.trim();
+        const current = checks.find((item) => item.id === id);
+        setCheckEdit(null);
+        if (!next || current == null || next === current.label)
+            return;
+        setChecks((rows) => rows.map((item) => item.id === id ? { ...item, label: next } : item));
+        setCheckSaving(id);
+        void renameLegalHubCheck(task.id, id, next).then((activity) => {
+            setCheckSaving((saving) => saving === id ? null : saving);
+            if (activity == null) {
+                setChecks((rows) => rows.map((item) => item.id === id ? { ...item, label: current.label } : item));
+                setReviewError(t('legalHub.taskSaveError'));
+                return;
+            }
+            applyActivity(activity);
         });
     };
     const addComment = () => {
@@ -767,9 +797,37 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                                         return (
                                             <li key={item.id}>
                                                 <div className="lh-drawer__check-row">
+                                                {checkEdit?.id === item.id ? (
+                                                    <form
+                                                        className="lh-drawer__check-edit"
+                                                        onSubmit={(event) => {
+                                                            event.preventDefault();
+                                                            saveCheckLabel();
+                                                        }}
+                                                    >
+                                                        <span className={item.done ? 'is-on' : ''} aria-hidden />
+                                                        <input
+                                                            className="lh-drawer__input"
+                                                            autoFocus
+                                                            maxLength={500}
+                                                            aria-label={t('legalHub.taskCheckEdit')}
+                                                            value={checkEdit.label}
+                                                            onChange={(event) => setCheckEdit({ id: item.id, label: event.target.value })}
+                                                            onFocus={(event) => event.currentTarget.select()}
+                                                            onBlur={saveCheckLabel}
+                                                            onKeyDown={(event) => {
+                                                                if (event.key !== 'Escape')
+                                                                    return;
+                                                                event.preventDefault();
+                                                                event.stopPropagation();
+                                                                setCheckEdit(null);
+                                                            }}
+                                                        />
+                                                    </form>
+                                                ) : (
                                                 <button
                                                     type="button"
-                                                    className="lh-drawer__check"
+                                                    className={`lh-drawer__check${checkSaving === item.id ? ' is-saving' : ''}`}
                                                     aria-pressed={item.done}
                                                     onClick={() => {
                                                         void patchLegalHubCheck(task.id, item.id, !item.done).then((activity) => {
@@ -781,7 +839,19 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                                                     <span className={item.done ? 'is-on' : ''} aria-hidden />
                                                     <span className={item.done ? 'is-done' : ''}>{item.label}</span>
                                                 </button>
+                                                )}
                                                 <div className="lh-drawer__check-tools">
+                                                    {checkEdit?.id === item.id ? null : (
+                                                        <button
+                                                            type="button"
+                                                            className="lh-drawer__check-tool lh-drawer__check-tool--icon"
+                                                            aria-label={`${t('legalHub.taskCheckEdit')}: ${item.label}`}
+                                                            title={t('legalHub.taskCheckEdit')}
+                                                            onClick={() => setCheckEdit({ id: item.id, label: item.label })}
+                                                        >
+                                                            <IconPencil />
+                                                        </button>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         className={`lh-drawer__check-tool${notesOpen || notes.length > 0 ? ' is-on' : ''}`}

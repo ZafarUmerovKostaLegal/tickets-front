@@ -392,6 +392,10 @@ export function patchLegalHubCheck(taskId: string, checkId: string, done: boolea
     return writeTask(taskId, `/checks/${encodeURIComponent(checkId)}`, 'PATCH', { done });
 }
 
+export function renameLegalHubCheck(taskId: string, checkId: string, label: string) {
+    return writeTask(taskId, `/checks/${encodeURIComponent(checkId)}`, 'PATCH', { label });
+}
+
 export function addLegalHubCheckNote(taskId: string, checkId: string, message: string) {
     return writeTask(taskId, `/checks/${encodeURIComponent(checkId)}/notes`, 'POST', { text: message });
 }
