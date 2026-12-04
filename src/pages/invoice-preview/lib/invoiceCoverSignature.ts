@@ -133,6 +133,50 @@ export function coverSignaturePublicUrl(initialsOrPartner: string | CoverSignato
 
 export const COVER_SIGNATURE_PUBLIC_URL = coverSignaturePublicUrl('AAA') ?? '/signatures/AAA.svg';
 
+const SIGNATURE_TARGET_WIDTH_PX = 1600;
+const SIGNATURE_MAX_SCALE = 4;
+
+function signatureAlphaCurve(): Uint8ClampedArray {
+    const lut = new Uint8ClampedArray(256);
+    for (let i = 0; i < 256; i += 1) {
+        const x = Math.min(1, Math.max(0, (i / 255 - 0.14) / 0.5));
+        lut[i] = Math.round(255 * x * x * (3 - 2 * x));
+    }
+    return lut;
+}
+
+async function enhanceSignaturePng(source: CoverSignaturePng): Promise<CoverSignaturePng> {
+    try {
+        const bitmap = await createImageBitmap(new Blob([source.png as BlobPart], { type: 'image/png' }));
+        const scale = Math.min(SIGNATURE_MAX_SCALE, Math.max(1, Math.ceil(SIGNATURE_TARGET_WIDTH_PX / Math.max(1, bitmap.width))));
+        const canvas = document.createElement('canvas');
+        canvas.width = bitmap.width * scale;
+        canvas.height = bitmap.height * scale;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            bitmap.close();
+            return source;
+        }
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        bitmap.close();
+        const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const lut = signatureAlphaCurve();
+        const px = image.data;
+        for (let i = 3; i < px.length; i += 4)
+            px[i] = lut[px[i]];
+        ctx.putImageData(image, 0, 0);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (!blob)
+            return source;
+        return { ...source, png: new Uint8Array(await blob.arrayBuffer()) };
+    }
+    catch {
+        return source;
+    }
+}
+
 async function loadPngFromUrl(url: string): Promise<CoverSignaturePng | null> {
     const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
     if (!res.ok)
@@ -229,7 +273,8 @@ export async function loadCoverSignaturePng(
     if (!url)
         return null;
     try {
-        return await loadPngFromUrl(url);
+        const raw = await loadPngFromUrl(url);
+        return raw ? await enhanceSignaturePng(raw) : null;
     }
     catch {
         return null;
