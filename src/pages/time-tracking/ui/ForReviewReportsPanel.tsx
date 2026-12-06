@@ -59,6 +59,7 @@ import {
     hydratePartnerConfirmationCommentsSummaries,
     summarizePartnerConfirmationComments,
 } from '@pages/time-tracking/lib/partnerConfirmationCommentsSummary';
+import { canManageInvoices } from '@entities/time-tracking/model/timeTrackingAccess';
 import { useCurrentUser } from '@shared/hooks';
 import { useI18n } from '@shared/i18n';
 import { localeTag } from '@shared/i18n/ticketUi';
@@ -395,6 +396,7 @@ function readForReviewPriorityFilter(): ForReviewPriorityFilter {
 export function ForReviewReportsPanel() {
     const navigate = useNavigate();
     const { user } = useCurrentUser();
+    const invoiceAccess = canManageInvoices(user);
     const { showAlert, showConfirm } = useAppDialog();
     const { t, locale } = useI18n();
     const [rows, setRows] = useState<PartnerReportConfirmationRequest[]>([]);
@@ -751,12 +753,14 @@ export function ForReviewReportsPanel() {
     }, [navigate]);
 
     const loadInvoices = useCallback(() => {
+        if (!invoiceAccess)
+            return;
         void fetchAllInvoices().then((items) => {
             setInvoices(Array.isArray(items) ? items : []);
         }).catch(() => {
             setInvoices([]);
         });
-    }, []);
+    }, [invoiceAccess]);
 
     const generateInvoiceForRow = useCallback(async (r: PartnerReportConfirmationRequest) => {
         const existing = (r.invoiceId?.trim()
@@ -1101,9 +1105,9 @@ export function ForReviewReportsPanel() {
                                 <button type="button" className="tt-reports__btn tt-reports__btn--outline tt-reports__btn--icon tt-partner-confirmed__icon-btn" onClick={() => setHistoryRow(r)} title={t('timeTrackingPage.reports.forReview.history.open')} aria-label={t('timeTrackingPage.reports.forReview.history.open')}>
                                     <IcoHistory />
                                 </button>
-                                <button type="button" className="tt-reports__btn tt-reports__btn--outline tt-reports__btn--icon tt-partner-confirmed__icon-btn" disabled={invoiceBusy} onClick={() => void generateInvoiceForRow(r)} title={invoiceTitle} aria-label={invoiceAria}>
+                                {invoiceAccess ? (<button type="button" className="tt-reports__btn tt-reports__btn--outline tt-reports__btn--icon tt-partner-confirmed__icon-btn" disabled={invoiceBusy} onClick={() => void generateInvoiceForRow(r)} title={invoiceTitle} aria-label={invoiceAria}>
                                     {invoiceBusy ? <IcoSpinner /> : <IcoInvoice />}
-                                </button>
+                                </button>) : null}
                                 {canConfirm ? (<button type="button" className="tt-reports__btn tt-reports__btn--outline tt-reports__btn--icon tt-partner-confirmed__icon-btn" disabled={actionsBusy} onClick={() => void confirmRow(r)} title={confirmBusy ? t('timeTrackingPage.reports.forReview.confirmBusy') : t('timeTrackingPage.reports.forReview.confirmTitle')} aria-label={confirmBusy ? t('timeTrackingPage.reports.forReview.confirmBusyAria') : t('timeTrackingPage.reports.forReview.confirmAria')}>
                                     {confirmBusy ? <IcoSpinner /> : <IcoCheck />}
                                 </button>) : null}

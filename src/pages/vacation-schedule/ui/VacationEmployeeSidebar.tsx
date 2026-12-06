@@ -364,7 +364,20 @@ export function VacationEmployeeSidebar({
                             </button>
                         ) : null}
                         {selectedIds.size > 0 ? (
-                            <span className="vac-staff__count">{selectedIds.size}</span>
+                            <button
+                                type="button"
+                                className="vac-staff__clear"
+                                title="Снять выбор"
+                                aria-label={`Снять выбор: ${selectedIds.size}`}
+                                onClick={() => onSelectEmployees([])}
+                            >
+                                <span className="vac-staff__mark vac-staff__mark--on" aria-hidden />
+                                <span className="vac-staff__clear-count">{selectedIds.size}</span>
+                                <svg className="vac-staff__clear-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden>
+                                    <line x1="6" y1="6" x2="18" y2="18" />
+                                    <line x1="18" y1="6" x2="6" y2="18" />
+                                </svg>
+                            </button>
                         ) : null}
                     </span>
                 </div>

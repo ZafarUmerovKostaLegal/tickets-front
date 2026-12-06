@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, useId, } from 'react
 import './ReportsPanel.css';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { routes } from '@shared/config';
+import { canManageInvoices } from '@entities/time-tracking/model/timeTrackingAccess';
 import { useCurrentUser } from '@shared/hooks';
 import { isHiddenSystemUser } from '@shared/lib';
 import { fetchReportsMeta, fetchReportsUsersForFilter, fetchTimeReport, fetchExpenseReport, fetchUninvoicedReport, fetchBudgetReport, fetchAllTimeReportClientRows, fetchAllTimeReportProjectRows, fetchAllTimeReportTaskRows, fetchAllTimeReportTeamRows, fetchAllExpenseReportRows, fetchAllUninvoicedReportRows, fetchAllBudgetReportRows, exportReportV2, isTimeTrackingHttpError, listPartnerReportConfirmationsConfirmed, listPartnerReportConfirmationsPendingItems, fetchAllInvoices, listAllClientProjectsMerged, getUserProjectAccess, submitPartnerReportConfirmationFromPreview, notifyPartnerConfirmedReportsListInvalidate, type ReportsFilterUser, type ReportPagination, type ReportTotals, type TimeRowProjects, type TimeReportRow, type ExpRowClients, type ExpRowProjects, type ExpRowCategories, type ExpRowTeam, type UninvoicedRow, type BudgetRow, type ReportFiltersV2, type PartnerReportConfirmationRequest, type InvoiceDto, } from '@entities/time-tracking';
@@ -138,6 +139,7 @@ export function ReportsPanel() {
   const { t } = useI18n();
   const reportsDateRangeId = useId();
   const { user } = useCurrentUser();
+  const invoiceAccess = canManageInvoices(user);
   const { showAlert, showConfirm } = useAppDialog();
   const { badge: forReviewBadge, count: forReviewCount } = usePartnerForReviewBadge(Boolean(user));
   const savedPrefs = useMemo(() => readReportsPrefsFromStorage(), []);
@@ -498,7 +500,7 @@ export function ReportsPanel() {
         const pendingList = Array.isArray(pending) ? pending : [];
         setPartnerConfirmedList(confList);
         setPartnerPendingList(pendingList);
-        if (confList.length > 0) {
+        if (confList.length > 0 && invoiceAccess) {
           try {
             const invoices = await fetchAllInvoices();
             setInvoicesForPartnerHints(invoices);
@@ -520,7 +522,7 @@ export function ReportsPanel() {
         setPartnerHintsLoadFailed(true);
       }
     })();
-  }, []);
+  }, [invoiceAccess]);
 
   useEffect(() => {
     if (reportType !== 'time') {

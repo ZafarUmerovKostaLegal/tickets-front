@@ -38,6 +38,7 @@ import {
     type VacationRosterPerson,
 } from '../lib/vacationCalendarFacts';
 import './VacationSchedulePage.css';
+import './VacationScheduleResponsive.css';
 
 type View = 'calendar' | 'analytics' | 'mine' | 'to_decide' | 'all';
 
@@ -574,15 +575,21 @@ export function VacationSchedulePage() {
     const [switchThumb, setSwitchThumb] = useState({ x: 0, y: 0, w: 0, h: 0 });
     useLayoutEffect(() => {
         const nav = switchRef.current;
-        const active = nav?.querySelector<HTMLElement>('.vac-switch__item--on');
-        if (!nav || !active)
-            return;
-        setSwitchThumb({
-            x: active.offsetLeft,
-            y: active.offsetTop,
-            w: active.offsetWidth,
-            h: active.offsetHeight,
-        });
+        if (!nav)
+            return undefined;
+        const measure = () => {
+            const active = nav.querySelector<HTMLElement>('.vac-switch__item--on');
+            if (!active)
+                return;
+            const next = { x: active.offsetLeft, y: active.offsetTop, w: active.offsetWidth, h: active.offsetHeight };
+            setSwitchThumb((prev) => (prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h ? prev : next));
+        };
+        measure();
+        if (typeof ResizeObserver === 'undefined')
+            return undefined;
+        const observer = new ResizeObserver(measure);
+        observer.observe(nav);
+        return () => observer.disconnect();
     }, [section, requestsBadge]);
     const showToDecideAttention = view === 'calendar' && canDecideRequests && counts.toDecideCount > 0;
     const showMinePendingAttention = view === 'calendar' && counts.minePendingCount > 0;
@@ -599,7 +606,7 @@ export function VacationSchedulePage() {
             <main className="vacation-schedule-page__main">
                 <header className="vacation-schedule-page__header">
                     <div className="vacation-schedule-page__header-start">
-                        <AppBackButton className="app-back-btn" />
+                        <AppBackButton className="app-back-btn" hideLabelOnMobile />
                         <AppHomeLogo withSeparator />
                         <h1 className="vacation-schedule-page__title">График отпусков</h1>
                     </div>

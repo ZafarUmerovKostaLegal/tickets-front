@@ -33,7 +33,7 @@ const PAGE_CASES: PageCase[] = [
     { name: 'Отчёт по расходам', path: '/expenses/report', persona: 'admin', selector: '.expenses-shell, main' },
     { name: 'Новый проект (TT)', path: '/time-tracking/projects/new', persona: 'manager', selector: 'main' },
     { name: 'Превью отчёта (TT)', path: '/time-tracking/reports/preview', persona: 'manager', selector: '.tt-rp-preview' },
-    { name: 'Превью счёта (TT)', path: '/time-tracking/invoices/preview', persona: 'manager', selector: 'main' },
+    { name: 'Превью счёта (TT)', path: '/time-tracking/invoices/preview', persona: 'partner', selector: 'main' },
     { name: 'Деталь проекта (TT)', path: '/time-tracking/project/demo-project?client=client-1', persona: 'manager', selector: '.pdp, main' },
 ];
 

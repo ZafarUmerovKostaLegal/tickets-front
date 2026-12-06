@@ -9,6 +9,7 @@ import { TimeTrackingRoute } from '@app/TimeTrackingRoute';
 import { ExpensesAccessRoute } from '@app/ExpensesAccessRoute';
 import { AttendanceAccessRoute } from '@app/AttendanceAccessRoute';
 import { AccountingAccessRoute } from '@app/AccountingAccessRoute';
+import { InvoiceAccessRoute } from '@app/InvoiceAccessRoute';
 import { ItSecurityAccessRoute } from '@app/ItSecurityAccessRoute';
 import { LegalHubAccessRoute } from '@app/LegalHubAccessRoute';
 import { AdminOnlyModuleRoute } from '@app/AdminOnlyModuleRoute';
@@ -143,9 +144,9 @@ const router = createBrowserRouter([
             { path: routes.timeTracking, element: withProtected(<TimeTrackingRoute />) },
             { path: routes.timeTrackingNewProject, element: withProtected(<EnsureTimeTrackingI18n fallback={<LazyFallback />}><TimeTrackingNewProjectPage /></EnsureTimeTrackingI18n>) },
             { path: routes.timeTrackingReportPreview, element: withProtected(<ReportPreviewRouteLazy />) },
-            { path: routes.timeTrackingInvoicePreview, element: withProtected(<InvoicePreviewRouteLazy />) },
-            { path: routes.timeTrackingInvoiceCreate, element: withProtected(<EnsureTimeTrackingI18n fallback={<LazyFallback />}><InvoiceCreatePage /></EnsureTimeTrackingI18n>) },
-            { path: routes.timeTrackingInvoiceDetail, element: withProtected(<EnsureTimeTrackingI18n fallback={<LazyFallback />}><InvoiceDetailPage /></EnsureTimeTrackingI18n>) },
+            { path: routes.timeTrackingInvoicePreview, element: withProtected(<InvoiceAccessRoute><InvoicePreviewRouteLazy /></InvoiceAccessRoute>) },
+            { path: routes.timeTrackingInvoiceCreate, element: withProtected(<InvoiceAccessRoute><EnsureTimeTrackingI18n fallback={<LazyFallback />}><InvoiceCreatePage /></EnsureTimeTrackingI18n></InvoiceAccessRoute>) },
+            { path: routes.timeTrackingInvoiceDetail, element: withProtected(<InvoiceAccessRoute><EnsureTimeTrackingI18n fallback={<LazyFallback />}><InvoiceDetailPage /></EnsureTimeTrackingI18n></InvoiceAccessRoute>) },
             { path: routes.projectDetail, element: withProtected(<EnsureTimeTrackingI18n fallback={<LazyFallback />}><ProjectDetailPage /></EnsureTimeTrackingI18n>) },
             {
                 path: routes.expenses,

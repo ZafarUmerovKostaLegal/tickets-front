@@ -1,0 +1,291 @@
+.vac-board__main {
+  container: vacmain / inline-size;
+}
+
+.vac-cal-stage {
+  container: vacstage / inline-size;
+}
+
+.vac-cal:not(.vac-cal--month) {
+  --vac-gap: 12px;
+  --vac-ring: min(26px, calc((100cqw - var(--vac-gap) * 3) / 16));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: var(--vac-gap);
+  padding: var(--vac-gap);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.vac-cal:not(.vac-cal--month) .vac-cal__month {
+  min-height: 0;
+}
+
+.vac-cal:not(.vac-cal--month) .vac-cal__mini {
+  grid-auto-rows: auto;
+  padding-bottom: 0.15rem;
+}
+
+.vac-cal:not(.vac-cal--month) .vac-cal__wd {
+  height: 1.35rem;
+  font-size: clamp(0.5rem, calc(var(--vac-ring) * 0.36), 0.58rem);
+  letter-spacing: 0.02em;
+}
+
+.vac-cal:not(.vac-cal--month) .vac-cal__cell {
+  height: calc(var(--vac-ring) + 4px);
+  min-height: 0;
+}
+
+.vac-cal:not(.vac-cal--month) .vac-cal__num,
+.vac-cal:not(.vac-cal--month) .vac-cal__num--ring {
+  width: auto;
+  height: min(var(--vac-ring), 100%);
+  aspect-ratio: 1;
+  font-size: clamp(9px, calc(var(--vac-ring) * 0.42), 11px);
+}
+
+.vac-cal:not(.vac-cal--month) .vac-cal__ring {
+  width: 100%;
+  height: 100%;
+}
+
+@container vacstage (max-width: 380px) {
+  .vac-cal:not(.vac-cal--month) {
+    --vac-gap: 8px;
+  }
+
+  .vac-cal:not(.vac-cal--month) .vac-cal__name {
+    padding-top: 0.45rem;
+    font-size: 0.78rem;
+  }
+}
+
+@container vacstage (min-width: 560px) {
+  .vac-cal:not(.vac-cal--month) {
+    --vac-ring: min(26px, calc((100cqw - var(--vac-gap) * 4) / 24));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 769px) {
+  @container vacstage (min-width: 700px) {
+    .vac-cal:not(.vac-cal--month) {
+      --vac-ring: min(26px, calc((100cqw - var(--vac-gap) * 5) / 32));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      align-content: stretch;
+      overflow: hidden;
+    }
+
+    .vac-cal:not(.vac-cal--month) .vac-cal__mini {
+      grid-auto-rows: minmax(0, 1fr);
+      grid-template-rows: 1.35rem;
+    }
+
+    .vac-cal:not(.vac-cal--month) .vac-cal__cell {
+      height: auto;
+    }
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1439px) {
+  .vac-staff {
+    width: 280px;
+  }
+
+  .vac-month {
+    width: 300px;
+  }
+
+  .vac-day {
+    width: 300px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1099px) {
+  .vac-staff {
+    width: 248px;
+  }
+
+  .vac-month,
+  .vac-day {
+    width: 272px;
+  }
+
+  .vac-staff__head {
+    padding-inline: 0.75rem;
+  }
+
+  .vac-staff__list {
+    padding-inline: 0.55rem;
+  }
+}
+
+.vac-toolbar .vac-toolbar__legend {
+  gap: 0.25rem 0.35rem;
+}
+
+.vac-toolbar .vac-toolbar__legend .vac-filters__legend-row {
+  height: 28px;
+  min-height: 0;
+  padding: 0 0.55rem;
+}
+
+.vac-toolbar .vac-toolbar__legend .vac-filters__legend-row span,
+.vac-toolbar .vac-toolbar__legend .vac-filters__legend-row b {
+  font-size: 0.78rem;
+}
+
+@container vacmain (max-width: 719px) {
+  .vac-toolbar .vac-toolbar__controls {
+    gap: 0.4rem;
+  }
+
+  .vac-toolbar .vac-filters__year {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: 15rem;
+  }
+
+  .vac-toolbar .vac-filters__modes {
+    flex-wrap: nowrap;
+  }
+
+  .vac-toolbar .vac-filters__chips {
+    order: 3;
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -0.75rem;
+    padding-inline: 0.75rem;
+    mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+  }
+
+  .vac-toolbar .vac-filters__chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .vac-toolbar .vac-filters__chip {
+    flex-shrink: 0;
+  }
+}
+
+@container vacmain (max-width: 420px) {
+  .vac-toolbar .vac-filters__chips {
+    gap: 0.3rem;
+  }
+
+  .vac-toolbar .vac-filters__chip {
+    padding: 0 0.6rem;
+    font-size: 0.75rem;
+  }
+}
+
+@container vacmain (max-width: 600px) {
+  .vac-gantt__sheet {
+    min-width: max(100%, calc(140px + var(--vac-days) * 32px));
+  }
+
+  .vac-gantt__row {
+    grid-template-columns: 140px minmax(0, 1fr);
+  }
+
+  .vac-gantt__name {
+    gap: 0.35rem;
+    padding: 0 0.5rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (max-width: 768px) {
+  .vac-toolbar .vac-filters__chip,
+  .vac-toolbar .vac-filters__mode {
+    height: 36px;
+    min-height: 0;
+  }
+
+  .vac-toolbar .vac-filters__year {
+    height: 36px;
+  }
+
+  .vac-toolbar .vac-filters__year button {
+    min-height: 0;
+    min-width: 36px;
+    height: 100%;
+  }
+
+  .vacation-schedule-page__body .vac-staff {
+    max-height: none;
+  }
+
+  .vacation-schedule-page__body .vac-staff__list {
+    flex: none;
+    max-height: min(52dvh, 360px);
+  }
+}
+
+@media (max-width: 640px) {
+  .vacation-schedule-page__main > .vacation-schedule-page__header {
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0.55rem;
+    column-gap: 0.5rem;
+    padding: 0.55rem 0.75rem 0.6rem;
+  }
+
+  .vacation-schedule-page__header > .vacation-schedule-page__header-start {
+    flex: 1 1 0;
+    min-width: 0;
+    gap: 0.5rem;
+  }
+
+  .vacation-schedule-page__header-start .vacation-schedule-page__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 1.125rem;
+  }
+
+  .vacation-schedule-page__header > .app-page-header-end {
+    display: contents;
+  }
+
+  .vacation-schedule-page__header .vac-page-add-btn {
+    order: 2;
+    width: 40px;
+    height: 40px;
+    min-height: 0;
+  }
+
+  .vacation-schedule-page__header .vac-switch {
+    order: 3;
+    flex: 1 1 100%;
+    display: flex;
+  }
+
+  .vacation-schedule-page__header .vac-switch .vac-switch__item {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    height: 36px;
+    min-height: 0;
+    padding: 0 0.5rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .vacation-schedule-page__header-start .vacation-schedule-page__title {
+    font-size: 0.92rem;
+    letter-spacing: -0.03em;
+  }
+
+  .vacation-schedule-page__header > .vacation-schedule-page__header-start {
+    gap: 0.35rem;
+  }
+}

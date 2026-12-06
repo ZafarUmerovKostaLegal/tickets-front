@@ -56,6 +56,7 @@ import {
 import { useI18n } from '@shared/i18n';
 import { localeTag } from '@shared/i18n/ticketUi';
 import { getInvoiceDetailUrl } from '@shared/config';
+import { canManageInvoices } from '@entities/time-tracking/model/timeTrackingAccess';
 import { useCurrentUser } from '@shared/hooks';
 import { getUsers, type User } from '@entities/user';
 import { DatePicker } from '@shared/ui/DatePicker';
@@ -299,6 +300,7 @@ export function ConfirmedPartnerReportsPanel({ subView, onSubViewChange, }: {
     const { t, locale } = useI18n();
     const { user: currentUser } = useCurrentUser();
     const canManageAll = canViewAllForReviewReports(currentUser);
+    const invoiceAccess = canManageInvoices(currentUser);
     const defaultRange = useMemo(() => reportsYtdRange(), []);
     const yearStart = useMemo(() => reportsYearStartIso(), []);
     const [filterDateFrom, setFilterDateFrom] = useState(defaultRange.dateFrom);
@@ -509,7 +511,7 @@ export function ConfirmedPartnerReportsPanel({ subView, onSubViewChange, }: {
     }, []);
 
     const loadInvoices = useCallback(() => {
-        if (!filterDateFrom.trim() || !filterDateTo.trim() || filterDateFrom > filterDateTo)
+        if (!invoiceAccess || !filterDateFrom.trim() || !filterDateTo.trim() || filterDateFrom > filterDateTo)
             return;
         void fetchAllInvoices({
             dateFrom: filterDateFrom,
@@ -519,7 +521,7 @@ export function ConfirmedPartnerReportsPanel({ subView, onSubViewChange, }: {
         }).catch(() => {
             setInvoices([]);
         });
-    }, [filterDateFrom, filterDateTo]);
+    }, [filterDateFrom, filterDateTo, invoiceAccess]);
 
     const dateRangeInvalid = Boolean(filterDateFrom && filterDateTo && filterDateFrom > filterDateTo);
 
@@ -1216,9 +1218,9 @@ export function ConfirmedPartnerReportsPanel({ subView, onSubViewChange, }: {
                             <button type="button" className="tt-reports__btn tt-reports__btn--outline tt-reports__btn--icon tt-partner-confirmed__icon-btn" disabled={exportBusySnapshotId === r.snapshotId} onClick={() => void exportSnapshotExcel(r)} title={exportBusySnapshotId === r.snapshotId ? t('timeTrackingPage.reports.partnerConfirmed.exportBusy') : t('timeTrackingPage.reports.partnerConfirmed.exportTitle')} aria-label={exportBusySnapshotId === r.snapshotId ? t('timeTrackingPage.reports.partnerConfirmed.exportBusyAria') : t('timeTrackingPage.reports.partnerConfirmed.exportAria')}>
                                 {exportBusySnapshotId === r.snapshotId ? <IcoSpinner /> : <IcoDownload />}
                             </button>
-                            <button type="button" className="tt-reports__btn tt-reports__btn--outline tt-reports__btn--icon tt-partner-confirmed__icon-btn" disabled={invoiceBusy} onClick={() => void generateInvoiceForRow(r)} title={invoiceTitle} aria-label={invoiceAria}>
+                            {invoiceAccess ? (<button type="button" className="tt-reports__btn tt-reports__btn--outline tt-reports__btn--icon tt-partner-confirmed__icon-btn" disabled={invoiceBusy} onClick={() => void generateInvoiceForRow(r)} title={invoiceTitle} aria-label={invoiceAria}>
                                 {invoiceBusy ? <IcoSpinner /> : <IcoInvoice />}
-                            </button>
+                            </button>) : null}
                             {canDelete ? (
                                 <button
                                     type="button"
@@ -1295,7 +1297,7 @@ export function ConfirmedPartnerReportsPanel({ subView, onSubViewChange, }: {
                 <label className="tt-partner-confirmed__filter-label" htmlFor="tt-partner-confirmed-partner-btn">{t('timeTrackingPage.reports.partnerConfirmed.filters.partner')}</label>
                 <SearchableSelect<PartnerFilterItem> className="tsp-srch" buttonClassName="tsp-srch__btn" buttonId="tt-partner-confirmed-partner-btn" portalDropdown portalZIndex={10050} portalMinWidth={280} placeholder={t('timeTrackingPage.reports.partnerConfirmed.filters.allPartners')} emptyListText={t('timeTrackingPage.reports.partnerConfirmed.filters.allPartners')} noMatchText={t('timeTrackingPage.common.notFound')} value={partnerFilterId} items={partnerFilterItems} getOptionValue={(o) => o.id} getOptionLabel={(o) => o.name} getSearchText={(o) => o.search} onSelect={(o) => setPartnerFilterId(o.id)} aria-label={t('timeTrackingPage.reports.partnerConfirmed.filters.partnerFilterAria')} />
             </div>
-            {!loading && !error && rows.length > 0 ? (
+            {invoiceAccess && !loading && !error && rows.length > 0 ? (
                 <div className="tt-partner-confirmed__combine">
                     <span>{t('timeTrackingPage.reports.partnerConfirmed.combineSelected').replace('{count}', String(selectedRows.length))}</span>
                     <button

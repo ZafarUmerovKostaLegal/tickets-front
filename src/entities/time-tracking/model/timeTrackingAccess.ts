@@ -12,6 +12,15 @@ export function hasFullTimeTrackingTabs(user: User | null | undefined): boolean 
     return user?.time_tracking_role === 'manager';
 }
 
+const INVOICE_ROLE_KEYS = new Set(['Главный администратор', 'Администратор', 'Партнер'].map(normalizeOrgRoleKey));
+const INVOICE_POSITIONS = new Set(['business development manager', 'contracts and bd assistant', 'accountant']);
+export function canManageInvoices(user: User | null | undefined): boolean {
+    if (!user || isScheduleOnlyAccount(user))
+        return false;
+    if (INVOICE_POSITIONS.has((user.position ?? '').trim().toLowerCase()))
+        return true;
+    return INVOICE_ROLE_KEYS.has(normalizeOrgRoleKey(user.role));
+}
 export function canViewTimeTrackingReports(user: User | null | undefined): boolean {
     if (!user)
         return false;
@@ -108,10 +117,7 @@ export function getVisibleTimeTrackingTabs(user: User | null | undefined): TimeT
     if (!canAccessTimeTracking(user))
         return [];
     if (hasFullTimeTrackingTabs(user)) {
-        const all = [...TIME_TRACKING_ALL_TAB_IDS];
-        if (!canViewTimeTrackingReports(user))
-            return all.filter((id) => id !== 'reports');
-        return all;
+        return TIME_TRACKING_ALL_TAB_IDS.filter((id) => (id !== 'reports' || canViewTimeTrackingReports(user)) && (id !== 'invoices' || canManageInvoices(user)));
     }
     if (user.time_tracking_role === 'user')
         return [...TIME_TRACKING_LIMITED_TAB_IDS];
