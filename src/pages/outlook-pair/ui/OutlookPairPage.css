@@ -164,3 +164,24 @@
   font-weight: 600;
   text-decoration: none;
 }
+
+.op-pair__number {
+  margin: 1rem 0 0.35rem;
+  color: var(--app-text-strong, var(--app-text));
+  font-size: 2.4rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+
+.op-pair__device--warn strong {
+  color: var(--app-danger, #dc2626);
+}
+
+.op-pair__deny {
+  border: 0;
+  background: none;
+  color: var(--app-danger, #dc2626);
+  cursor: pointer;
+  font: inherit;
+}

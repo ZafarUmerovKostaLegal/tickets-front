@@ -36,6 +36,7 @@ export const ruMessages: Messages = {
         todoInvitesBadgeAria: '{count} приглашений на доски',
         internalPortal: 'Внутренний портал',
         searchPlaceholder: 'Найти раздел…',
+        searchClear: 'Очистить поиск',
         searchEmpty: 'Разделы не найдены',
         greetingSubtitle: 'Выберите нужный раздел ниже или воспользуйтесь поиском в шапке.',
         treeRedecorate: 'Нарядить ёлку заново',
@@ -1417,8 +1418,15 @@ export const ruMessages: Messages = {
         device: 'Устройство',
         confirm: 'Подтвердить вход',
         confirming: 'Подтверждаем…',
-        doneTitle: 'Готово',
-        doneText: 'Вернитесь в Outlook — вход выполнится автоматически через пару секунд.',
+        doneTitle: 'Введите это число в Outlook',
+        doneText: 'Вход выполнится, только когда вы введёте число в Outlook на своём устройстве.',
+        numberWarning: 'Никому не сообщайте это число — ни по телефону, ни в чате. Если число у вас просят — это мошенники: нажмите «Это не я».',
+        network: 'Сеть',
+        sameNetwork: 'та же сеть, что у вас',
+        otherNetwork: 'другая сеть — подтверждайте, только если это ваше устройство',
+        deny: 'Это не я — отменить код',
+        deniedTitle: 'Код отменён',
+        deniedText: 'Устройство, запросившее код, не сможет войти. Если код вам кто-то прислал — сообщите в IT отдел.',
         notFound: 'Код не найден или устарел. Запросите новый код в Outlook.',
         failed: 'Не удалось подтвердить вход. Попробуйте ещё раз.',
         cancel: 'На главную',
@@ -1442,6 +1450,7 @@ export type Messages = {
         todoInvitesBadgeAria: string;
         internalPortal: string;
         searchPlaceholder: string;
+        searchClear: string;
         searchEmpty: string;
         greetingSubtitle: string;
         treeRedecorate: string;
@@ -2620,6 +2629,13 @@ export type Messages = {
         confirming: string;
         doneTitle: string;
         doneText: string;
+        numberWarning: string;
+        network: string;
+        sameNetwork: string;
+        otherNetwork: string;
+        deny: string;
+        deniedTitle: string;
+        deniedText: string;
         notFound: string;
         failed: string;
         cancel: string;

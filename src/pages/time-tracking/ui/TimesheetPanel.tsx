@@ -1404,7 +1404,7 @@ export function TimesheetPanel(props?: TimesheetPanelProps) {
             <span className="tsp__foot-total-n">{fmtHours(periodTotal)}</span>
         </div>
     </div>);
-    return (<div className={`tsp${viewMode === 'calendar' ? ' tsp--calendar-layout' : ''}`}>
+    return (<div className={`tsp tsp--view-${viewMode}${viewMode === 'calendar' ? ' tsp--calendar-layout' : ''}`}>
         <div className={`tsp__top${headingViewMode === 'day' && activeDayReportingBlocked ? ' tsp__top--day-week-closed' : ''}`}>
             <div className="tsp__top-l">
                 <button type="button" className="tsp__arr" onClick={prevPeriod} aria-label={headingViewMode === 'calendar' ? t('timeTrackingPage.timesheet.prevMonth') : t('timeTrackingPage.timesheet.back')} title={headingViewMode === 'calendar' ? t('timeTrackingPage.timesheet.prevMonthShort') : t('timeTrackingPage.timesheet.backShort')}>
@@ -1712,11 +1712,11 @@ export function TimesheetPanel(props?: TimesheetPanelProps) {
                         <span className="tsp__wtotal-lbl">
                             {viewMode === 'calendar' ? (<>
                                 {t('timeTrackingPage.timesheet.totalForMonth')}
-                                <br />
+                                <br />{' '}
                                 {t('timeTrackingPage.timesheet.forMonth')}
                             </>) : (<>
                                 {t('timeTrackingPage.timesheet.totalForWeek')}
-                                <br />
+                                <br />{' '}
                                 {t('timeTrackingPage.timesheet.forWeek')}
                             </>)}
                         </span>

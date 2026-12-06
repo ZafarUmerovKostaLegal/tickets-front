@@ -23,12 +23,12 @@ test.describe('@e2e Отпуска: снять выбор сотрудников
             await page.route('**/api/v1/vacations/schedule/absence-days**', (route) => json(route, []));
             await page.route('**/api/v1/vacations/leave-requests**', (route) => json(route, { items: [] }));
 
-            await page.goto('/vacation-schedule');
+            await page.goto('/vacation-schedule?tab=schedule');
             const staff = page.locator('aside.vac-staff');
-            if (!(await staff.isVisible().catch(() => false))) {
-                const menu = page.locator('.vacation-schedule-page__menu-btn');
-                if (await menu.isVisible().catch(() => false))
-                    await menu.click();
+            const sheetBtn = page.locator('.vac-mobile-staff__btn');
+            if (width <= 768) {
+                await sheetBtn.click({ timeout: 90_000 });
+                await expect(page.locator('.vac-staff-slot.is-open')).toBeVisible();
             }
             const person = staff.locator('.vac-staff__person').filter({ hasText: 'Anna Karimova' });
             await person.click({ timeout: 90_000 });

@@ -103,6 +103,7 @@ export function App({ host }: { host: Office.HostType | null }) {
   const [signInError, setSignInError] = useState('');
   const [signInDetails, setSignInDetails] = useState('');
   const [pairTicket, setPairTicket] = useState<PairingTicket | null>(null);
+  const [pairAsk, setPairAsk] = useState<{ attemptsLeft: number | null; resolve: (value: string) => void } | null>(null);
   const [pairBusy, setPairBusy] = useState(false);
   const pairAbort = useRef<AbortController | null>(null);
 
@@ -255,7 +256,10 @@ export function App({ host }: { host: Office.HostType | null }) {
       const me = await loginWithCode((ticket) => {
         setPairBusy(false);
         setPairTicket(ticket);
-      }, controller.signal);
+      }, controller.signal, (attemptsLeft) => new Promise<string>((resolve, reject) => {
+        controller.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+        setPairAsk({ attemptsLeft, resolve: (value) => { setPairAsk(null); resolve(value); } });
+      }));
       setProfile(me);
       setPhase('ready');
     } catch (error) {
@@ -265,6 +269,7 @@ export function App({ host }: { host: Office.HostType | null }) {
       if (pairAbort.current === controller) {
         pairAbort.current = null;
         setPairTicket(null);
+        setPairAsk(null);
         setPairBusy(false);
       }
     }
@@ -715,6 +720,7 @@ export function App({ host }: { host: Office.HostType | null }) {
         code={{
           ticket: pairTicket,
           busy: pairBusy,
+          ask: pairAsk,
           onStart: () => void startCodeSignIn(),
           onOpen: () => {
             if (pairTicket)

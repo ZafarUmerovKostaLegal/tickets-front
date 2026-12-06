@@ -5,7 +5,9 @@ import { routes } from '@shared/config';
 import { useI18n } from '@shared/i18n';
 import './OutlookPairPage.css';
 
-type Phase = 'idle' | 'busy' | 'done';
+type Phase = 'idle' | 'busy' | 'done' | 'denied';
+
+type PairInfo = { code: string; device: string; ip: string; sameNetwork: boolean };
 
 function cleanCode(raw: string): string {
     const value = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
@@ -23,11 +25,13 @@ export function OutlookPairPage() {
     const { t } = useI18n();
     const [params] = useSearchParams();
     const [code, setCode] = useState(() => cleanCode(params.get('code') ?? ''));
-    const [info, setInfo] = useState<{ code: string; device: string } | null>(null);
+    const [info, setInfo] = useState<PairInfo | null>(null);
+    const [number, setNumber] = useState('');
     const [phase, setPhase] = useState<Phase>('idle');
     const [error, setError] = useState('');
     const ready = code.replace('-', '').length === 8;
-    const deviceText = info?.code === code ? info.device : '';
+    const current = info?.code === code ? info : null;
+    const deviceText = current?.device ?? '';
 
     useEffect(() => {
         if (!ready)
@@ -40,9 +44,9 @@ export function OutlookPairPage() {
                     return;
                 }
                 if (response.ok) {
-                    const body = await response.json() as { device?: string };
+                    const body = await response.json() as { device?: string; requesterIp?: string; sameNetwork?: boolean };
                     setError('');
-                    setInfo({ code, device: deviceLabel(body.device ?? '') });
+                    setInfo({ code, device: deviceLabel(body.device ?? ''), ip: body.requesterIp ?? '', sameNetwork: Boolean(body.sameNetwork) });
                 }
             })
             .catch(() => undefined);
@@ -62,8 +66,12 @@ export function OutlookPairPage() {
                 body: JSON.stringify({ code }),
             });
             if (response.ok) {
-                setPhase('done');
-                return;
+                const body = await response.json() as { number?: string };
+                if (body.number) {
+                    setNumber(body.number);
+                    setPhase('done');
+                    return;
+                }
             }
             setError(t(response.status === 404 ? 'outlookPair.notFound' : 'outlookPair.failed'));
         }
@@ -73,17 +81,40 @@ export function OutlookPairPage() {
         setPhase('idle');
     };
 
+    const deny = async () => {
+        if (!ready || phase === 'busy')
+            return;
+        setPhase('busy');
+        try {
+            await apiFetch('/api/v1/auth/outlook/pair/deny', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code }),
+            });
+        }
+        catch {
+            // The code expires on its own; the user still sees that it is cancelled on their side.
+        }
+        setNumber('');
+        setPhase('denied');
+    };
+
     return (
         <main className="op-pair">
             <section className="op-pair__card" aria-live="polite">
-                {phase === 'done' ? (
+                {phase === 'denied' ? (
                     <>
-                        <span className="op-pair__icon op-pair__icon--ok" aria-hidden>
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
-                        </span>
-                        <h1>{t('outlookPair.doneTitle')}</h1>
-                        <p className="op-pair__lead">{t('outlookPair.doneText')}</p>
+                        <h1>{t('outlookPair.deniedTitle')}</h1>
+                        <p className="op-pair__lead">{t('outlookPair.deniedText')}</p>
                         <Link className="op-pair__link" to={routes.home}>{t('outlookPair.cancel')}</Link>
+                    </>
+                ) : phase === 'done' ? (
+                    <>
+                        <h1>{t('outlookPair.doneTitle')}</h1>
+                        <strong className="op-pair__number" aria-label={number.split('').join(' ')}>{number}</strong>
+                        <p className="op-pair__lead">{t('outlookPair.doneText')}</p>
+                        <p className="op-pair__warn" role="alert">{t('outlookPair.numberWarning')}</p>
+                        <button type="button" className="op-pair__link op-pair__deny" onClick={() => void deny()}>{t('outlookPair.deny')}</button>
                     </>
                 ) : (
                     <form onSubmit={(event) => void submit(event)}>
@@ -99,11 +130,17 @@ export function OutlookPairPage() {
                                 placeholder="ABCD-EFGH" maxLength={9} />
                         </label>
                         {deviceText ? <p className="op-pair__device">{t('outlookPair.device')}: <strong>{deviceText}</strong></p> : null}
+                        {current?.ip ? (
+                            <p className={`op-pair__device${current.sameNetwork ? '' : ' op-pair__device--warn'}`}>
+                                {t('outlookPair.network')}: <strong>{current.ip}</strong> — {t(current.sameNetwork ? 'outlookPair.sameNetwork' : 'outlookPair.otherNetwork')}
+                            </p>
+                        ) : null}
                         {error ? <p className="op-pair__error" role="alert">{error}</p> : null}
                         <button type="submit" className="op-pair__btn" disabled={!ready || phase === 'busy'}>
                             {phase === 'busy' ? t('outlookPair.confirming') : t('outlookPair.confirm')}
                         </button>
                         <p className="op-pair__warn">{t('outlookPair.warning')}</p>
+                        {ready ? <button type="button" className="op-pair__link op-pair__deny" onClick={() => void deny()}>{t('outlookPair.deny')}</button> : null}
                     </form>
                 )}
             </section>

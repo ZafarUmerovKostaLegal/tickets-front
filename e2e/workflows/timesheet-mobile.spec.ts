@@ -70,3 +70,40 @@ test.describe('@e2e Таймшит на десктопе', () => {
         await expect(page.locator('.tsp-mini')).toBeVisible();
     });
 });
+
+test.describe('@e2e Учёт времени: мобильная навигация', () => {
+    test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+    test('нижние вкладки и «Ещё» открывают все разделы', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        await mockEntries(page);
+        await page.goto('/time-tracking?tab=timesheet');
+
+        const tabbar = page.locator('.tt-tabbar');
+        await expect(tabbar).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('.time-page__navbar-current')).toHaveText('Время');
+
+        await tabbar.getByRole('button', { name: 'Отчёты' }).click();
+        await expect(page).toHaveURL(/tab=reports/);
+
+        await tabbar.getByRole('button', { name: 'Ещё' }).click();
+        const more = page.locator('.tt-more');
+        await expect(more).toBeVisible();
+        await more.getByRole('button', { name: 'Клиенты' }).click();
+        await expect(more).toBeHidden();
+        await expect(page).toHaveURL(/tab=clients/);
+        await expect(tabbar.getByRole('button', { name: 'Ещё' })).toHaveAttribute('aria-current', 'page');
+
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+        expect(overflow).toBeLessThanOrEqual(0);
+    });
+
+    test('на десктопе нижних вкладок нет', async ({ page, loginAs }) => {
+        await page.setViewportSize({ width: 1280, height: 860 });
+        await loginAs('partner');
+        await mockEntries(page);
+        await page.goto('/time-tracking?tab=timesheet');
+        await expect(page.locator('.time-page__navbar-tabs')).toBeVisible({ timeout: 30_000 });
+        await expect(page.locator('.tt-tabbar')).toHaveCount(0);
+    });
+});

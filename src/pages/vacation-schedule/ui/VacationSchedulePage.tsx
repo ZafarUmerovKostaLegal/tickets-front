@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useVacationLeavePendingBadge } from '@entities/vacation';
-import { useCurrentUser } from '@shared/hooks';
+import { useCurrentUser, useMediaQuery } from '@shared/hooks';
 import { useI18n } from '@shared/i18n';
 import { AppBackButton, AppHomeLogo } from '@shared/ui';
 import { absenceKindToUi, isVacationSystemRowId, vacationAttendanceMarksFromApi, type VacationAbsenceKind, type VacationScheduleEmployeeRow } from '../lib/vacationScheduleModel';
@@ -10,6 +10,9 @@ import { VacationAbsenceRequestModal } from './VacationAbsenceRequestModal';
 import { VacationAnalyticsPanel } from './VacationAnalyticsPanel';
 import { VacationCalendarFilters } from './VacationCalendarFilters';
 import { VacationDayDetails, type VacationDayDetailRow } from './VacationDayDetails';
+import { VacationMobileHome, type VacationAwayPerson } from './VacationMobileHome';
+import { VacationMobileMonthGrid } from './VacationMobileMonthGrid';
+import { VacationMobileTabBar, type VacationMobileTab } from './VacationMobileTabBar';
 import { VacationMonthPanel } from './VacationMonthPanel';
 import { VacationMonthTimeline, type VacationTimelineBar } from './VacationMonthTimeline';
 import { VacationEmployeeDetailModal } from './VacationEmployeeDetailModal';
@@ -39,10 +42,13 @@ import {
 } from '../lib/vacationCalendarFacts';
 import './VacationSchedulePage.css';
 import './VacationScheduleResponsive.css';
+import './VacationScheduleMobile.css';
 
-type View = 'calendar' | 'analytics' | 'mine' | 'to_decide' | 'all';
+type View = 'home' | 'calendar' | 'analytics' | 'mine' | 'to_decide' | 'all';
 
-const VIEW_IDS = new Set<View>(['calendar', 'mine', 'to_decide', 'all']);
+const VIEW_IDS = new Set<View>(['home', 'calendar', 'mine', 'to_decide', 'all']);
+
+const MOBILE_QUERY = '(max-width: 768px)';
 
 function ruCountWord(count: number, one: string, few: string, many: string): string {
     const mod10 = count % 10;
@@ -167,7 +173,9 @@ export function VacationSchedulePage() {
         [loading, user],
     );
     const { counts, toDecideBadge, minePendingBadge } = useVacationLeavePendingBadge(!loading);
-    const [view, setView] = useState<View>(() => parseView(searchParams.get('tab')) ?? 'calendar');
+    const isMobile = useMediaQuery(MOBILE_QUERY);
+    const [view, setView] = useState<View>(() => parseView(searchParams.get('tab')) ?? (isMobile ? 'home' : 'calendar'));
+    const [staffSheetOpen, setStaffSheetOpen] = useState(false);
     const [selectedEmployees, setSelectedEmployees] = useState<VacationScheduleEmployeeRow[]>([]);
     const [requestModalOpen, setRequestModalOpen] = useState(false);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -205,6 +213,16 @@ export function VacationSchedulePage() {
     }, [canDecideRequests, view]);
 
     useEffect(() => {
+        if (!isMobile && view === 'home')
+            setView('calendar');
+    }, [isMobile, view]);
+
+    useEffect(() => {
+        if (!isMobile || view !== 'calendar')
+            setStaffSheetOpen(false);
+    }, [isMobile, view]);
+
+    useEffect(() => {
         if (loading)
             return;
         const urlTab = searchParams.get('tab');
@@ -227,6 +245,25 @@ export function VacationSchedulePage() {
         [directory, facts.days, scheduleYear],
     );
     const daysByEmployee = useMemo(() => indexAbsenceDays(scheduleYear, marks), [marks, scheduleYear]);
+    const awayToday = useMemo<VacationAwayPerson[]>(() => {
+        if (scheduleYear !== today.getFullYear())
+            return [];
+        const legendByKind = new Map(facts.legend.map((item) => [item.kind, item]));
+        const out: VacationAwayPerson[] = [];
+        for (const person of directory) {
+            const hit = (daysByEmployee.get(person.id) ?? []).find((day) => day.iso === todayIso && day.kind !== 'remote');
+            if (!hit)
+                continue;
+            const legendItem = legendByKind.get(hit.kind);
+            out.push({
+                id: person.id,
+                label: person.label,
+                color: legendItem?.color ?? '#64748b',
+                kindLabel: legendItem?.label ?? hit.kind,
+            });
+        }
+        return out.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
+    }, [daysByEmployee, directory, facts.legend, scheduleYear, today, todayIso]);
     const allowedIds = useMemo(() => {
         if (statusFilter === 'all')
             return null;
@@ -570,7 +607,10 @@ export function VacationSchedulePage() {
         setScheduleYear(year);
         setViewMonth(month);
     };
-    const section = view === 'calendar' ? 'calendar' : view === 'analytics' ? 'analytics' : 'requests';
+    const section = view === 'home' ? 'home' : view === 'calendar' ? 'calendar' : view === 'analytics' ? 'analytics' : 'requests';
+    const mobileTab: VacationMobileTab = view === 'home' || view === 'calendar' || view === 'analytics'
+        ? view
+        : view === 'mine' ? 'mine' : 'approvals';
     const switchRef = useRef<HTMLElement>(null);
     const [switchThumb, setSwitchThumb] = useState({ x: 0, y: 0, w: 0, h: 0 });
     useLayoutEffect(() => {
@@ -591,8 +631,52 @@ export function VacationSchedulePage() {
         observer.observe(nav);
         return () => observer.disconnect();
     }, [section, requestsBadge]);
-    const showToDecideAttention = view === 'calendar' && canDecideRequests && counts.toDecideCount > 0;
-    const showMinePendingAttention = view === 'calendar' && counts.minePendingCount > 0;
+    const attentionView = view === 'calendar' || view === 'home';
+    const showToDecideAttention = attentionView && canDecideRequests && counts.toDecideCount > 0;
+    const showMinePendingAttention = attentionView && !isMobile && counts.minePendingCount > 0;
+    const toggleEmployee = (employee: VacationScheduleEmployeeRow) => {
+        setSelectedEmployees((prev) => (
+            prev.some((row) => row.id === employee.id)
+                ? prev.filter((row) => row.id !== employee.id)
+                : [...prev, employee]
+        ));
+    };
+    const staffSlot = (
+        <div className={`vac-staff-slot${staffSheetOpen ? ' is-open' : ''}`}>
+            {isMobile ? (
+                <button type="button" className="vac-staff-slot__backdrop" aria-label="Закрыть список сотрудников" tabIndex={staffSheetOpen ? 0 : -1} onClick={() => setStaffSheetOpen(false)} />
+            ) : null}
+            <div className="vac-staff-slot__sheet" role={isMobile ? 'dialog' : undefined} aria-modal={isMobile && staffSheetOpen ? true : undefined} aria-label={isMobile ? 'Сотрудники' : undefined} aria-hidden={isMobile && !staffSheetOpen ? true : undefined}>
+                {isMobile ? (
+                    <div className="vac-staff-slot__head">
+                        <span className="vac-staff-slot__grip" aria-hidden />
+                        <strong>Сотрудники</strong>
+                        <button type="button" className="vac-staff-slot__done" onClick={() => setStaffSheetOpen(false)}>Готово</button>
+                    </div>
+                ) : null}
+                <VacationEmployeeSidebar
+                    year={scheduleYear}
+                    selectedIds={selectedIds}
+                    allowedIds={allowedIds}
+                    onSelectEmployees={setSelectedEmployees}
+                    onToggleEmployee={toggleEmployee}
+                    onShownEmployees={rememberShown}
+                    onDirectory={rememberDirectory}
+                    initialQuery={staffUi.query}
+                    initialTeamFilterIds={staffUi.teamFilterIds}
+                    initialHiddenOpen={staffUi.hiddenOpen}
+                    initialCollapsedTeamIds={staffUi.collapsedTeamIds}
+                    onStaffUiChange={rememberStaffUi}
+                />
+            </div>
+        </div>
+    );
+    const goMobileTab = (tab: VacationMobileTab) => {
+        if (tab === 'approvals')
+            setView('to_decide');
+        else
+            setView(tab);
+    };
 
     const openRequests = () => {
         if (canDecideRequests && counts.toDecideCount > 0)
@@ -680,17 +764,25 @@ export function VacationSchedulePage() {
                         key={section}
                         className={`vacation-schedule-page__pane is-${section}`}
                     >
-                    {section === 'analytics' ? (
+                    {section === 'home' ? (
+                        <VacationMobileHome
+                            todayIso={todayIso}
+                            refreshToken={refreshToken}
+                            awayToday={awayToday}
+                            onPlan={() => setRequestModalOpen(true)}
+                            onOpenRequests={() => setView('mine')}
+                            onOpenCalendar={() => setView('calendar')}
+                        />
+                    ) : section === 'analytics' ? (
                         <VacationAnalyticsPanel year={scheduleYear} onYearChange={setScheduleYear} />
                     ) : section === 'requests' ? (
                         <div className="vac-requests">
-                            {canDecideRequests ? (
+                            {canDecideRequests && !(isMobile && view === 'mine') ? (
                                 <div className="vac-tabs" role="tablist" aria-label="Какие заявки показать">
-                                    {([
-                                        ['mine', 'Мои'],
-                                        ['to_decide', 'На согласование'],
-                                        ['all', 'Все'],
-                                    ] as const).map(([id, label]) => (
+                                    {(isMobile
+                                        ? [['to_decide', 'Ожидают'], ['all', 'Все заявки']] as const
+                                        : [['mine', 'Мои'], ['to_decide', 'На согласование'], ['all', 'Все']] as const
+                                    ).map(([id, label]) => (
                                         <button
                                             key={id}
                                             type="button"
@@ -721,27 +813,33 @@ export function VacationSchedulePage() {
                     ) : (
                         <>
                         <div className={`vac-board vac-board--plan${viewMonth != null ? ' vac-board--month' : ''}`}>
-                            <VacationEmployeeSidebar
-                                year={scheduleYear}
-                                selectedIds={selectedIds}
-                                allowedIds={allowedIds}
-                                onSelectEmployees={setSelectedEmployees}
-                                onToggleEmployee={(employee) => {
-                                    setSelectedEmployees((prev) => (
-                                        prev.some((row) => row.id === employee.id)
-                                            ? prev.filter((row) => row.id !== employee.id)
-                                            : [...prev, employee]
-                                    ));
-                                }}
-                                onShownEmployees={rememberShown}
-                                onDirectory={rememberDirectory}
-                                initialQuery={staffUi.query}
-                                initialTeamFilterIds={staffUi.teamFilterIds}
-                                initialHiddenOpen={staffUi.hiddenOpen}
-                                initialCollapsedTeamIds={staffUi.collapsedTeamIds}
-                                onStaffUiChange={rememberStaffUi}
-                            />
+                            {isMobile ? null : staffSlot}
                             <div className="vac-board__main">
+                            {isMobile ? (
+                                <div className="vac-mobile-staff">
+                                    <button
+                                        type="button"
+                                        className={`vac-mobile-staff__btn${selectedEmployees.length > 0 ? ' is-on' : ''}`}
+                                        aria-haspopup="dialog"
+                                        aria-expanded={staffSheetOpen}
+                                        onClick={() => setStaffSheetOpen(true)}
+                                    >
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                                            <circle cx="9" cy="8" r="3.5" />
+                                            <path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.8 2.6 2.5 3 5.2" />
+                                        </svg>
+                                        <span>{selectedEmployees.length > 0 ? `Выбрано: ${selectedEmployees.length}` : 'Все сотрудники'}</span>
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                                            <path d="m6 9 6 6 6-6" />
+                                        </svg>
+                                    </button>
+                                    {selectedEmployees.length > 0 ? (
+                                        <button type="button" className="vac-mobile-staff__clear" onClick={() => setSelectedEmployees([])}>
+                                            Сбросить
+                                        </button>
+                                    ) : null}
+                                </div>
+                            ) : null}
                             <VacationCalendarFilters
                                 year={scheduleYear}
                                 onYearChange={(next) => setScheduleYear(Math.min(2100, Math.max(2000, next)))}
@@ -750,8 +848,13 @@ export function VacationSchedulePage() {
                                 monthOpen={viewMonth != null}
                                 monthIndex={viewMonth}
                                 onMonthStep={stepCalendarMonth}
-                                onShowYear={() => openCalendarMonth(null)}
-                                onShowMonth={() => openCalendarMonth(scheduleYear === today.getFullYear() ? today.getMonth() : (viewMonth ?? 0))}
+                                onShowYear={() => {
+                                    if (isMobile && viewMonth != null)
+                                        setSideMonth(viewMonth);
+                                    openCalendarMonth(null);
+                                }}
+                                onShowMonth={() => openCalendarMonth(isMobile ? sideMonth : scheduleYear === today.getFullYear() ? today.getMonth() : (viewMonth ?? 0))}
+                                modeLabels={isMobile ? ['Календарь', 'Команда'] : undefined}
                                 legend={facts.legend}
                                 kindCounts={kindCounts}
                                 hiddenKinds={hiddenKinds}
@@ -777,6 +880,22 @@ export function VacationSchedulePage() {
                                         <div key={index} className="vac-cal-skel__month" />
                                     ))}
                                 </div>
+                            ) : viewMonth == null && isMobile ? (
+                            <VacationMobileMonthGrid
+                                year={scheduleYear}
+                                monthIndex={sideMonth}
+                                marksByDay={marksByDay}
+                                selectedPeriod={selectedPeriod}
+                                onPickMonth={setSideMonth}
+                                onStepMonth={stepSideMonth}
+                                onSelectDay={(monthIndex, day) => {
+                                    setSelectedPeriod((prev) => {
+                                        if (!prev || prev.start.monthIndex !== prev.end.monthIndex || prev.start.day !== prev.end.day)
+                                            return { start: { monthIndex, day }, end: { monthIndex, day } };
+                                        return { start: prev.start, end: { monthIndex, day } };
+                                    });
+                                }}
+                            />
                             ) : viewMonth == null ? (
                             <VacationYearCalendar
                                 year={scheduleYear}
@@ -815,13 +934,9 @@ export function VacationSchedulePage() {
                                         end: { monthIndex: month, day: endDay },
                                     });
                                 }}
-                                onToggle={(person) => {
-                                    setSelectedEmployees((prev) => (
-                                        prev.some((row) => row.id === person.id)
-                                            ? prev.filter((row) => row.id !== person.id)
-                                            : [...prev, person]
-                                    ));
-                                }}
+                                onToggle={toggleEmployee}
+                                compact={isMobile}
+                                onStepMonth={stepCalendarMonth}
                             />
                             )}
                             </div>
@@ -869,6 +984,28 @@ export function VacationSchedulePage() {
                     </div>
                 </div>
             </main>
+            {isMobile ? staffSlot : null}
+            {isMobile && view !== 'home' ? (
+                <button
+                    type="button"
+                    className="vac-fab"
+                    onClick={() => setRequestModalOpen(true)}
+                    aria-label="Новая заявка на отсутствие"
+                >
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                        <path d="M12 5v14M5 12h14" />
+                    </svg>
+                </button>
+            ) : null}
+            {isMobile ? (
+                <VacationMobileTabBar
+                    active={mobileTab}
+                    showApprovals={canDecideRequests}
+                    approvalsBadge={toDecideBadge}
+                    mineBadge={minePendingBadge}
+                    onSelect={goMobileTab}
+                />
+            ) : null}
             <VacationAbsenceRequestModal
                 open={requestModalOpen}
                 onClose={() => setRequestModalOpen(false)}

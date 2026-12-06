@@ -12,6 +12,7 @@ export { SearchableSelect, type SearchableSelectRef } from './SearchableSelect';
 export { Pagination } from './Pagination';
 export { AppBackButton, type AppBackButtonProps } from './AppBackButton';
 export { AppHomeLogo, type AppHomeLogoProps } from './AppHomeLogo';
+export { BrandWordmark } from './BrandWordmark';
 export { AppPageSettings, type AppPageSettingsProps } from './AppPageSettings';
 export { LanguageSwitcher } from './LanguageSwitcher';
 export { HeaderUserMenu, type HeaderUserMenuProps } from './HeaderUserMenu';

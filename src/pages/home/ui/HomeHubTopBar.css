@@ -1,4 +1,6 @@
 .home-hub-topbar {
+    --hub-topbar-ctl: 40px;
+    --hub-topbar-logo: 40px;
     position: sticky;
     top: 0;
     z-index: 90;
@@ -14,19 +16,16 @@ body[data-theme='dark'] .home-hub-topbar {
     --hub-divider: var(--app-border);
 }
 
-body[data-theme='dark'] .home-hub-topbar__brand-logo {
-    filter: invert(1) hue-rotate(180deg);
-}
-
 .home-hub-topbar__inner {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 560px) minmax(0, 1fr);
+    grid-template-areas: 'brand search actions';
     align-items: center;
-    gap: 1rem 1.5rem;
+    gap: 0.75rem 1.5rem;
     width: 100%;
     min-height: 64px;
-    padding: var(--mob-safe-top, 0px) max(1.25rem, var(--mob-safe-right, 0px)) 0
-        max(1.25rem, var(--mob-safe-left, 0px));
+    padding: var(--mob-safe-top, 0px) max(1.5rem, var(--mob-safe-right, 0px)) 0
+        max(1.5rem, var(--mob-safe-left, 0px));
     box-sizing: border-box;
 }
 
@@ -35,138 +34,56 @@ body[data-theme='dark'] .home-hub-topbar__brand-logo {
     justify-content: space-between;
 }
 
-@media (max-width: 768px) {
-    .home-hub-topbar__inner {
-        grid-template-columns: minmax(0, 1fr) auto;
-        grid-template-areas:
-            'brand actions'
-            'search search';
-        gap: 0.5rem 0.5rem;
-        min-height: 0;
-        padding:
-            var(--mob-safe-top, 0px)
-            max(0.75rem, var(--mob-safe-right, 0px))
-            0.55rem
-            max(0.75rem, var(--mob-safe-left, 0px));
-    }
-
-    .home-hub-topbar__brand {
-        grid-area: brand;
-        gap: 0;
-        min-width: 0;
-    }
-
-    .home-hub-topbar__brand-logo {
-        height: 1.7rem;
-    }
-
-    .home-hub-topbar__brand-sub {
-        display: none;
-    }
-
-    .home-hub-topbar__search {
-        grid-area: search;
-        max-width: none;
-        justify-self: stretch;
-    }
-
-    .home-hub-topbar__search-input {
-        height: 2.35rem;
-        padding-left: 2.15rem;
-        font-size: 0.8125rem;
-    }
-
-    .home-hub-topbar__search-icon {
-        left: 0.75rem;
-    }
-
-    .home-hub-topbar__search-kbd {
-        display: none;
-    }
-
-    .home-hub-topbar__actions {
-        grid-area: actions;
-    }
-
-    .home-hub-topbar__actions .app-header-actions {
-        gap: 0.35rem;
-    }
-
-    .home-hub-topbar__actions .app-header-action--icon,
-    .home-hub-topbar__actions .app-header-action--notifications {
-        width: 2.2rem;
-        height: 2.2rem;
-        min-width: 2.2rem;
-        border-radius: 10px;
-    }
-
-    .home-hub-topbar__actions .header-user-menu__text,
-    .home-hub-topbar__actions .header-user-menu__chevron {
-        display: none;
-    }
-
-    .home-hub-topbar__actions .header-user-menu--standalone .header-user-menu__trigger {
-        width: 2.2rem;
-        height: 2.2rem;
-        min-width: 2.2rem;
-        max-width: none;
-        padding: 0;
-        justify-content: center;
-        border-radius: 10px;
-    }
-
-    .home-hub-topbar__actions .header-user-menu__avatar,
-    .home-hub-topbar__actions .header-user-menu__avatar--initials,
-    .home-hub-topbar__actions .header-user-menu__avatar--empty {
-        width: 1.55rem;
-        height: 1.55rem;
-        font-size: 0.625rem;
-    }
-}
+/* ── Brand ─────────────────────────────────────────── */
 
 .home-hub-topbar__brand {
+    grid-area: brand;
+    justify-self: start;
     display: inline-flex;
     align-items: center;
-    gap: 0.65rem;
-    text-decoration: none;
-    color: inherit;
     min-width: 0;
+    padding: 4px;
+    margin: -4px;
+    border-radius: 10px;
+    color: #111;
+    text-decoration: none;
+    transition: opacity 0.15s ease;
 }
 
+.home-hub-topbar__brand:hover {
+    opacity: 0.82;
+}
+
+.home-hub-topbar__brand:focus-visible {
+    outline: 2px solid var(--app-accent, #4f46e5);
+    outline-offset: 2px;
+}
+
+body[data-theme='dark'] .home-hub-topbar__brand {
+    color: #f3f4f6;
+}
+
+/* Inline SVG at an integer pixel height — stays sharp, no raster filters. */
 .home-hub-topbar__brand-logo {
-    width: auto;
-    height: 2.1rem;
-    flex-shrink: 0;
     display: block;
-    object-fit: contain;
+    flex-shrink: 0;
+    width: auto;
+    height: var(--hub-topbar-logo);
+    aspect-ratio: 427 / 212;
+    overflow: visible;
     user-select: none;
     pointer-events: none;
 }
 
-.home-hub-topbar__brand-text {
-    display: flex;
-    flex-direction: column;
-    gap: 0.1rem;
-    min-width: 0;
-}
-
-.home-hub-topbar__brand-sub {
-    font-size: 0.625rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--hub-muted, #9ca3af);
-    line-height: 1.2;
-}
+/* ── Search ────────────────────────────────────────── */
 
 .home-hub-topbar__search {
+    grid-area: search;
     position: relative;
     display: flex;
     align-items: center;
     width: 100%;
-    max-width: min(520px, 100%);
-    margin: 0 auto;
-    justify-self: center;
+    min-width: 0;
 }
 
 .home-hub-topbar__search-icon {
@@ -175,143 +92,153 @@ body[data-theme='dark'] .home-hub-topbar__brand-logo {
     display: flex;
     color: var(--hub-muted, #9ca3af);
     pointer-events: none;
+    transition: color 0.15s ease;
 }
 
 .home-hub-topbar__search-icon svg {
-    width: 1rem;
-    height: 1rem;
+    width: 1.0625rem;
+    height: 1.0625rem;
+}
+
+.home-hub-topbar__search:focus-within .home-hub-topbar__search-icon {
+    color: var(--app-accent, #4f46e5);
 }
 
 .home-hub-topbar__search-input {
     width: 100%;
-    height: 2.5rem;
-    padding: 0 2.25rem 0 2.35rem;
+    height: var(--hub-topbar-ctl);
+    padding: 0 2.6rem 0 2.6rem;
     border: 1px solid var(--hub-divider, #e8eaee);
-    border-radius: 999px;
-    background: #f9fafb;
+    border-radius: 12px;
+    background: #f6f7f9;
     color: var(--app-text);
     font: inherit;
     font-size: 0.875rem;
     box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
     transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.home-hub-topbar__search-input::-webkit-search-cancel-button {
+    display: none;
 }
 
 .home-hub-topbar__search-input::placeholder {
     color: var(--hub-muted, #9ca3af);
 }
 
+.home-hub-topbar__search-input:hover {
+    border-color: color-mix(in srgb, var(--app-accent, #4f46e5) 20%, var(--hub-divider, #e8eaee));
+}
+
 .home-hub-topbar__search-input:focus {
     outline: none;
-    border-color: color-mix(in srgb, var(--app-accent, #6366f1) 35%, var(--hub-divider, #e8eaee));
-    background: #fff;
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent, #6366f1) 12%, transparent);
+    border-color: color-mix(in srgb, var(--app-accent, #4f46e5) 45%, var(--hub-divider, #e8eaee));
+    background: var(--app-surface, #fff);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--app-accent, #4f46e5) 14%, transparent);
 }
 
 body[data-theme='dark'] .home-hub-topbar__search-input {
     background: var(--app-surface-soft);
 }
 
-.home-hub-topbar__search-kbd {
+.home-hub-topbar__search-kbd,
+.home-hub-topbar__search-clear {
     position: absolute;
-    right: 0.75rem;
+    right: 0.6rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 1.35rem;
-    height: 1.35rem;
-    padding: 0 0.25rem;
+}
+
+.home-hub-topbar__search-kbd {
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding: 0 0.3rem;
     border: 1px solid var(--hub-divider, #e8eaee);
-    border-radius: 5px;
-    background: #fff;
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: var(--app-surface, #fff);
     color: var(--hub-muted, #9ca3af);
     font-family: inherit;
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
     font-weight: 600;
     line-height: 1;
+    box-sizing: border-box;
     pointer-events: none;
 }
 
+.home-hub-topbar__search:focus-within .home-hub-topbar__search-kbd {
+    display: none;
+}
+
+.home-hub-topbar__search-clear {
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--hub-muted, #9ca3af);
+    cursor: pointer;
+}
+
+.home-hub-topbar__search-clear:hover {
+    color: var(--app-text);
+    background: color-mix(in srgb, var(--app-muted, #64748b) 12%, transparent);
+}
+
+.home-hub-topbar__search-clear svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+/* ── Actions ───────────────────────────────────────── */
+
 .home-hub-topbar__actions {
+    grid-area: actions;
+    justify-self: end;
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    flex-shrink: 0;
+    min-width: 0;
 }
 
 .home-hub-topbar__actions .app-header-actions {
-    gap: 0.45rem;
+    gap: 0.5rem;
 }
 
-@media (min-width: 769px) and (max-width: 900px) {
-    .home-hub-topbar__inner {
-        grid-template-columns: 1fr auto;
-        grid-template-areas:
-            'brand actions'
-            'search search';
-        gap: 0.65rem 0.75rem;
-        padding-bottom: 0.65rem;
-    }
-
-    .home-hub-topbar__brand {
-        grid-area: brand;
-    }
-
-    .home-hub-topbar__search {
-        grid-area: search;
-        max-width: none;
-        justify-self: stretch;
-    }
-
-    .home-hub-topbar__actions {
-        grid-area: actions;
-    }
-
-    .home-hub-topbar__search-kbd {
-        display: none;
-    }
+.home-hub-topbar__actions .app-header-action--icon,
+.home-hub-topbar__actions .app-header-action--notifications {
+    width: var(--hub-topbar-ctl);
+    height: var(--hub-topbar-ctl);
+    min-width: var(--hub-topbar-ctl);
 }
 
-@media (max-width: 600px) {
-    .home-hub-topbar__brand-logo {
-        height: 1.55rem;
-    }
+.home-hub-topbar__actions .header-user-menu--standalone .header-user-menu__trigger {
+    height: var(--hub-topbar-ctl);
 }
 
-@media (min-width: 601px) and (max-width: 900px) {
+/* ── Tablet: compact user chip ─────────────────────── */
+
+@media (max-width: 1100px) {
     .home-hub-topbar__inner {
         grid-template-columns: auto minmax(0, 1fr) auto;
-        grid-template-areas: 'brand search actions';
-        gap: 0.75rem;
-        min-height: 60px;
-        padding-bottom: 0;
-    }
-
-    .home-hub-topbar__search {
-        max-width: 32rem;
-        justify-self: center;
-        width: 100%;
+        gap: 0.75rem 1rem;
     }
 
     .home-hub-topbar__actions .header-user-menu__text,
     .home-hub-topbar__actions .header-user-menu__chevron {
         display: none;
     }
-}
 
-@media (max-width: 600px) {
-    .home-hub-topbar__search-input {
-        font-size: 16px;
-    }
-}
-
-@media (max-width: 360px) {
-    .home-hub-topbar__inner {
-        padding-left: max(0.6rem, var(--mob-safe-left, 0px));
-        padding-right: max(0.6rem, var(--mob-safe-right, 0px));
-    }
-
-    .home-hub-topbar__actions .app-header-actions {
-        gap: 0.25rem;
+    .home-hub-topbar__actions .header-user-menu--standalone .header-user-menu__trigger {
+        width: var(--hub-topbar-ctl);
+        min-width: var(--hub-topbar-ctl);
+        max-width: none;
+        padding: 0;
+        justify-content: center;
     }
 }
 
@@ -321,50 +248,68 @@ body[data-theme='dark'] .home-hub-topbar__search-input {
     }
 }
 
-@media (max-width: 600px) {
-    .home-hub-topbar .home-hub-topbar__inner {
-        gap: 0.4rem 0.5rem;
-        padding-top: max(0.4rem, var(--mob-safe-top, 0px));
-        padding-bottom: 0.45rem;
+/* ── Mobile: brand + actions row, full-width search below ── */
+
+@media (max-width: 768px) {
+    .home-hub-topbar {
+        --hub-topbar-logo: 32px;
+    }
+
+    .home-hub-topbar__inner {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-areas:
+            'brand actions'
+            'search search';
+        gap: 0.5rem 0.5rem;
+        min-height: 0;
+        padding:
+            max(0.5rem, var(--mob-safe-top, 0px))
+            max(0.75rem, var(--mob-safe-right, 0px))
+            0.625rem
+            max(0.75rem, var(--mob-safe-left, 0px));
+    }
+
+    .home-hub-topbar__inner--meeting-room {
+        padding-bottom: 0.5rem;
+    }
+
+    .home-hub-topbar__search-input {
+        /* 16px prevents iOS zoom on focus */
+        font-size: 16px;
+        border-radius: 12px;
+    }
+
+    .home-hub-topbar__actions .app-header-actions {
+        gap: 0.375rem;
+    }
+
+    .home-hub-topbar__actions .app-header-action--icon,
+    .home-hub-topbar__actions .app-header-action--notifications,
+    .home-hub-topbar__actions .header-user-menu--standalone .header-user-menu__trigger {
+        border-radius: 12px;
+    }
+
+    .home-hub-topbar__actions .header-user-menu__avatar,
+    .home-hub-topbar__actions .header-user-menu__avatar--initials,
+    .home-hub-topbar__actions .header-user-menu__avatar--empty {
+        width: 1.75rem;
+        height: 1.75rem;
+        font-size: 0.6875rem;
+    }
+}
+
+@media (max-width: 360px) {
+    .home-hub-topbar {
+        --hub-topbar-ctl: 38px;
+        --hub-topbar-logo: 28px;
+    }
+
+    .home-hub-topbar__inner {
         padding-left: max(0.625rem, var(--mob-safe-left, 0px));
         padding-right: max(0.625rem, var(--mob-safe-right, 0px));
     }
 
-    .home-hub-topbar .home-hub-topbar__brand-logo {
-        height: 1.4rem;
-    }
-
-    .home-hub-topbar .home-hub-topbar__actions .app-header-actions {
-        gap: 0.3rem;
-    }
-
-    .home-hub-topbar .home-hub-topbar__actions .app-header-action--icon,
-    .home-hub-topbar .home-hub-topbar__actions .app-header-action--notifications,
-    .home-hub-topbar .home-hub-topbar__actions .header-user-menu--standalone .header-user-menu__trigger {
-        width: 2.1rem;
-        height: 2.1rem;
-        min-width: 2.1rem;
-        min-height: 0;
-        border-radius: 9px;
-    }
-
-    .home-hub-topbar .home-hub-topbar__actions .header-user-menu__avatar,
-    .home-hub-topbar .home-hub-topbar__actions .header-user-menu__avatar--initials,
-    .home-hub-topbar .home-hub-topbar__actions .header-user-menu__avatar--empty {
-        width: 1.45rem;
-        height: 1.45rem;
-    }
-
-    .home-hub-topbar .home-hub-topbar__search-input {
-        height: 2.25rem;
-        min-height: 0;
-        border-radius: 10px;
-    }
-}
-
-@media (max-width: 600px) {
-    .home-hub-topbar .home-hub-topbar__brand,
-    .home-hub-topbar .home-hub-topbar__brand a {
-        min-height: 0;
+    .home-hub-topbar__actions .app-header-actions {
+        gap: 0.25rem;
     }
 }

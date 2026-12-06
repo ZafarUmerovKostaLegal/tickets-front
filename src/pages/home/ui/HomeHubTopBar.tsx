@@ -3,7 +3,7 @@ import { routes } from '@shared/config';
 import { useI18n } from '@shared/i18n';
 import { useCurrentUser } from '@shared/hooks';
 import { isMeetingRoomAccount } from '@shared/lib/meetingRoomAccounts';
-import { AppPageSettings } from '@shared/ui';
+import { AppPageSettings, BrandWordmark } from '@shared/ui';
 import { HeaderNotifications } from '@pages/home/ui/HeaderNotifications';
 import './HomeHubTopBar.css';
 
@@ -34,14 +34,7 @@ export function HomeHubTopBar({ searchQuery, onSearchChange }: HomeHubTopBarProp
                     className="home-hub-topbar__brand"
                     aria-label={t('brand.homeAria')}
                 >
-                    <img
-                        src="/KostaLegal-logo-02-black.svg"
-                        alt="Kosta Legal"
-                        className="home-hub-topbar__brand-logo"
-                        width={439}
-                        height={219}
-                        draggable={false}
-                    />
+                    <BrandWordmark className="home-hub-topbar__brand-logo" />
                 </Link>
 
                 {meetingRoom ? null : (
@@ -54,12 +47,31 @@ export function HomeHubTopBar({ searchQuery, onSearchChange }: HomeHubTopBarProp
                         className="home-hub-topbar__search-input"
                         value={searchQuery}
                         onChange={(e) => onSearchChange(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Escape' && searchQuery) {
+                                e.preventDefault();
+                                onSearchChange('');
+                            }
+                        }}
                         placeholder={t('homeHub.searchPlaceholder')}
                         aria-label={t('homeHub.searchPlaceholder')}
                         autoComplete="off"
                         spellCheck={false}
                     />
-                    <kbd className="home-hub-topbar__search-kbd" aria-hidden>/</kbd>
+                    {searchQuery ? (
+                        <button
+                            type="button"
+                            className="home-hub-topbar__search-clear"
+                            aria-label={t('homeHub.searchClear')}
+                            onClick={() => onSearchChange('')}
+                        >
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                                <path d="M18 6 6 18M6 6l12 12" />
+                            </svg>
+                        </button>
+                    ) : (
+                        <kbd className="home-hub-topbar__search-kbd" aria-hidden>/</kbd>
+                    )}
                 </label>
                 )}
 

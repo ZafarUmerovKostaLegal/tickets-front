@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { listTimeTrackingTeams } from '@entities/time-tracking';
+import { useMediaQuery } from '@shared/hooks';
 import {
     getVacationScheduleEmployee,
     listVacationAbsenceDays,
@@ -218,6 +219,7 @@ export function VacationLeaveYearCalendarModal({
     const [hover, setHover] = useState<{ iso: string; x: number; top: number; bottom: number } | null>(null);
     const canHover = typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(hover: hover)').matches;
     const monthRefs = useRef<Array<HTMLElement | null>>([]);
+    const isMobile = useMediaQuery('(max-width: 768px)');
 
     useEffect(() => {
         if (!open || !request)
@@ -438,6 +440,70 @@ export function VacationLeaveYearCalendarModal({
         || actions?.canCancelApproved
         || actions?.canDelete,
     );
+    const actionsCard = showActions ? (
+        <section className="vac-yr-cal__side-card vac-yr-cal__side-card--actions">
+            <h3 className="vac-yr-cal__side-title">Действия по заявке</h3>
+            <div className="vac-yr-cal__actions">
+                {onOpenPdf && (
+                    <button
+                        type="button"
+                        className="vac-lr-card__btn vac-lr-card__btn--ghost"
+                        onClick={() => onOpenPdf(request)}
+                    >
+                        PDF
+                    </button>
+                )}
+                {actions?.canWithdraw && onWithdraw && (
+                    <button
+                        type="button"
+                        className="vac-lr-card__btn vac-lr-card__btn--danger"
+                        onClick={() => onWithdraw(request)}
+                        title="Отозвать заявку, пока она на согласовании"
+                    >
+                        Отозвать
+                    </button>
+                )}
+                {actions?.canCancelApproved && onCancelApproved && (
+                    <button
+                        type="button"
+                        className="vac-lr-card__btn vac-lr-card__btn--danger"
+                        onClick={() => onCancelApproved(request)}
+                        title="Отменить согласованное отсутствие и убрать дни из графика"
+                    >
+                        Отменить
+                    </button>
+                )}
+                {actions?.canDelete && onDelete && (
+                    <button
+                        type="button"
+                        className="vac-lr-card__btn vac-lr-card__btn--danger"
+                        onClick={() => onDelete(request)}
+                        title="Удалить заявку безвозвратно"
+                    >
+                        Удалить
+                    </button>
+                )}
+                {actions?.canDecide && onDecline && (
+                    <button
+                        type="button"
+                        className="vac-lr-card__btn vac-lr-card__btn--decline"
+                        onClick={() => onDecline(request)}
+                    >
+                        Отклонить
+                    </button>
+                )}
+                {actions?.canDecide && onApprove && (
+                    <button
+                        type="button"
+                        className="vac-lr-card__btn vac-lr-card__btn--approve"
+                        onClick={() => onApprove(request)}
+                    >
+                        Утвердить
+                    </button>
+                )}
+            </div>
+        </section>
+    ) : null;
 
     return createPortal(
         <div
@@ -666,70 +732,7 @@ export function VacationLeaveYearCalendarModal({
                     </div>
 
                     <aside className="vac-yr-cal__side" aria-label="Детали">
-                        {showActions && (
-                            <section className="vac-yr-cal__side-card vac-yr-cal__side-card--actions">
-                                <h3 className="vac-yr-cal__side-title">Действия по заявке</h3>
-                                <div className="vac-yr-cal__actions">
-                                    {onOpenPdf && (
-                                        <button
-                                            type="button"
-                                            className="vac-lr-card__btn vac-lr-card__btn--ghost"
-                                            onClick={() => onOpenPdf(request)}
-                                        >
-                                            PDF
-                                        </button>
-                                    )}
-                                    {actions?.canWithdraw && onWithdraw && (
-                                        <button
-                                            type="button"
-                                            className="vac-lr-card__btn vac-lr-card__btn--danger"
-                                            onClick={() => onWithdraw(request)}
-                                            title="Отозвать заявку, пока она на согласовании"
-                                        >
-                                            Отозвать
-                                        </button>
-                                    )}
-                                    {actions?.canCancelApproved && onCancelApproved && (
-                                        <button
-                                            type="button"
-                                            className="vac-lr-card__btn vac-lr-card__btn--danger"
-                                            onClick={() => onCancelApproved(request)}
-                                            title="Отменить согласованное отсутствие и убрать дни из графика"
-                                        >
-                                            Отменить
-                                        </button>
-                                    )}
-                                    {actions?.canDelete && onDelete && (
-                                        <button
-                                            type="button"
-                                            className="vac-lr-card__btn vac-lr-card__btn--danger"
-                                            onClick={() => onDelete(request)}
-                                            title="Удалить заявку безвозвратно"
-                                        >
-                                            Удалить
-                                        </button>
-                                    )}
-                                    {actions?.canDecide && onDecline && (
-                                        <button
-                                            type="button"
-                                            className="vac-lr-card__btn vac-lr-card__btn--decline"
-                                            onClick={() => onDecline(request)}
-                                        >
-                                            Отклонить
-                                        </button>
-                                    )}
-                                    {actions?.canDecide && onApprove && (
-                                        <button
-                                            type="button"
-                                            className="vac-lr-card__btn vac-lr-card__btn--approve"
-                                            onClick={() => onApprove(request)}
-                                        >
-                                            Утвердить
-                                        </button>
-                                    )}
-                                </div>
-                            </section>
-                        )}
+                        {isMobile ? null : actionsCard}
                         <section className="vac-yr-cal__side-card">
                             <h3 className="vac-yr-cal__side-title">Выбранный день</h3>
                             {selectedIso ? (
@@ -847,6 +850,7 @@ export function VacationLeaveYearCalendarModal({
                         </section>
                     </aside>
                 </div>
+                {isMobile ? actionsCard : null}
             </div>
             {hover ? (
                 <DayTip

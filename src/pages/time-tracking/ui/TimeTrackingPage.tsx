@@ -1,10 +1,9 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { routes } from '@shared/config';
 import { OUTLOOK_ADD_TIME_EVENT } from '@entities/todo/lib/outlookAddTimeRequest';
 import { AppBackButton, AppPageSettings, AttentionBanner } from '@shared/ui';
-import { useCurrentUser } from '@shared/hooks';
+import { useCurrentUser, useMediaQuery } from '@shared/hooks';
 import { isHiddenSystemUser } from '@shared/lib';
 import { isScheduleOnlyAccount } from '@shared/lib/scheduleOnlyAccount';
 import { useI18n } from '@shared/i18n';
@@ -25,8 +24,9 @@ import {
     TimeUsersPanel,
     TimesheetPanel,
 } from './timeTrackingLazyPanels';
-import { IconMenu } from '@widgets/sidebar/ui/SidebarIcons';
+import { TimeMobileMore, TimeMobileTabBar, splitMobileSections, type TimeMobileSection } from './TimeMobileNav';
 import './TimeTrackingPage.css';
+import './TimeTrackingMobile.css';
 function nameInitials(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0)
@@ -254,7 +254,8 @@ export function TimeTrackingPage() {
         window.addEventListener(OUTLOOK_ADD_TIME_EVENT, openTimesheet);
         return () => window.removeEventListener(OUTLOOK_ADD_TIME_EVENT, openTimesheet);
     }, []);
-    const [mobileNavOpen, setMobileNavOpen] = useState(false);
+    const isMobile = useMediaQuery('(max-width: 768px)');
+    const [moreOpen, setMoreOpen] = useState(false);
     const [managedScopeUserId, setManagedScopeUserId] = useState<number | null>(() => readStoredScopeUserId());
     const [ttScopeUsers, setTtScopeUsers] = useState<TimeTrackingUserRow[]>([]);
     const [ttScopeLoadError, setTtScopeLoadError] = useState<ScopeLoadError | null>(null);
@@ -372,28 +373,34 @@ export function TimeTrackingPage() {
             return;
         setActiveTab(id);
     }
-    function handleTabChangeFromSidebar(id: TimeTabId) {
-        handleTabChange(id);
-        setMobileNavOpen(false);
-    }
     useEffect(() => {
-        if (!mobileNavOpen)
-            return;
-        const prevOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        function onKeyDown(e: KeyboardEvent) {
-            if (e.key === 'Escape')
-                setMobileNavOpen(false);
-        }
-        document.addEventListener('keydown', onKeyDown);
-        return () => {
-            document.body.style.overflow = prevOverflow;
-            document.removeEventListener('keydown', onKeyDown);
-        };
-    }, [mobileNavOpen]);
-    useEffect(() => {
-        setMobileNavOpen(false);
+        setMoreOpen(false);
     }, [activeTab]);
+    useEffect(() => {
+        if (!isMobile)
+            setMoreOpen(false);
+    }, [isMobile]);
+    const mobileSections = useMemo<TimeMobileSection[]>(() => visibleTabDefs.map((tab) => ({
+        id: tab.id,
+        label: tab.id === 'timesheet' ? t('timeTrackingPage.page.mobileTimesheetTab') : tab.label,
+        badge: tab.id === 'reports' && forReviewBadge ? String(forReviewBadge) : undefined,
+    })), [visibleTabDefs, forReviewBadge, t]);
+    const mobileSplit = useMemo(() => splitMobileSections(mobileSections), [mobileSections]);
+    const showMobileTabbar = isMobile && hasAccess && user != null && !scheduleOnly && mobileSections.length > 1;
+    const mobileMoreOpen = showMobileTabbar && moreOpen;
+    const mobileTitle = mobileMoreOpen
+        ? t('timeTrackingPage.page.mobileMoreTitle')
+        : mobileSections.find((s) => s.id === activeTab)?.label ?? activeTabLabel;
+    const goReportsForReview = useCallback(() => {
+        setMoreOpen(false);
+        setActiveTab('reports');
+        setSearchParams((prev) => {
+            const p = new URLSearchParams(prev);
+            p.set('tab', 'reports');
+            p.set('reportsSection', 'for-review');
+            return p;
+        }, { replace: true });
+    }, [setSearchParams]);
     const headerManagerTrailing = useMemo(() => {
         if (loading || !hasAccess || !user || !isTtManager)
             return null;
@@ -424,7 +431,8 @@ export function TimeTrackingPage() {
         setManagedScope,
         t,
     ]);
-    return (<div className="time-page time-page--enter">
+    const userName = user?.display_name?.trim() || user?.email || '';
+    return (<div className={`time-page time-page--enter${showMobileTabbar ? ' time-page--tabbar' : ''}${mobileMoreOpen ? ' time-page--more' : ''}`}>
       <main className="time-page__main">
         {accessDenied && (<div className="time-page__dev-overlay" role="status" aria-label={t('timeTrackingPage.page.accessDeniedAria')}>
             <div className="time-page__dev-overlay-inner">
@@ -438,18 +446,6 @@ export function TimeTrackingPage() {
         
         <nav className="time-page__navbar" aria-label={t('timeTrackingPage.page.navAria')}>
           {scheduleOnly ? null : <AppBackButton to={routes.home} hideLabelOnMobile />}
-          {scheduleOnly ? null : (
-          <button
-            type="button"
-            className="time-page__navbar-menu-btn"
-            onClick={() => setMobileNavOpen(true)}
-            aria-label={t('timeTrackingPage.page.openMenu')}
-            aria-expanded={mobileNavOpen}
-            aria-controls="time-page-mobile-nav"
-          >
-            <IconMenu />
-          </button>
-          )}
           <div className="time-page__navbar-sep time-page__navbar-sep--logo" aria-hidden="true"/>
           <button
             type="button"
@@ -492,7 +488,7 @@ export function TimeTrackingPage() {
                 </div>
               ) : (
                 <>
-                  <span className="time-page__navbar-current" title={activeTabLabel}>{activeTabLabel}</span>
+                  <span className="time-page__navbar-current" title={isMobile ? mobileTitle : activeTabLabel}>{isMobile ? mobileTitle : activeTabLabel}</span>
                   <div className="time-page__navbar-tabs" role="tablist" aria-label={t('timeTrackingPage.page.sectionsTablistAria')}>
                     {visibleTabDefs.map((tab) => (<button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} aria-controls={`time-tab-${tab.id}`} id={`time-tab-btn-${tab.id}`} className={`time-page__navbar-tab${activeTab === tab.id ? ' time-page__navbar-tab--active' : ''}`} onClick={() => handleTabChange(tab.id)} aria-label={tab.id === 'reports' && forReviewBadgeAria ? `${tab.label}. ${forReviewBadgeAria}` : undefined}>
                         <span className="time-page__navbar-tab-inner">
@@ -506,71 +502,56 @@ export function TimeTrackingPage() {
             </>) : null}
           <div className="time-page__navbar-spacer"/>
           <div className="time-page__navbar-settings">
-            <AppPageSettings />
+            <AppPageSettings showUserMenu={showMobileTabbar} />
           </div>
           {headerManagerTrailing}
         </nav>
-        {hasAccess && user && !scheduleOnly && forReviewCount > 0 && activeTab !== 'reports' ? (
+        {hasAccess && user && !scheduleOnly && forReviewCount > 0 && activeTab !== 'reports' && !mobileMoreOpen ? (
             <AttentionBanner
                 text={t('attentionBanner.reportsForReview').replace('{count}', String(forReviewCount))}
                 actionLabel={t('attentionBanner.reportsGo')}
-                onAction={() => {
-                    setActiveTab('reports');
-                    setSearchParams((prev) => {
-                        const p = new URLSearchParams(prev);
-                        p.set('tab', 'reports');
-                        p.set('reportsSection', 'for-review');
-                        return p;
-                    }, { replace: true });
-                }}
+                onAction={goReportsForReview}
             />
         ) : null}
-        {typeof document !== 'undefined' && hasAccess && user ? createPortal(<>
-            <button
-              type="button"
-              className={`time-page__mobile-nav-backdrop${mobileNavOpen ? ' time-page__mobile-nav-backdrop--visible' : ''}`}
-              aria-hidden={!mobileNavOpen}
-              tabIndex={mobileNavOpen ? 0 : -1}
-              onClick={() => setMobileNavOpen(false)}
-            />
-            <aside
-              id="time-page-mobile-nav"
-              className={`time-page__mobile-nav${mobileNavOpen ? ' time-page__mobile-nav--open' : ''}`}
-              aria-hidden={!mobileNavOpen}
-              aria-label={t('timeTrackingPage.page.sidebarAria')}
-            >
-              <div className="time-page__mobile-nav-head">
-                <div className="time-page__mobile-nav-brand">
-                  <img src="/logo.svg" alt="" className="time-page__mobile-nav-logo" width={22} height={32} draggable={false}/>
-                  <span className="time-page__mobile-nav-title">{t('timeTrackingPage.page.title')}</span>
-                </div>
-                <button
-                  type="button"
-                  className="time-page__mobile-nav-close"
-                  onClick={() => setMobileNavOpen(false)}
-                  aria-label={t('timeTrackingPage.page.closeMenu')}
-                />
-              </div>
-              <nav className="time-page__mobile-nav-list" role="tablist" aria-label={t('timeTrackingPage.page.sectionsTablistAria')}>
-                {visibleTabDefs.map((tab) => (<button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === tab.id}
-                    aria-controls={`time-tab-${tab.id}`}
-                    className={`time-page__mobile-nav-item${activeTab === tab.id ? ' time-page__mobile-nav-item--active' : ''}`}
-                    onClick={() => handleTabChangeFromSidebar(tab.id)}
-                    aria-label={tab.id === 'reports' && forReviewBadgeAria ? `${tab.label}. ${forReviewBadgeAria}` : undefined}
-                  >
-                    <span className="time-page__mobile-nav-item-label">{tab.label}</span>
-                    {tab.id === 'reports' && forReviewBadge ? (<span className="time-page__mobile-nav-item-badge" aria-hidden>{forReviewBadge}</span>) : null}
-                  </button>))}
-              </nav>
-              {headerManagerTrailing ? (<div className="time-page__mobile-nav-foot">
-                  {headerManagerTrailing}
-                </div>) : null}
-            </aside>
-          </>, document.body) : null}
+        {isMobile && headerManagerTrailing && !mobileMoreOpen ? (<div className="time-page__mobile-scope">
+            {headerManagerTrailing}
+          </div>) : null}
+        {mobileMoreOpen && user ? (<TimeMobileMore
+            title={t('timeTrackingPage.page.mobileMoreTitle')}
+            sectionsTitle={t('timeTrackingPage.page.mobileSections')}
+            userName={userName}
+            userInitials={nameInitials(userName || '?')}
+            homeLabel={t('timeTrackingPage.page.mobileHome')}
+            homeHint={t('timeTrackingPage.page.mobileHomeHint')}
+            onHome={() => navigate(routes.home)}
+            attention={forReviewCount > 0 && activeTab !== 'reports' ? {
+                text: t('attentionBanner.reportsForReview').replace('{count}', String(forReviewCount)),
+                actionLabel: t('attentionBanner.reportsGo'),
+                onAction: goReportsForReview,
+            } : null}
+            sections={mobileSections}
+            active={activeTab}
+            onSelect={(id) => {
+                setMoreOpen(false);
+                handleTabChange(id);
+            }}
+          />) : null}
+        {showMobileTabbar ? (<TimeMobileTabBar
+            primary={mobileSplit.primary}
+            showMore={mobileSplit.rest.length > 0}
+            moreLabel={t('timeTrackingPage.page.mobileMore')}
+            moreBadge={mobileSplit.rest.some((s) => s.badge) ? '•' : undefined}
+            active={mobileMoreOpen ? 'more' : (mobileSplit.primary.some((s) => s.id === activeTab) ? activeTab : 'more')}
+            ariaLabel={t('timeTrackingPage.page.mobileTabbarAria')}
+            onSelect={(id) => {
+                if (id === 'more') {
+                    setMoreOpen((v) => !v);
+                    return;
+                }
+                setMoreOpen(false);
+                handleTabChange(id);
+            }}
+          />) : null}
         {loading && <TimePageInitSkeleton />}
         {hasAccess && user && (<>
                 {activeTab === 'users' && (<div className="time-page__content time-page__content--enter" role="tabpanel" id="time-tab-users" aria-labelledby="time-tab-btn-users">

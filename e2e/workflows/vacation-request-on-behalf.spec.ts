@@ -40,7 +40,7 @@ test.describe('@e2e Отпуска: заявка за сотрудника бе�
                 }, 201);
             });
             await page.goto('/vacation-schedule');
-            await page.getByRole('button', { name: 'Новая заявка на отсутствие' }).first().click({ timeout: 90_000 });
+            await page.getByRole('button', { name: /^(Новая заявка на отсутствие|Запланировать отпуск)$/ }).first().click({ timeout: 90_000 });
             const dialog = page.getByRole('dialog', { name: 'Заявка на отсутствие' });
             await dialog.getByText('За сотрудника без учётной записи').click();
             await expect(dialog.getByText('Ежегодный отпуск ·')).toHaveCount(0);  // the filer's own balance is hidden
@@ -106,7 +106,7 @@ test.describe('@e2e Отпуска: администратор и партнёр
                 }, 201);
             });
             await page.goto('/vacation-schedule');
-            await page.getByRole('button', { name: 'Новая заявка на отсутствие' }).first().click({ timeout: 90_000 });
+            await page.getByRole('button', { name: /^(Новая заявка на отсутствие|Запланировать отпуск)$/ }).first().click({ timeout: 90_000 });
             const dialog = page.getByRole('dialog', { name: 'Заявка на отсутствие' });
             await dialog.getByText('За сотрудника', { exact: true }).click();
             await dialog.getByRole('button', { name: 'Выберите сотрудника…' }).click();

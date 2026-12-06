@@ -7,7 +7,7 @@ import {
     type VacationLeaveRequestApi,
     type VacationLeaveRequestStatus,
 } from '@entities/vacation';
-import { useCurrentUser } from '@shared/hooks';
+import { useCurrentUser, useMediaQuery } from '@shared/hooks';
 import { canEditVacationSchedule } from '../model/vacationScheduleAccess';
 import { SearchableSelect } from '@shared/ui';
 import {
@@ -107,6 +107,8 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
     const [error, setError] = useState<string | null>(null);
     const [reloadTick, setReloadTick] = useState(0);
     const [filters, setFilters] = useState<LeaveRequestFilters>(EMPTY_LEAVE_FILTERS);
+    const isMobile = useMediaQuery('(max-width: 768px)');
+    const [filtersOpen, setFiltersOpen] = useState(false);
     const [decisionState, setDecisionState] = useState<{
         request: VacationLeaveRequestApi;
         decision: 'approve' | 'decline';
@@ -295,8 +297,24 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
                 </button>
             </div>
 
-            {showFilters ? (
-                <div className="vac-lr-panel__more" aria-label="Фильтры заявок">
+            {showFilters && isMobile ? (
+                <button
+                    type="button"
+                    className={`vac-lr-panel__more-toggle${filtersOn ? ' is-on' : ''}`}
+                    aria-expanded={filtersOpen}
+                    aria-controls="vac-lr-panel-more"
+                    onClick={() => setFiltersOpen((open) => !open)}
+                >
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                        <path d="M4 6h16M7 12h10M10 18h4" />
+                    </svg>
+                    <span>{filtersOn ? 'Фильтры включены' : 'Поиск и фильтры'}</span>
+                    <em>Показано {visibleItems.length} из {items.length}</em>
+                </button>
+            ) : null}
+
+            {showFilters && (!isMobile || filtersOpen) ? (
+                <div className="vac-lr-panel__more" id="vac-lr-panel-more" aria-label="Фильтры заявок">
                     <label className="vac-lr-panel__search">
                         <span>Поиск</span>
                         <input
@@ -339,7 +357,7 @@ export function VacationLeaveRequestsPanel({ mode, refreshToken = 0, onScheduleM
                         : status !== 'any'
                         ? 'Нет заявок в этом статусе.'
                         : isMine
-                            ? 'У вас пока нет заявок. Нажмите «+» в шапке, чтобы подать новую.'
+                            ? 'У вас пока нет заявок. Нажмите «+», чтобы подать новую.'
                             : isAll
                                 ? 'Заявок пока нет.'
                                 : 'Заявок, которые ждут вашего решения, нет.'}

@@ -424,7 +424,42 @@ export function isMobileOutlook(): boolean {
   }
 }
 
-export async function loginWithCode(onTicket: (ticket: PairingTicket) => void, signal: AbortSignal): Promise<AuthProfile> {
+/** Asks the user for the number Kosta Hub shows after approval; `attemptsLeft` is set after a wrong entry. */
+export type AskPairNumber = (attemptsLeft: number | null) => Promise<string>;
+
+async function completePairing(start: { pairId: string; secret: string }, ask: AskPairNumber, signal: AbortSignal): Promise<string> {
+  let attemptsLeft: number | null = null;
+  for (;;) {
+    const number = (await ask(attemptsLeft)).replace(/\D/g, '');
+    const response = await fetch(pairUrl('complete'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ pairId: start.pairId, secret: start.secret, number }),
+      signal,
+    });
+    if (response.status === 410)
+      throw new Error('Код больше не действует. Получите новый код.');
+    if (response.status === 403)
+      throw new Error('Учётная запись заблокирована в Kosta Hub');
+    if (response.status === 400) {
+      const body = await response.json().catch(() => ({})) as { detail?: { attemptsLeft?: number } };
+      attemptsLeft = Math.max(0, Number(body.detail?.attemptsLeft ?? 0));
+      continue;
+    }
+    if (!response.ok)
+      throw new Error(`Не удалось войти (HTTP ${response.status})`);
+    const body = await response.json() as { status?: string; access_token?: string };
+    if (body.status === 'ok' && body.access_token)
+      return body.access_token;
+    throw new Error('Пустой ответ Kosta Hub');
+  }
+}
+
+export async function loginWithCode(
+  onTicket: (ticket: PairingTicket) => void,
+  signal: AbortSignal,
+  askNumber: AskPairNumber,
+): Promise<AuthProfile> {
   const startUrl = pairUrl('start');
   if (!startUrl)
     throw new Error('Укажите File Manager API в настройках');
@@ -454,13 +489,12 @@ export async function loginWithCode(onTicket: (ticket: PairingTicket) => void, s
     }
     if (poll.status === 410)
       throw new Error('Код устарел. Получите новый код.');
-    if (poll.status === 403)
-      throw new Error('Учётная запись заблокирована в Kosta Hub');
     if (!poll.ok)
       continue;
-    const body = await poll.json() as { status?: string; access_token?: string };
-    if (body.status === 'ok' && body.access_token) {
-      storeHubAccessToken(body.access_token);
+    const body = await poll.json() as { status?: string };
+    if (body.status === 'number_required') {
+      // Approval in the Hub is not enough: the person must type the Hub's number here, on this device.
+      storeHubAccessToken(await completePairing(start, askNumber, signal));
       const me = await fetchHubMe();
       authMethod = 'code';
       return me;

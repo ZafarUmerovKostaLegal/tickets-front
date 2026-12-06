@@ -43,16 +43,46 @@ export function Brand({ sub }: { sub?: string }) {
 export type CodeSignIn = {
   ticket: PairingTicket | null;
   busy: boolean;
+  /** Set once Kosta Hub approved the code: the user must type the number shown there. */
+  ask: { attemptsLeft: number | null; resolve: (value: string) => void } | null;
   onStart: () => void;
   onOpen: () => void;
   onCancel: () => void;
 };
+
+function NumberPanel({ code }: { code: CodeSignIn }) {
+  const [value, setValue] = useState('');
+  const ask = code.ask;
+  if (!ask)
+    return null;
+  const digits = value.replace(/\D/g, '').slice(0, 6);
+  return (
+    <form className="kf-pair" aria-live="polite" onSubmit={(event) => {
+      event.preventDefault();
+      if (digits.length === 6) {
+        ask.resolve(digits);
+        setValue('');
+      }
+    }}>
+      <p>Код подтверждён в Kosta Hub. Введите 6-значное число, которое Kosta Hub показал после подтверждения:</p>
+      <input className="kf-pair__code" value={digits} onChange={(event) => setValue(event.target.value)}
+        inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" aria-label="Число из Kosta Hub" autoFocus />
+      {ask.attemptsLeft !== null
+        ? <p className="kf-alert kf-alert--error" role="alert">Неверное число. Осталось попыток: {ask.attemptsLeft}</p>
+        : null}
+      <button type="submit" className="kf-btn kf-btn--primary kf-btn--wide" disabled={digits.length !== 6}>Войти</button>
+      <button type="button" className="kf-pair__cancel" onClick={code.onCancel}>Отмена</button>
+    </form>
+  );
+}
 
 function CodePanel({ code }: { code: CodeSignIn }) {
   const [copied, setCopied] = useState(false);
   const ticket = code.ticket;
   if (!ticket)
     return null;
+  if (code.ask)
+    return <NumberPanel code={code} />;
   const copy = () => {
     void navigator.clipboard?.writeText(ticket.verifyUrl).then(() => setCopied(true), () => undefined);
   };
@@ -62,7 +92,7 @@ function CodePanel({ code }: { code: CodeSignIn }) {
       <strong className="kf-pair__code">{ticket.code}</strong>
       <button type="button" className="kf-btn kf-btn--primary kf-btn--wide" onClick={code.onOpen}>Открыть Kosta Hub</button>
       <button type="button" className="kf-btn kf-btn--wide" onClick={copy}>{copied ? 'Ссылка скопирована' : 'Скопировать ссылку'}</button>
-      <p className="kf-pair__wait"><span className="kf-pair__dot" aria-hidden="true" />Ждём подтверждения… Код действует 10 минут.</p>
+      <p className="kf-pair__wait"><span className="kf-pair__dot" aria-hidden="true" />Ждём подтверждения… Код действует 10 минут. После подтверждения Kosta Hub покажет число — его нужно будет ввести здесь.</p>
       <button type="button" className="kf-pair__cancel" onClick={code.onCancel}>Отмена</button>
     </section>
   );

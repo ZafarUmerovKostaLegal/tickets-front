@@ -23,6 +23,8 @@ type Props = {
     hiddenKinds: ReadonlySet<VacationAbsenceKind>;
     onToggleKind: (kind: VacationAbsenceKind) => void;
     lates?: { count: number; hidden: boolean; onToggle: () => void } | null;
+    /** Labels for the [year, month] view buttons; the phone layout renames them. */
+    modeLabels?: readonly [string, string];
 };
 
 export function VacationCalendarFilters({
@@ -40,6 +42,7 @@ export function VacationCalendarFilters({
     hiddenKinds,
     onToggleKind,
     lates = null,
+    modeLabels = ['Год', 'Месяц'],
 }: Props) {
     return (
         <div className="vac-toolbar" aria-label="Фильтры календаря">
@@ -69,7 +72,7 @@ export function VacationCalendarFilters({
                         aria-pressed={!monthOpen}
                         onClick={onShowYear}
                     >
-                        Год
+                        {modeLabels[0]}
                     </button>
                     <button
                         type="button"
@@ -77,7 +80,7 @@ export function VacationCalendarFilters({
                         aria-pressed={monthOpen}
                         onClick={onShowMonth}
                     >
-                        Месяц
+                        {modeLabels[1]}
                     </button>
                 </div>
             </div>
