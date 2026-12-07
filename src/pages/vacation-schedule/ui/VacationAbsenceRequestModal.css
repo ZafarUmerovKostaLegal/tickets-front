@@ -516,47 +516,207 @@ body[data-theme='dark'] .vac-req-modal__who-opt {
   display: none;
 }
 
-.vac-req-modal__policy {
+/* Порядок предоставления отпусков внутри заявки */
+.vac-req-modal__dialog.is-policy {
+  max-width: 680px;
+  max-height: min(92vh, 820px);
+}
+
+.vac-imp-modal__body.vac-policy {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1.15rem 1.25rem;
+  color: var(--app-text, #0f172a);
   font-size: 0.875rem;
   line-height: 1.6;
-  color: var(--app-text, #0f172a);
 }
 
-.vac-req-modal__policy p {
-  margin: 0 0 0.75rem;
+.vac-policy p {
+  margin: 0;
 }
 
-.vac-req-modal__policy ol {
-  margin: 0 0 0.75rem;
-  padding-left: 1.35rem;
+.vac-policy__hero {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem 1.1rem;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--app-accent, #4f46e5) 22%, var(--app-border, #e2e8f0));
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--app-accent, #4f46e5) 10%, var(--app-surface, #fff)),
+    var(--app-surface, #fff) 70%);
 }
 
-.vac-req-modal__policy li {
-  margin-bottom: 0.55rem;
-  padding-left: 0.2rem;
-}
-
-.vac-req-modal__policy li::marker {
-  font-weight: 700;
-  color: var(--app-accent, #4f46e5);
-}
-
-.vac-req-modal__policy-back {
-  margin-top: 0.25rem;
-  padding: 0.55rem 0.9rem;
-  border-radius: 10px;
-  border: 1px solid var(--app-border, #e2e8f0);
-  background: var(--app-surface-soft, #f8fafc);
-  color: var(--app-text, #0f172a);
-  font: inherit;
-  font-size: 0.875rem;
+.vac-policy__hero p:first-of-type {
   font-weight: 600;
-  cursor: pointer;
 }
 
-.vac-req-modal__policy-back:hover {
-  border-color: var(--app-accent, #4f46e5);
+.vac-policy__badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: var(--app-accent, #4f46e5);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.vac-policy__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vac-policy__fact {
+  --fact: #2563eb;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.6rem 0.7rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--fact) 22%, var(--app-border, #e2e8f0));
+  background: color-mix(in srgb, var(--fact) 7%, var(--app-surface, #fff));
+}
+
+.vac-policy__fact.is-violet { --fact: #7c3aed; }
+.vac-policy__fact.is-green { --fact: #059669; }
+.vac-policy__fact.is-orange { --fact: #d97706; }
+.vac-policy__fact.is-rose { --fact: #e11d48; }
+
+.vac-policy__fact strong {
+  color: var(--fact);
+  font-size: 1.05rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.vac-policy__fact span {
+  color: var(--app-muted, #64748b);
+  font-size: 0.72rem;
+  line-height: 1.3;
+}
+
+.vac-policy__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vac-policy__item {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--app-border, #e2e8f0);
+  background: var(--app-surface, #fff);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.vac-policy__item:hover {
+  border-color: color-mix(in srgb, var(--app-accent, #4f46e5) 35%, var(--app-border, #e2e8f0));
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+.vac-policy__num {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--app-accent, #4f46e5) 12%, var(--app-surface, #fff));
   color: var(--app-accent, #4f46e5);
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.vac-policy__item-body {
+  min-width: 0;
+}
+
+.vac-policy__item h3 {
+  margin: 0.2rem 0 0.25rem;
+  color: var(--app-text, #0f172a);
+  font-size: 0.92rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.vac-policy__item p {
+  color: color-mix(in srgb, var(--app-text, #0f172a) 82%, transparent);
+}
+
+.vac-policy__item.is-warn {
+  border-color: color-mix(in srgb, #dc2626 35%, var(--app-border, #e2e8f0));
+  background: color-mix(in srgb, #dc2626 5%, var(--app-surface, #fff));
+}
+
+.vac-policy__item.is-warn .vac-policy__num {
+  background: #dc2626;
+  color: #fff;
+}
+
+.vac-policy__item.is-warn h3 {
+  color: #b91c1c;
+}
+
+.vac-policy__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.vac-policy__closing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border-left: 4px solid var(--app-accent, #4f46e5);
+  background: var(--app-surface-soft, #f8fafc);
+}
+
+.vac-policy__closing p:last-child {
+  font-weight: 700;
+}
+
+.vac-policy__footer {
+  justify-content: center;
+}
+
+body[data-theme='dark'] .vac-policy__item.is-warn h3 {
+  color: #f87171;
+}
+
+@media (max-width: 520px) {
+  .vac-imp-modal__body.vac-policy {
+    padding: 0.85rem 0.85rem 1rem;
+  }
+
+  .vac-policy__item {
+    grid-template-columns: 1.75rem 1fr;
+    gap: 0.6rem;
+    padding: 0.7rem 0.75rem;
+  }
+
+  .vac-policy__num {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
 }

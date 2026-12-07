@@ -784,6 +784,7 @@ export const fileManagerPageMessagesEn: FileManagerPageMessages = {
             request_approve: 'Request approved',
             request_reject: 'Request rejected',
             template_update: 'Template changed',
+            monitoring_unlock: 'Monitoring opened',
             denied: 'Access denied',
         },
     },
@@ -928,6 +929,17 @@ export const fileManagerPageMessagesEn: FileManagerPageMessages = {
         less: 'Collapse',
     },
     monitoringX: {
+        lock: {
+            title: 'Monitoring is password-protected',
+            hint: 'This page shows server disk usage, staff activity and denied access attempts. Enter the monitoring password to open it.',
+            label: 'Monitoring password',
+            show: 'Show password',
+            hide: 'Hide password',
+            submit: 'Open',
+            expired: 'The monitoring session expired or the password was changed. Enter the password again.',
+            lockNow: 'Lock',
+            lockNowHint: 'Lock monitoring: the password will be needed to open it again',
+        },
         disk: {
             title: 'Server disk',
             level: { ok: 'Enough space', warning: 'Running out of space', critical: 'Critically low space' },

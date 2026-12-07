@@ -3,6 +3,9 @@ import { getApiBaseUrl, upgradeUrlToPageSecurity } from '@shared/config';
 import type { ArchiveListing, EmailPreview } from '../lib/previewKinds';
 
 const BASE = '/api/v1/files';
+const MONITORING_TOKEN_HEADER = 'X-Monitoring-Token';
+/** /stats answers 423 until the monitoring password is entered (or the token expired / the password changed). */
+export const MONITORING_LOCKED_STATUS = 423;
 
 export type AccessLevel = 'none' | 'read' | 'edit' | 'manage';
 export type AclLevel = 'read' | 'edit' | 'manage' | 'deny';
@@ -642,8 +645,12 @@ export const filesApi = {
         request<{ request: AccessRequest }>(`/access-requests/${encodeURIComponent(id)}/decision`, json('POST', { approve, level })),
     audit: (params: { matterId?: string; userId?: number; action?: string; q?: string; limit?: number; offset?: number }) =>
         request<{ items: AuditRow[]; total: number }>(`/audit${query(params)}`),
-    stats: () => request<StatsResponse>('/stats'),
-    rebuildTree: () => request<{ matters: number; files: number }>('/stats/tree/rebuild', { method: 'POST' }),
+    unlockMonitoring: (password: string) =>
+        request<{ token: string; expiresAt: number }>('/stats/unlock', json('POST', { password })),
+    stats: (monitoringToken: string) =>
+        request<StatsResponse>('/stats', { headers: { [MONITORING_TOKEN_HEADER]: monitoringToken } }),
+    rebuildTree: (monitoringToken: string) =>
+        request<{ matters: number; files: number }>('/stats/tree/rebuild', { method: 'POST', headers: { [MONITORING_TOKEN_HEADER]: monitoringToken } }),
     mailRules: () => request<MailRulesResponse>('/mail/rules'),
     createMailRule: (body: { match: string; subject?: string; matterId: string; folderId?: string | null; scope: 'personal' | 'shared' }) =>
         request<{ rule: MailRule }>('/mail/rules', json('POST', body)),

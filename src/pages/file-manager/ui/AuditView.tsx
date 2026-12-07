@@ -8,7 +8,7 @@ import './AuditView.css';
 const AUDIT_ACTIONS = [
     'upload', 'version', 'attachment_save', 'open', 'download', 'checkout', 'checkin', 'discard', 'rename', 'properties', 'move', 'delete',
     'restore', 'purge', 'erase', 'folder_create', 'folder_rename', 'folder_move', 'folder_delete', 'provision', 'acl_set',
-    'acl_remove', 'folder_acl_set', 'folder_acl_remove', 'folder_inherit', 'doc_acl_set', 'doc_acl_remove', 'doc_restrict', 'request_create', 'request_approve', 'request_reject', 'template_update', 'denied',
+    'acl_remove', 'folder_acl_set', 'folder_acl_remove', 'folder_inherit', 'doc_acl_set', 'doc_acl_remove', 'doc_restrict', 'request_create', 'request_approve', 'request_reject', 'template_update', 'monitoring_unlock', 'denied',
 ] as const;
 
 type Group = 'files' | 'views' | 'edits' | 'removals' | 'access' | 'denied' | 'other';

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { filesApi, type StatsResponse } from '../api/filesApi';
+import type { StatsResponse } from '../api/filesApi';
 import { formatBytes, formatDateTime } from '../lib/filesFormat';
 import { Icon, useFm } from './fmShared';
 import './DiskCard.css';
@@ -9,7 +9,13 @@ type Tree = NonNullable<StatsResponse['tree']>;
 
 const LEVEL_ICON = { ok: 'check', warning: 'clock', critical: 'shield' } as const;
 
-export function DiskCard({ disk, tree, fileBytes, onChanged }: { disk: Disk; tree?: Tree; fileBytes: number; onChanged: () => void }) {
+export function DiskCard({ disk, tree, fileBytes, onChanged, onRebuild }: {
+    disk: Disk;
+    tree?: Tree;
+    fileBytes: number;
+    onChanged: () => void;
+    onRebuild: () => Promise<unknown>;
+}) {
     const { tr, locale } = useFm();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -23,7 +29,7 @@ export function DiskCard({ disk, tree, fileBytes, onChanged }: { disk: Disk; tre
         setBusy(true);
         setError('');
         try {
-            await filesApi.rebuildTree();
+            await onRebuild();
             onChanged();
         }
         catch (err) {

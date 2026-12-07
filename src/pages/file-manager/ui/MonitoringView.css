@@ -679,3 +679,138 @@ body[data-theme='dark'] .fm-mon-rank__place.is-top3 { background: rgb(251 146 60
     justify-content: center;
   }
 }
+
+.fm-mon__bar-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.fm-mon-lock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: min(70vh, 36rem);
+  padding: 2rem 1.5rem;
+}
+
+.fm-mon-lock__card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  width: min(100%, 26rem);
+  padding: 2rem 1.75rem 1.75rem;
+  border: 1px solid var(--fm-border);
+  border-radius: 16px;
+  background: var(--fm-surface);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 0.08);
+  text-align: center;
+}
+
+.fm-mon-lock__ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 14px;
+  background: var(--fm-accent-soft);
+  color: var(--fm-accent);
+}
+
+.fm-mon-lock__ico svg {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+
+.fm-mon-lock__card h2 {
+  margin: 0.25rem 0 0;
+  color: var(--fm-text);
+  font-size: 1.15rem;
+}
+
+.fm-mon-lock__card p {
+  margin: 0;
+  color: var(--fm-muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.fm-mon-lock__card .fm-mon-lock__note {
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, #d97706 12%, transparent);
+  color: var(--fm-text);
+}
+
+.fm-mon-lock__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+  text-align: left;
+}
+
+.fm-mon-lock__field > span:first-child {
+  color: var(--fm-muted);
+  font-size: 0.78rem;
+}
+
+.fm-mon-lock__input {
+  position: relative;
+  display: flex;
+}
+
+.fm-mon-lock__input input {
+  flex: 1;
+  min-height: 2.5rem;
+  padding: 0.4rem 2.6rem 0.4rem 0.75rem;
+  border: 1px solid var(--fm-border);
+  border-radius: 10px;
+  background: var(--fm-surface);
+  color: var(--fm-text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.fm-mon-lock__input input:focus-visible {
+  outline: 2px solid var(--fm-accent);
+  outline-offset: 1px;
+}
+
+.fm-mon-lock__input input[aria-invalid='true'] {
+  border-color: #dc2626;
+}
+
+.fm-mon-lock__eye {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fm-muted);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.fm-mon-lock__eye:hover {
+  color: var(--fm-text);
+}
+
+.fm-mon-lock__card .fm-mon-lock__error {
+  color: #dc2626;
+  text-align: left;
+}
+
+.fm-mon-lock__card .fm-btn {
+  justify-content: center;
+  min-height: 2.5rem;
+}

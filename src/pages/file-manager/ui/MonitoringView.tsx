@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
-import { filesApi, type StatsResponse } from '../api/filesApi';
+import { useCallback, useMemo, useState } from 'react';
+import { FilesApiError, MONITORING_LOCKED_STATUS, filesApi, type StatsResponse } from '../api/filesApi';
 import { formatBytes, formatDateTime } from '../lib/filesFormat';
 import { Icon, StateBlock, useFm, useLoad, type IconName } from './fmShared';
 import { DeletedFilesCard } from './DeletedFilesCard';
 import { DiskCard } from './DiskCard';
+import { MonitoringLock, readMonitoringUnlock, writeMonitoringUnlock, type MonitoringUnlock } from './MonitoringLock';
 import './MonitoringView.css';
 
 type Tone = 'accent' | 'ok' | 'warn' | 'alert' | 'muted';
@@ -93,7 +94,28 @@ function Ranked({ title, icon, rows, empty, emptyIcon, person, onPick }: {
 
 export function MonitoringView({ onOpenAudit, onOpenRequests, onOpenTrash, onOpenMatter }: Props) {
     const { tr, locale } = useFm();
-    const stats = useLoad(() => filesApi.stats(), []);
+    const [unlock, setUnlock] = useState<MonitoringUnlock | null>(readMonitoringUnlock);
+    const [expired, setExpired] = useState(false);
+    const token = unlock?.token ?? null;
+    const lock = useCallback((byServer: boolean) => {
+        writeMonitoringUnlock(null);
+        setUnlock(null);
+        setExpired(byServer);
+    }, []);
+    // The server answers 423 once the token expires or the password is changed: ask for it again.
+    const guarded = useCallback(async <T,>(run: (value: string) => Promise<T>): Promise<T> => {
+        if (!token)
+            throw new FilesApiError(MONITORING_LOCKED_STATUS, tr('monitoringX.lock.title'));
+        try {
+            return await run(token);
+        }
+        catch (err) {
+            if (err instanceof FilesApiError && err.status === MONITORING_LOCKED_STATUS)
+                lock(true);
+            throw err;
+        }
+    }, [token, lock, tr]);
+    const stats = useLoad(token ? () => guarded((value) => filesApi.stats(value)) : null, [token]);
     const [loadedAt, setLoadedAt] = useState<Date | null>(null);
     const [shownFor, setShownFor] = useState<StatsResponse | null>(null);
     const data = stats.data;
@@ -105,6 +127,19 @@ export function MonitoringView({ onOpenAudit, onOpenRequests, onOpenTrash, onOpe
     const plural = useMemo(() => new Intl.PluralRules(locale.startsWith('ru') ? 'ru' : 'en'), [locale]);
     const count = (n: number, key: 'events' | 'downloads') => `${n} ${tr(`monitoringX.${key}.${plural.select(n)}`)}`;
 
+    if (!token) {
+        return (
+            <MonitoringLock
+                expired={expired}
+                onUnlocked={(value) => {
+                    writeMonitoringUnlock(value);
+                    setExpired(false);
+                    setUnlock(value);
+                }}
+            />
+        );
+    }
+
     return (
         <section className="fm-mon">
             <StateBlock loading={stats.loading && !data} error={stats.error} onRetry={stats.reload}>
@@ -115,9 +150,14 @@ export function MonitoringView({ onOpenAudit, onOpenRequests, onOpenTrash, onOpe
                                 {tr('monitoringX.subtitle')}
                                 {loadedAt ? <span> · {tr('monitoringX.updated', { time: loadedAt.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) })}</span> : null}
                             </p>
-                            <button type="button" className="fm-btn" disabled={stats.loading} onClick={stats.reload}>
-                                <Icon name="refresh" />{tr('browser.refresh')}
-                            </button>
+                            <span className="fm-mon__bar-actions">
+                                <button type="button" className="fm-btn" disabled={stats.loading} onClick={stats.reload}>
+                                    <Icon name="refresh" />{tr('browser.refresh')}
+                                </button>
+                                <button type="button" className="fm-btn" title={tr('monitoringX.lock.lockNowHint')} onClick={() => lock(false)}>
+                                    <Icon name="lock" />{tr('monitoringX.lock.lockNow')}
+                                </button>
+                            </span>
                         </div>
 
                         {data.deniedDay || data.pendingRequests || (data.disk && data.disk.level !== 'ok') ? (
@@ -161,7 +201,8 @@ export function MonitoringView({ onOpenAudit, onOpenRequests, onOpenTrash, onOpe
                         </div>
 
                         {data.disk ? (
-                            <DiskCard disk={data.disk} tree={data.tree} fileBytes={data.uniqueBytes ?? data.storedBytes} onChanged={stats.reload} />
+                            <DiskCard disk={data.disk} tree={data.tree} fileBytes={data.uniqueBytes ?? data.storedBytes} onChanged={stats.reload}
+                                onRebuild={() => guarded((value) => filesApi.rebuildTree(value))} />
                         ) : null}
 
                         <div className="fm-mon__grid">

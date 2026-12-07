@@ -17,7 +17,7 @@ import {
 import { listTimeTrackingUsers } from '@entities/time-tracking';
 import { isManualTtAuthUserId, isWithoutAuthRegistration } from '@entities/time-tracking/model/manualUsers';
 import { useCurrentUser } from '@shared/hooks';
-import { VACATION_POLICY_RU } from '@shared/config';
+import { VACATION_POLICY_FACTS, VACATION_POLICY_RU } from '@shared/config';
 import { canEditVacationSchedule, canFileVacationForAnyEmployee } from '../model/vacationScheduleAccess';
 import { DatePicker, SearchableSelect, useAppToast } from '@shared/ui';
 import {
@@ -405,7 +405,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
 
     return createPortal(
         <div className="vac-imp-modal" role="dialog" aria-modal="true" aria-labelledby={`${uid}-title`}>
-            <form className="vac-imp-modal__dialog vac-req-modal__dialog" onSubmit={handleSubmit}>
+            <form className={`vac-imp-modal__dialog vac-req-modal__dialog${policyOpen ? ' is-policy' : ''}`} onSubmit={handleSubmit}>
                 <div className="vac-imp-modal__head">
                     <h2 id={`${uid}-title`} className="vac-imp-modal__title">
                         {policyOpen ? VACATION_POLICY_RU.title : 'Заявка на отсутствие'}
@@ -428,16 +428,48 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
                     </div>
                 </div>
                 {policyOpen ? (
-                    <div id={`${uid}-policy`} className="vac-imp-modal__body vac-req-modal__policy">
-                        {VACATION_POLICY_RU.paragraphs.map((p) => <p key={p}>{p}</p>)}
-                        <ol>
-                            {VACATION_POLICY_RU.list.map((p) => <li key={p}>{p}</li>)}
-                        </ol>
-                        {VACATION_POLICY_RU.closing.map((p) => <p key={p}>{p}</p>)}
-                        <button type="button" className="vac-req-modal__policy-back" onClick={() => setPolicyOpen(false)}>
-                            ← Вернуться к заявке
-                        </button>
-                    </div>
+                    <>
+                        <div id={`${uid}-policy`} className="vac-imp-modal__body vac-policy">
+                            <section className="vac-policy__hero">
+                                {VACATION_POLICY_RU.effectiveFrom ? (
+                                    <span className="vac-policy__badge">{VACATION_POLICY_RU.effectiveFrom}</span>
+                                ) : null}
+                                {VACATION_POLICY_RU.paragraphs.map((p) => <p key={p}>{p}</p>)}
+                            </section>
+                            <ul className="vac-policy__facts" aria-label="Коротко">
+                                {VACATION_POLICY_FACTS.map((fact) => (
+                                    <li key={fact.value} className={`vac-policy__fact is-${fact.tone}`}>
+                                        <strong>{fact.value}</strong>
+                                        <span>{fact.label}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                            <ol className="vac-policy__list">
+                                {VACATION_POLICY_RU.list.map((text, index) => {
+                                    const n = index + 1;
+                                    const heading = VACATION_POLICY_RU.listTitles?.[index];
+                                    const warn = VACATION_POLICY_RU.warnItems?.includes(n) ?? false;
+                                    return (
+                                        <li key={text} className={`vac-policy__item${warn ? ' is-warn' : ''}`}>
+                                            <span className="vac-policy__num" aria-hidden>{n}</span>
+                                            <div className="vac-policy__item-body">
+                                                {heading ? <h3><span className="vac-policy__sr">Пункт {n}. </span>{heading}</h3> : null}
+                                                <p>{text}</p>
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ol>
+                            <section className="vac-policy__closing">
+                                {VACATION_POLICY_RU.closing.map((p) => <p key={p}>{p}</p>)}
+                            </section>
+                        </div>
+                        <div className="vac-req-modal__footer vac-policy__footer">
+                            <button type="button" className="vac-req-modal__submit" onClick={() => setPolicyOpen(false)}>
+                                ← Вернуться к заявке
+                            </button>
+                        </div>
+                    </>
                 ) : null}
                 <div className="vac-imp-modal__body vac-req-modal__body" hidden={policyOpen}>
                     {canFileForStaff ? (
