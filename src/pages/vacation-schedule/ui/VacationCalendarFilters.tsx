@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { VACATION_MONTH_NAMES, type VacationAbsenceKind, type VacationUiLegendItem } from '../lib/vacationScheduleModel';
 import type { VacationCalendarStatus } from '../lib/vacationCalendarFacts';
 
@@ -23,6 +24,8 @@ type Props = {
     hiddenKinds: ReadonlySet<VacationAbsenceKind>;
     onToggleKind: (kind: VacationAbsenceKind) => void;
     lates?: { count: number; hidden: boolean; onToggle: () => void } | null;
+    /** Mobile: control shown on the same row as the mode switch. */
+    modesAside?: ReactNode;
     /** Labels for the [year, month] view buttons; the phone layout renames them. */
     modeLabels?: readonly [string, string];
 };
@@ -43,6 +46,7 @@ export function VacationCalendarFilters({
     onToggleKind,
     lates = null,
     modeLabels = ['Год', 'Месяц'],
+    modesAside,
 }: Props) {
     return (
         <div className="vac-toolbar" aria-label="Фильтры календаря">
@@ -65,24 +69,48 @@ export function VacationCalendarFilters({
                         </button>
                     ))}
                 </div>
-                <div className="vac-filters__modes" role="group" aria-label="Режим просмотра">
-                    <button
-                        type="button"
-                        className={`vac-filters__mode${!monthOpen ? ' vac-filters__mode--on' : ''}`}
-                        aria-pressed={!monthOpen}
-                        onClick={onShowYear}
-                    >
-                        {modeLabels[0]}
-                    </button>
-                    <button
-                        type="button"
-                        className={`vac-filters__mode${monthOpen ? ' vac-filters__mode--on' : ''}`}
-                        aria-pressed={monthOpen}
-                        onClick={onShowMonth}
-                    >
-                        {modeLabels[1]}
-                    </button>
+                {modesAside ? (
+                <div className="vac-filters__modes-row">
+                    <div className="vac-filters__modes" role="group" aria-label="Режим просмотра">
+                        <button
+                            type="button"
+                            className={`vac-filters__mode${!monthOpen ? ' vac-filters__mode--on' : ''}`}
+                            aria-pressed={!monthOpen}
+                            onClick={onShowYear}
+                        >
+                            {modeLabels[0]}
+                        </button>
+                        <button
+                            type="button"
+                            className={`vac-filters__mode${monthOpen ? ' vac-filters__mode--on' : ''}`}
+                            aria-pressed={monthOpen}
+                            onClick={onShowMonth}
+                        >
+                            {modeLabels[1]}
+                        </button>
+                    </div>
+                    {modesAside}
                 </div>
+                ) : (
+                    <div className="vac-filters__modes" role="group" aria-label="Режим просмотра">
+                        <button
+                            type="button"
+                            className={`vac-filters__mode${!monthOpen ? ' vac-filters__mode--on' : ''}`}
+                            aria-pressed={!monthOpen}
+                            onClick={onShowYear}
+                        >
+                            {modeLabels[0]}
+                        </button>
+                        <button
+                            type="button"
+                            className={`vac-filters__mode${monthOpen ? ' vac-filters__mode--on' : ''}`}
+                            aria-pressed={monthOpen}
+                            onClick={onShowMonth}
+                        >
+                            {modeLabels[1]}
+                        </button>
+                    </div>
+                )}
             </div>
             {(legend.some((item) => (kindCounts.get(item.kind) ?? 0) > 0) || (lates && lates.count > 0)) ? (
             <div className="vac-toolbar__legend" role="group" aria-label="Легенда">

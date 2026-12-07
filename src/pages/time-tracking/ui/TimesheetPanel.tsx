@@ -376,6 +376,16 @@ export function TimesheetPanel(props?: TimesheetPanelProps) {
     const blockingSkeleton = userLoading || projectsState.loading || !entriesHydrated;
     const [timerBusyHintOpen, setTimerBusyHintOpen] = useState(false);
     const [activeDay, setActiveDay] = useState<Date>(() => getTodayDate());
+    useEffect(() => {
+        // Mobile day strip scrolls horizontally: keep the selected day in view (horizontal only).
+        const strip = document.querySelector<HTMLElement>('.tsp__strip:not(.tsp__strip--calendar)');
+        const day = strip?.querySelector<HTMLElement>('.tsp__day--active');
+        if (!strip || !day || strip.scrollWidth <= strip.clientWidth)
+            return;
+        const stripRect = strip.getBoundingClientRect();
+        const dayRect = day.getBoundingClientRect();
+        strip.scrollTo({ left: strip.scrollLeft + dayRect.left - stripRect.left - (strip.clientWidth - dayRect.width) / 2, behavior: 'smooth' });
+    }, [activeDay, viewMode]);
     const [query, setQuery] = useState('');
     const [billableOnly, setBillableOnly] = useState(false);
     const [weekDayOrder, setWeekDayOrder] = useState<WeekDayOrder>(() => readStoredWeekDayOrder());

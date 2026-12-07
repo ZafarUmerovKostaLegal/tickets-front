@@ -7,6 +7,7 @@ import { HomeHubGreeting } from './HomeHubGreeting';
 import { GarlandString } from '@widgets/snowfall/ui/GarlandString';
 import { HubSantaFlight } from '@widgets/snowfall/ui/HubSantaFlight';
 import './HomePage.css';
+import './HomeHubMobile.css';
 
 export function HomePageHub() {
     const [searchQuery, setSearchQuery] = useState('');

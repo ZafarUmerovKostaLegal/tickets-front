@@ -39,6 +39,8 @@ export const timeTrackingPageMessagesEn: TimeTrackingPageMessages = {
         scheduleFileManager: 'File manager',
         sectionsTablistAria: 'Time tracking sections',
         noAccess: 'No access',
+        mobileReviewText: 'Reports to sign: {count}',
+        mobileReviewAction: 'Review',
         mobileTimesheetTab: 'Time',
         mobileMore: 'More',
         mobileMoreTitle: 'More',

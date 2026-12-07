@@ -508,8 +508,11 @@ export function TimeTrackingPage() {
         </nav>
         {hasAccess && user && !scheduleOnly && forReviewCount > 0 && activeTab !== 'reports' && !mobileMoreOpen ? (
             <AttentionBanner
-                text={t('attentionBanner.reportsForReview').replace('{count}', String(forReviewCount))}
-                actionLabel={t('attentionBanner.reportsGo')}
+                className={isMobile ? 'time-page__attention' : undefined}
+                text={isMobile
+                    ? t('timeTrackingPage.page.mobileReviewText').replace('{count}', String(forReviewCount))
+                    : t('attentionBanner.reportsForReview').replace('{count}', String(forReviewCount))}
+                actionLabel={isMobile ? t('timeTrackingPage.page.mobileReviewAction') : t('attentionBanner.reportsGo')}
                 onAction={goReportsForReview}
             />
         ) : null}

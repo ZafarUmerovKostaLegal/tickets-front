@@ -14,7 +14,7 @@ function ruCount(count: number, one: string, few: string, many: string): string 
     return `${count} ${word}`;
 }
 
-function monthSummary(rows: ReadonlyArray<VacationDayDetailRow>): string {
+export function monthSummary(rows: ReadonlyArray<VacationDayDetailRow>): string {
     if (rows.length === 0)
         return 'Нет отсутствий';
     const lates = rows.filter((row) => row.kindLabel === 'Опоздание').length;

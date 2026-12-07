@@ -1,0 +1,176 @@
+/* Главная на телефоне: плотнее отступы, плитки в строку «иконка + название». */
+
+@media (max-width: 600px) {
+    /* Над приветствием — только место под гирлянду */
+    :root body .home-page__main-inner--hub {
+        padding-top: 0.75rem;
+    }
+
+    :root body .home-page__main--hub-festive .home-page__main-inner--hub {
+        padding-top: 3.25rem;
+    }
+
+    /* Приветствие */
+    :root body .home-hub-greeting {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.25rem 0.75rem;
+        margin-bottom: 0.875rem;
+        padding-bottom: 0.75rem;
+    }
+
+    :root body .home-hub-greeting__text {
+        grid-column: 1 / -1;
+    }
+
+    :root body .home-hub-greeting__title {
+        font-size: 1.25rem;
+        font-weight: 500;
+        line-height: 1.2;
+    }
+
+    :root body .home-hub-greeting__subtitle {
+        margin-top: 0.25rem;
+        font-size: 0.8125rem;
+        line-height: 1.35;
+    }
+
+    :root body .home-hub-greeting__date {
+        margin: 0;
+        font-size: 0.75rem;
+    }
+
+    :root body .home-hub-greeting__santa {
+        justify-self: end;
+        min-height: 32px;
+        height: 32px;
+        margin: 0;
+        padding: 0 0.75rem;
+        font-size: 0.8125rem;
+    }
+
+    /* Разделы */
+    :root body .home-nav-tiles--hub .home-nav-tiles__reorder-hint {
+        margin-bottom: 0.5rem;
+        font-size: 0.6875rem;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__section-block + .home-nav-tiles__section-block {
+        margin-top: 1rem;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__section-head {
+        margin-bottom: 0.5rem;
+        padding-bottom: 0.375rem;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__section-title {
+        gap: 0.4rem;
+        font-size: 0.6875rem;
+        letter-spacing: 0.1em;
+    }
+
+    /* Плитки: иконка слева, название справа */
+    :root body .home-nav-tiles--hub .home-nav-tiles__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__link {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 56px;
+        padding: 0.5rem;
+        border-radius: 14px;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__icon {
+        flex-shrink: 0;
+        width: 2rem;
+        height: 2rem;
+        border-radius: 10px;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__icon svg {
+        width: 1.0625rem;
+        height: 1.0625rem;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__body {
+        flex: 1;
+        min-width: 0;
+        gap: 0;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__label {
+        font-size: 0.8125rem;
+        font-weight: 600;
+        line-height: 1.25;
+        overflow-wrap: break-word;
+        word-break: normal;
+        hyphens: manual;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__kicker {
+        display: none;
+    }
+
+    /* Счётчик — маленький кружок в углу иконки */
+    :root body .home-nav-tiles--hub .home-nav-tiles__badges {
+        top: 0.25rem;
+        left: 1.9rem;
+        right: auto;
+    }
+
+    /* Ручка перетаскивания (только на мыши) — компактная */
+    :root body .home-nav-tiles--hub .home-nav-tiles__drag-handle {
+        top: 50%;
+        right: 0.25rem;
+        width: 1.5rem;
+        min-width: 0;
+        height: 1.75rem;
+        min-height: 0;
+        transform: translateY(-50%);
+        border: none;
+        background: transparent;
+        box-shadow: none;
+    }
+
+}
+
+@media (max-width: 600px) and (hover: hover) and (pointer: fine) {
+    :root body .home-nav-tiles--hub .home-nav-tiles__item:has(.home-nav-tiles__drag-handle) .home-nav-tiles__link {
+        padding-right: 1.75rem;
+    }
+}
+
+@media (max-width: 600px) {
+    :root body .home-nav-tiles--hub .home-nav-tiles__label {
+        display: block;
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 400px) {
+    :root body .home-nav-tiles--hub .home-nav-tiles__label {
+        font-size: 0.75rem;
+    }
+}
+
+@media (max-width: 340px) {
+    /* Очень узкие экраны: 2 колонки, иконка над названием — длинные слова помещаются */
+    :root body .home-nav-tiles--hub .home-nav-tiles__link {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.375rem;
+        min-height: 0;
+        padding: 0.5rem 0.625rem 0.625rem;
+    }
+
+    :root body .home-nav-tiles--hub .home-nav-tiles__badges {
+        left: auto;
+        right: 0.5rem;
+    }
+}

@@ -38,6 +38,8 @@ export const timeTrackingPageMessages = {
         scheduleFileManager: 'Файловый менеджер',
         sectionsTablistAria: 'Разделы учёта времени',
         noAccess: 'Нет доступа',
+        mobileReviewText: 'Отчёты на подпись: {count}',
+        mobileReviewAction: 'Проверить',
         mobileTimesheetTab: 'Время',
         mobileMore: 'Ещё',
         mobileMoreTitle: 'Ещё',

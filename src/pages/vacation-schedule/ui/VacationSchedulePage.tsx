@@ -4,7 +4,7 @@ import { useVacationLeavePendingBadge } from '@entities/vacation';
 import { useCurrentUser, useMediaQuery } from '@shared/hooks';
 import { useI18n } from '@shared/i18n';
 import { AppBackButton, AppHomeLogo } from '@shared/ui';
-import { absenceKindToUi, isVacationSystemRowId, vacationAttendanceMarksFromApi, type VacationAbsenceKind, type VacationScheduleEmployeeRow } from '../lib/vacationScheduleModel';
+import { VACATION_MONTH_NAMES, absenceKindToUi, isVacationSystemRowId, vacationAttendanceMarksFromApi, type VacationAbsenceKind, type VacationScheduleEmployeeRow } from '../lib/vacationScheduleModel';
 import { canDecideVacationLeaveRequests, canEditVacationSchedule, canViewVacationManualEntryDocs } from '../model/vacationScheduleAccess';
 import { VacationAbsenceRequestModal } from './VacationAbsenceRequestModal';
 import { VacationAnalyticsPanel } from './VacationAnalyticsPanel';
@@ -13,7 +13,7 @@ import { VacationDayDetails, type VacationDayDetailRow } from './VacationDayDeta
 import { VacationMobileHome, type VacationAwayPerson } from './VacationMobileHome';
 import { VacationMobileMonthGrid } from './VacationMobileMonthGrid';
 import { VacationMobileTabBar, type VacationMobileTab } from './VacationMobileTabBar';
-import { VacationMonthPanel } from './VacationMonthPanel';
+import { VacationMonthPanel, monthSummary } from './VacationMonthPanel';
 import { VacationMonthTimeline, type VacationTimelineBar } from './VacationMonthTimeline';
 import { VacationEmployeeDetailModal } from './VacationEmployeeDetailModal';
 import { VacationEmployeeSidebar } from './VacationEmployeeSidebar';
@@ -176,6 +176,7 @@ export function VacationSchedulePage() {
     const isMobile = useMediaQuery(MOBILE_QUERY);
     const [view, setView] = useState<View>(() => parseView(searchParams.get('tab')) ?? (isMobile ? 'home' : 'calendar'));
     const [staffSheetOpen, setStaffSheetOpen] = useState(false);
+    const [monthSheetOpen, setMonthSheetOpen] = useState(false);
     const [selectedEmployees, setSelectedEmployees] = useState<VacationScheduleEmployeeRow[]>([]);
     const [requestModalOpen, setRequestModalOpen] = useState(false);
     const [refreshToken, setRefreshToken] = useState(0);
@@ -218,8 +219,10 @@ export function VacationSchedulePage() {
     }, [isMobile, view]);
 
     useEffect(() => {
-        if (!isMobile || view !== 'calendar')
+        if (!isMobile || view !== 'calendar') {
             setStaffSheetOpen(false);
+            setMonthSheetOpen(false);
+        }
     }, [isMobile, view]);
 
     useEffect(() => {
@@ -815,31 +818,6 @@ export function VacationSchedulePage() {
                         <div className={`vac-board vac-board--plan${viewMonth != null ? ' vac-board--month' : ''}`}>
                             {isMobile ? null : staffSlot}
                             <div className="vac-board__main">
-                            {isMobile ? (
-                                <div className="vac-mobile-staff">
-                                    <button
-                                        type="button"
-                                        className={`vac-mobile-staff__btn${selectedEmployees.length > 0 ? ' is-on' : ''}`}
-                                        aria-haspopup="dialog"
-                                        aria-expanded={staffSheetOpen}
-                                        onClick={() => setStaffSheetOpen(true)}
-                                    >
-                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
-                                            <circle cx="9" cy="8" r="3.5" />
-                                            <path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.8 2.6 2.5 3 5.2" />
-                                        </svg>
-                                        <span>{selectedEmployees.length > 0 ? `Выбрано: ${selectedEmployees.length}` : 'Все сотрудники'}</span>
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                                            <path d="m6 9 6 6 6-6" />
-                                        </svg>
-                                    </button>
-                                    {selectedEmployees.length > 0 ? (
-                                        <button type="button" className="vac-mobile-staff__clear" onClick={() => setSelectedEmployees([])}>
-                                            Сбросить
-                                        </button>
-                                    ) : null}
-                                </div>
-                            ) : null}
                             <VacationCalendarFilters
                                 year={scheduleYear}
                                 onYearChange={(next) => setScheduleYear(Math.min(2100, Math.max(2000, next)))}
@@ -855,6 +833,22 @@ export function VacationSchedulePage() {
                                 }}
                                 onShowMonth={() => openCalendarMonth(isMobile ? sideMonth : scheduleYear === today.getFullYear() ? today.getMonth() : (viewMonth ?? 0))}
                                 modeLabels={isMobile ? ['Календарь', 'Команда'] : undefined}
+                                modesAside={isMobile ? (
+                                    <button
+                                        type="button"
+                                        className={`vac-mobile-staff__btn${selectedEmployees.length > 0 ? ' is-on' : ''}`}
+                                        aria-haspopup="dialog"
+                                        aria-expanded={staffSheetOpen}
+                                        aria-label={selectedEmployees.length > 0 ? `Сотрудники: выбрано ${selectedEmployees.length}` : 'Сотрудники: все'}
+                                        onClick={() => setStaffSheetOpen(true)}
+                                    >
+                                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                                            <circle cx="9" cy="8" r="3.5" />
+                                            <path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18.5 14.8c1.6.8 2.6 2.5 3 5.2" />
+                                        </svg>
+                                        <span aria-hidden>{selectedEmployees.length > 0 ? selectedEmployees.length : 'Все'}</span>
+                                    </button>
+                                ) : undefined}
                                 legend={facts.legend}
                                 kindCounts={kindCounts}
                                 hiddenKinds={hiddenKinds}
@@ -940,7 +934,7 @@ export function VacationSchedulePage() {
                             />
                             )}
                             </div>
-                            {!selectedPeriod ? (
+                            {!selectedPeriod && !isMobile ? (
                             <VacationMonthPanel
                                 year={scheduleYear}
                                 monthIndex={detailMonth}
@@ -959,6 +953,24 @@ export function VacationSchedulePage() {
                                     });
                                 }}
                             />
+                            ) : null}
+                            {!selectedPeriod && isMobile ? (
+                            <button
+                                type="button"
+                                className="vac-month-peek"
+                                aria-haspopup="dialog"
+                                aria-expanded={monthSheetOpen}
+                                onClick={() => setMonthSheetOpen(true)}
+                            >
+                                <span className="vac-month-peek__text">
+                                    <strong>{VACATION_MONTH_NAMES[detailMonth]} {scheduleYear}</strong>
+                                    <span>{monthSummary(monthRows)}</span>
+                                </span>
+                                <span className="vac-month-peek__cta">
+                                    Подробнее
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="m18 15-6-6-6 6" /></svg>
+                                </span>
+                            </button>
                             ) : null}
                             {selectedPeriod ? (
                                 <VacationDayDetails
@@ -985,6 +997,42 @@ export function VacationSchedulePage() {
                 </div>
             </main>
             {isMobile ? staffSlot : null}
+            {isMobile && view === 'calendar' ? (
+                <div className={`vac-month-sheet${monthSheetOpen && !selectedPeriod ? ' is-open' : ''}`}>
+                    <button type="button" className="vac-month-sheet__backdrop" aria-label="Закрыть сводку за месяц" tabIndex={monthSheetOpen ? 0 : -1} onClick={() => setMonthSheetOpen(false)} />
+                    <div className="vac-month-sheet__panel" role="dialog" aria-modal={monthSheetOpen ? true : undefined} aria-label="Сводка за месяц" aria-hidden={!monthSheetOpen ? true : undefined}>
+                        <div className="vac-month-sheet__head">
+                            <span className="vac-month-sheet__grip" aria-hidden />
+                            <strong>{VACATION_MONTH_NAMES[detailMonth]} {scheduleYear}</strong>
+                            <button type="button" className="vac-month-sheet__done" onClick={() => setMonthSheetOpen(false)}>Готово</button>
+                        </div>
+                        <div className="vac-month-sheet__body">
+                            <VacationMonthPanel
+                            year={scheduleYear}
+                            monthIndex={detailMonth}
+                            open
+                            rows={monthRows}
+                            showDocs={canViewDocs}
+                            onToggle={() => setMonthPanelOpen((open) => !open)}
+                            onStepMonth={viewMonth != null ? stepCalendarMonth : stepSideMonth}
+                            onOpenCard={(employeeId) => {
+                                setMonthSheetOpen(false);
+                                setDetailEmployeeId(employeeId);
+                            }}
+                            onOpenDocs={(employeeId, label) => {
+                                setMonthSheetOpen(false);
+                                const hit = (daysByEmployee.get(employeeId) ?? []).find((day) => day.monthIndex === detailMonth);
+                                setDocsTarget({
+                                    employeeId,
+                                    label,
+                                    dateIso: hit?.iso ?? padIso(scheduleYear, { monthIndex: detailMonth, day: 1 }),
+                                });
+                            }}
+                            />
+                        </div>
+                    </div>
+                </div>
+            ) : null}
             {isMobile && view !== 'home' ? (
                 <button
                     type="button"
