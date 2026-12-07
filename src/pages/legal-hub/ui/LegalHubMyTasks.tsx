@@ -1188,6 +1188,13 @@ export function LegalHubMyTasks({
                             </div>
                         ) : (
                             <div className="lh-rows__groups">
+                                <div className="lh-rows__cols" aria-hidden>
+                                    <span>{t('legalHub.taskColTitle')}</span>
+                                    <span className="lh-rows__cols-wide">{t(project == null ? 'legalHub.taskColProject' : 'legalHub.taskColWorkstream')}</span>
+                                    <span className="lh-rows__cols-wide">{t('legalHub.taskColOwner')}</span>
+                                    <span>{t('legalHub.taskColStatus')}</span>
+                                    <span>{t('legalHub.taskColClient')}</span>
+                                </div>
                                 {listGroups(listed, project == null).map((group) => (
                                     <section key={group.key} className="lh-rows__group" aria-label={group.name}>
                                         {project == null ? (
