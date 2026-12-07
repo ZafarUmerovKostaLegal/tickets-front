@@ -35,49 +35,49 @@ export function DiskCard({ disk, tree, fileBytes, onChanged }: { disk: Disk; tre
     };
 
     return (
-        <section className={`fm-mon-card fm-disk is-${disk.level}`} aria-labelledby="fm-disk-title">
+        <section className={`fm-mon-card fm-dcard is-${disk.level}`} aria-labelledby="fm-disk-title">
             <h3 id="fm-disk-title">
                 <span className="fm-mon-card__ico" aria-hidden><Icon name="pulse" /></span>
                 {tr('monitoringX.disk.title')}
-                <span className={`fm-disk__level is-${disk.level}`}>
+                <span className={`fm-dcard__level is-${disk.level}`}>
                     <Icon name={LEVEL_ICON[disk.level]} />
                     {tr(`monitoringX.disk.level.${disk.level}`)}
                 </span>
             </h3>
 
-            <div className="fm-disk__body">
-                <div className="fm-disk__main">
-                    <p className="fm-disk__headline">
+            <div className="fm-dcard__body">
+                <div className="fm-dcard__main">
+                    <p className="fm-dcard__headline">
                         <strong>{size(disk.freeBytes)}</strong>
                         <span>{tr('monitoringX.disk.freeOf', { total: size(disk.totalBytes), percent: String(Math.round(100 - disk.usedPercent)) })}</span>
                     </p>
                     <div
-                        className="fm-disk__bar"
+                        className="fm-dcard__bar"
                         role="img"
                         aria-label={tr('monitoringX.disk.barLabel', { used: String(disk.usedPercent), files: size(files), free: size(disk.freeBytes) })}
                     >
-                        <i className="fm-disk__seg is-files" style={{ width: pct(files) }} title={`${tr('monitoringX.disk.files')}: ${size(files)}`} />
-                        <i className="fm-disk__seg is-other" style={{ width: pct(other) }} title={`${tr('monitoringX.disk.other')}: ${size(other)}`} />
-                        <span className="fm-disk__reserve" style={{ left: pct(reserveAt) }} title={tr('monitoringX.disk.reserveHint', { size: size(disk.reserveBytes) })} />
+                        <i className="fm-dcard__seg is-files" style={{ width: pct(files) }} title={`${tr('monitoringX.disk.files')}: ${size(files)}`} />
+                        <i className="fm-dcard__seg is-other" style={{ width: pct(other) }} title={`${tr('monitoringX.disk.other')}: ${size(other)}`} />
+                        <span className="fm-dcard__reserve" style={{ left: pct(reserveAt) }} title={tr('monitoringX.disk.reserveHint', { size: size(disk.reserveBytes) })} />
                     </div>
-                    <ul className="fm-disk__legend">
+                    <ul className="fm-dcard__legend">
                         <li><i className="is-files" />{tr('monitoringX.disk.files')}<b>{size(files)}</b></li>
                         <li><i className="is-other" />{tr('monitoringX.disk.other')}<b>{size(other)}</b></li>
                         <li><i className="is-free" />{tr('monitoringX.disk.free')}<b>{size(disk.freeBytes)}</b></li>
                         <li><i className="is-reserve" />{tr('monitoringX.disk.reserve')}<b>{size(disk.reserveBytes)}</b></li>
                     </ul>
                     {disk.level !== 'ok' ? (
-                        <p className="fm-disk__advice" role="status">
+                        <p className="fm-dcard__advice" role="status">
                             {tr(disk.level === 'critical' ? 'monitoringX.disk.adviceCritical' : 'monitoringX.disk.adviceWarning')}
                         </p>
                     ) : null}
                 </div>
 
                 {tree ? (
-                    <div className="fm-disk__tree">
+                    <div className="fm-dcard__tree">
                         <h4><Icon name="folderOpen" />{tr('monitoringX.disk.treeTitle')}</h4>
-                        <p className="fm-disk__hint">{tr('monitoringX.disk.treeHint')}</p>
-                        <code className="fm-disk__path" title={tree.root}>{tree.root}</code>
+                        <p className="fm-dcard__hint">{tr('monitoringX.disk.treeHint')}</p>
+                        <code className="fm-dcard__path" title={tree.root}>{tree.root}</code>
                         <dl>
                             <dt>{tr('monitoringX.disk.treeMatters')}</dt><dd>{tree.matters.toLocaleString(locale)}</dd>
                             <dt>{tr('monitoringX.disk.treeFiles')}</dt><dd>{tree.files.toLocaleString(locale)}</dd>
@@ -88,7 +88,7 @@ export function DiskCard({ disk, tree, fileBytes, onChanged }: { disk: Disk; tre
                         <button type="button" className="fm-btn" disabled={busy} onClick={() => void rebuild()}>
                             <Icon name="refresh" />{busy ? tr('monitoringX.disk.rebuilding') : tr('monitoringX.disk.rebuild')}
                         </button>
-                        {error ? <p className="fm-disk__error" role="alert">{error}</p> : null}
+                        {error ? <p className="fm-dcard__error" role="alert">{error}</p> : null}
                     </div>
                 ) : null}
             </div>
