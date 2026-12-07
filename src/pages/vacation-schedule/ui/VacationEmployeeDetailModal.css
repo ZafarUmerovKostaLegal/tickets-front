@@ -676,3 +676,42 @@ body[data-theme='dark'] .vac-emp-entry__del {
   border-color: rgba(239, 68, 68, 0.3);
   color: #fca5a5;
 }
+
+/* Подписанное заявление */
+.vac-emp-entry__actions:has(.vac-emp-entry__doc-upload) {
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.vac-emp-entry__doc-upload {
+  display: inline-flex;
+  align-items: center;
+  color: var(--app-fg, #0f172a);
+}
+
+.vac-emp-entry__doc-upload.is-busy {
+  opacity: 0.6;
+  cursor: progress;
+  pointer-events: none;
+}
+
+.vac-emp-entry__signed,
+.vac-emp-entry__unsigned {
+  display: inline-block;
+  margin-left: 0.45rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+.vac-emp-entry__signed {
+  background: rgba(22, 163, 74, 0.12);
+  color: #15803d;
+}
+
+.vac-emp-entry__unsigned {
+  background: rgba(217, 119, 6, 0.12);
+  color: #b45309;
+}

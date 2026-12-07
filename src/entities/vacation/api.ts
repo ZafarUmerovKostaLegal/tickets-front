@@ -438,6 +438,10 @@ export type VacationLeaveDocumentApi = {
     date_from: string;
     date_to: string;
     kind: string;
+    /** Сгенерированный PDF заменён подписанным сканом. */
+    signed?: boolean;
+    signed_at?: string | null;
+    signed_by_name?: string | null;
 };
 export type VacationScheduleEmployeeDetailApi = VacationScheduleEmployeeApi & {
     absence_days: VacationAbsenceDayItemApi[];
@@ -457,6 +461,9 @@ function coerceLeaveDocumentApi(raw: unknown): VacationLeaveDocumentApi | null {
         date_from: dateFrom,
         date_to: dateTo,
         kind: str(o.kind),
+        signed: o.signed === true,
+        signed_at: str(o.signed_at ?? o.signedAt) || null,
+        signed_by_name: str(o.signed_by_name ?? o.signedByName) || null,
     };
 }
 export async function getVacationScheduleEmployee(employeeId: number, year?: number): Promise<VacationScheduleEmployeeDetailApi> {
@@ -1230,6 +1237,28 @@ export async function downloadScheduleLeaveApplicationPdf(employeeId: number, le
     if (!res.ok)
         await throwVacationRequestError(res);
     saveBlobAsFile(await res.blob(), filename);
+}
+
+/** Заменить сгенерированное заявление подписанным PDF (неподписанный файл сервер удаляет). */
+export async function uploadScheduleLeaveApplicationSignedPdf(
+    employeeId: number,
+    leaveRequestId: number,
+    file: File,
+): Promise<VacationLeaveDocumentApi> {
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await vacationApiFetch(
+        `/api/v1/vacations/schedule/employees/${employeeId}/leave-requests/${leaveRequestId}/signed-pdf`,
+        { method: 'POST', body: fd },
+    );
+    if (res.status === 401)
+        throw new Error('Не авторизован');
+    if (!res.ok)
+        await throwVacationRequestError(res);
+    const out = coerceLeaveDocumentApi(await res.json());
+    if (!out)
+        throw new Error('Не удалось распарсить ответ сервера.');
+    return out;
 }
 
 export async function downloadVacationManualEntryDocument(entryId: number, docId: number, filename: string): Promise<void> {

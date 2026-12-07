@@ -1947,7 +1947,7 @@ export async function buildInvoicePreviewPdfBlob(rawInput: InvoicePreviewPackInp
         drawCoverPage(p1, model, font, fontBold, coverLogoImage, coverSignatureImage);
     }
 
-    let trPageTag = 2;
+    let trPageTag = 1;
     for (let i = 0; i < detailPlans.length; i++) {
         const pageNum = 2 + i;
         if (!includePage(pageNum))

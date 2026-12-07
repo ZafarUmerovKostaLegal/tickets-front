@@ -22,6 +22,8 @@ const DOC_TYPES = new Set<CorrDocType>([
     'lawsuit',
     'court',
     'enforcement',
+    'decision',
+    'fine',
     'contract',
     'addendum',
     'act',

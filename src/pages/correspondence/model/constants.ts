@@ -44,6 +44,8 @@ export const CORR_TYPE_BADGE: Record<CorrDocType, { label: string; className: st
     lawsuit: { label: 'Исковое заявление', className: TYPE_CLASS.legal },
     court: { label: 'Судебный документ', className: TYPE_CLASS.legal },
     enforcement: { label: 'Исполнительный документ', className: TYPE_CLASS.legal },
+    decision: { label: 'Решение', className: TYPE_CLASS.legal },
+    fine: { label: 'Штраф', className: TYPE_CLASS.legal },
     contract: { label: 'Договор', className: TYPE_CLASS.contract },
     addendum: { label: 'Дополнительное соглашение', className: TYPE_CLASS.contract },
     act: { label: 'Акт', className: TYPE_CLASS.contract },

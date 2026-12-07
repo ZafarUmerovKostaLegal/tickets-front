@@ -10,3 +10,4 @@ export {
     APP_PRODUCT_NAME,
     APP_WINDOW_TITLE,
 } from './appBranding';
+export { VACATION_POLICY_RU, type VacationPolicyDocument } from './vacationPolicy';

@@ -5,6 +5,9 @@ export type LeaveApplicationDoc = {
     dateFrom: string;
     dateTo: string;
     kind: string;
+    signed?: boolean;
+    signedAt?: string | null;
+    signedByName?: string | null;
 };
 
 type LeaveMatchRequest = Pick<VacationLeaveRequestApi, 'id' | 'status' | 'kind' | 'employee_user_id' | 'employee_full_name' | 'date_from' | 'date_to'>;
@@ -23,6 +26,9 @@ export function leaveApplicationDocsFromApi(docs: readonly VacationLeaveDocument
         dateFrom: isoDay(doc.date_from),
         dateTo: isoDay(doc.date_to),
         kind: doc.kind,
+        signed: doc.signed === true,
+        signedAt: doc.signed_at ?? null,
+        signedByName: doc.signed_by_name ?? null,
     }));
 }
 
@@ -69,7 +75,7 @@ export function leaveDocsCoveringDate(docs: readonly LeaveApplicationDoc[], date
 
 export function leaveApplicationFileName(doc: LeaveApplicationDoc): string {
     const span = doc.dateFrom === doc.dateTo ? doc.dateFrom : `${doc.dateFrom}—${doc.dateTo}`;
-    return `Заявление ${span}.pdf`;
+    return `Заявление ${span}${doc.signed ? ' (подписано)' : ''}.pdf`;
 }
 
 export async function resolveLeaveApplicationDocs(row: {

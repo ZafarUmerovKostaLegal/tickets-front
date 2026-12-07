@@ -11,6 +11,8 @@ export type CorrDocType =
     | 'lawsuit'
     | 'court'
     | 'enforcement'
+    | 'decision'
+    | 'fine'
     | 'contract'
     | 'addendum'
     | 'act'
@@ -30,6 +32,8 @@ export const CORR_DOC_TYPE_KEYS = [
     'lawsuit',
     'court',
     'enforcement',
+    'decision',
+    'fine',
     'contract',
     'addendum',
     'act',

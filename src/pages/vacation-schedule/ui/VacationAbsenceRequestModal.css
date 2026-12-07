@@ -476,3 +476,87 @@ body[data-theme='dark'] .vac-req-modal__who-opt {
   border-color: var(--app-border, #334155);
   color: var(--app-text, #e2e8f0);
 }
+
+/* Кнопка «?» и текст порядка предоставления отпусков */
+.vac-req-modal__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.vac-req-modal__help {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--app-accent, #4f46e5) 30%, var(--app-border, #e2e8f0));
+  background: color-mix(in srgb, var(--app-accent, #4f46e5) 8%, var(--app-surface, #fff));
+  color: var(--app-accent, #4f46e5);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.vac-req-modal__help:hover,
+.vac-req-modal__help.is-on {
+  background: var(--app-accent, #4f46e5);
+  border-color: var(--app-accent, #4f46e5);
+  color: #fff;
+}
+
+.vac-req-modal__help:focus-visible {
+  outline: 2px solid var(--app-accent, #4f46e5);
+  outline-offset: 2px;
+}
+
+.vac-req-modal__body[hidden],
+.vac-req-modal__footer[hidden] {
+  display: none;
+}
+
+.vac-req-modal__policy {
+  flex: 1;
+  min-height: 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--app-text, #0f172a);
+}
+
+.vac-req-modal__policy p {
+  margin: 0 0 0.75rem;
+}
+
+.vac-req-modal__policy ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.35rem;
+}
+
+.vac-req-modal__policy li {
+  margin-bottom: 0.55rem;
+  padding-left: 0.2rem;
+}
+
+.vac-req-modal__policy li::marker {
+  font-weight: 700;
+  color: var(--app-accent, #4f46e5);
+}
+
+.vac-req-modal__policy-back {
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--app-border, #e2e8f0);
+  background: var(--app-surface-soft, #f8fafc);
+  color: var(--app-text, #0f172a);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vac-req-modal__policy-back:hover {
+  border-color: var(--app-accent, #4f46e5);
+  color: var(--app-accent, #4f46e5);
+}

@@ -8,6 +8,7 @@ import {
     deleteVacationScheduleEmployee,
     downloadScheduleLeaveApplicationPdf,
     downloadVacationManualEntryDocument,
+    uploadScheduleLeaveApplicationSignedPdf,
     getVacationScheduleEmployee,
     listVacationAttendanceMarkers,
     listVacationManualEntries,
@@ -166,6 +167,7 @@ export function VacationEmployeeDetailModal({ employeeId, year, onClose, canEdit
     const [manualEntries, setManualEntries] = useState<VacationManualEntryApi[]>([]);
     const [leaveDocs, setLeaveDocs] = useState<LeaveApplicationDoc[]>([]);
     const [downloadingLeaveId, setDownloadingLeaveId] = useState<number | null>(null);
+    const [uploadingSignedId, setUploadingSignedId] = useState<number | null>(null);
     const [preview, setPreview] = useState<VacationDocLightboxTarget | null>(null);
     const [busyEntryId, setBusyEntryId] = useState<number | null>(null);
     const [downloadingDocKey, setDownloadingDocKey] = useState<string | null>(null);
@@ -326,6 +328,43 @@ export function VacationEmployeeDetailModal({ employeeId, year, onClose, canEdit
         }
         finally {
             setDownloadingLeaveId(null);
+        }
+    };
+    const handleUploadSignedLeave = async (doc: LeaveApplicationDoc, file: File | undefined) => {
+        if (!file)
+            return;
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        if (!isPdf) {
+            setDownloadError('Загрузите подписанное заявление в формате PDF.');
+            return;
+        }
+        const ok = await showConfirm({
+            title: doc.signed ? 'Заменить подписанное заявление?' : 'Загрузить подписанное заявление?',
+            message: doc.signed
+                ? `Текущий подписанный файл будет заменён на «${file.name}».`
+                : `Файл «${file.name}» заменит сгенерированное заявление. Неподписанный PDF будет удалён из системы.`,
+            confirmLabel: doc.signed ? 'Заменить' : 'Загрузить',
+        });
+        if (!ok)
+            return;
+        setUploadingSignedId(doc.leaveRequestId);
+        setDownloadError(null);
+        try {
+            const saved = await uploadScheduleLeaveApplicationSignedPdf(employeeId, doc.leaveRequestId, file);
+            setLeaveDocs((prev) => prev.map((item) => (item.leaveRequestId === doc.leaveRequestId
+                ? {
+                    ...item,
+                    signed: saved.signed === true,
+                    signedAt: saved.signed_at ?? null,
+                    signedByName: saved.signed_by_name ?? null,
+                }
+                : item)));
+        }
+        catch (e: unknown) {
+            setDownloadError(e instanceof Error ? e.message : 'Не удалось загрузить подписанное заявление');
+        }
+        finally {
+            setUploadingSignedId(null);
         }
     };
     const handleDownloadDoc = async (entryId: number, docId: number, filename: string) => {
@@ -613,10 +652,31 @@ export function VacationEmployeeDetailModal({ employeeId, year, onClose, canEdit
                                         : `${formatIsoDateRu(doc.dateFrom)} — ${formatIsoDateRu(doc.dateTo)}`;
                                     return (<li key={doc.leaveRequestId} className="vac-emp-entry">
                                         <div className="vac-emp-entry__head">
-                                            <span className="vac-emp-entry__kind">{docLabel}</span>
+                                            <span className="vac-emp-entry__kind">
+                                                {docLabel}
+                                                {doc.signed
+                                                    ? (<span className="vac-emp-entry__signed" title={doc.signedByName ? `Загрузил: ${doc.signedByName}` : undefined}>Подписано</span>)
+                                                    : (<span className="vac-emp-entry__unsigned">Не подписано</span>)}
+                                            </span>
                                             <span className="vac-emp-entry__period">{period}</span>
                                         </div>
                                         <div className="vac-emp-entry__actions">
+                                            {canEdit && (<label className={`vac-emp-entry__doc-dl vac-emp-entry__doc-upload${uploadingSignedId === doc.leaveRequestId ? ' is-busy' : ''}`}>
+                                                <input
+                                                    type="file"
+                                                    accept="application/pdf,.pdf"
+                                                    hidden
+                                                    disabled={uploadingSignedId != null}
+                                                    onChange={(e) => {
+                                                        const picked = e.target.files?.[0];
+                                                        e.target.value = '';
+                                                        void handleUploadSignedLeave(doc, picked);
+                                                    }}
+                                                />
+                                                {uploadingSignedId === doc.leaveRequestId
+                                                    ? 'Загрузка…'
+                                                    : doc.signed ? 'Заменить подписанный' : 'Загрузить подписанный'}
+                                            </label>)}
                                             <button type="button" className="vac-emp-entry__doc-dl" disabled={downloadingLeaveId === doc.leaveRequestId} onClick={() => void handleDownloadLeave(doc)}>
                                                 {downloadingLeaveId === doc.leaveRequestId ? '…' : 'Скачать'}
                                             </button>

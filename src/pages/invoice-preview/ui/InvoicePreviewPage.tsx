@@ -871,6 +871,19 @@ export function InvoicePreviewPage() {
     );
 
     const pageCount = visiblePageSlots.length;
+
+    /** Номер на листе отчёта: считаются только страницы time report (без сопроводительного письма и счёта). */
+    const reportPageNumberByKey = useMemo(() => {
+        const map = new Map<InvoicePreviewPageKey, number>();
+        let n = 0;
+        for (const slot of visiblePageSlots) {
+            if (slot.kind === 'timeReport')
+                map.set(slot.key, ++n);
+        }
+        return map;
+    }, [visiblePageSlots]);
+    const reportPageNumberFor = (slot: { key: InvoicePreviewPageKey; kind: string } & { chunkIndex?: number }) =>
+        reportPageNumberByKey.get(slot.key) ?? (slot.chunkIndex ?? 0) + 1;
     const fullPackPageCount = allPageSlots.length;
 
     const exportPageNumbers = useMemo(() => {
@@ -1412,7 +1425,7 @@ export function InvoicePreviewPage() {
 
     const activeSlot = visiblePageSlots[activePage - 1] ?? null;
 
-    const renderStaticPage = (slot: (typeof visiblePageSlots)[number], pageNum: number) => {
+    const renderStaticPage = (slot: (typeof visiblePageSlots)[number]) => {
         if (slot.kind === 'cover') {
             return (
               <div key={slot.key} className="tt-inv-a4-page tt-inv-a4-page--cover">
@@ -1427,12 +1440,12 @@ export function InvoicePreviewPage() {
             return (
               <div key={slot.key} className={`tt-inv-a4-page tt-inv-a4-page--timerpt${combinedReport ? ' tt-inv-a4-page--creport' : ''}`}>
                 {combinedReport
-                  ? <CombinedReportPage report={combinedReport} pageIndex={slot.chunkIndex} pageNumber={pageNum} />
+                  ? <CombinedReportPage report={combinedReport} pageIndex={slot.chunkIndex} pageNumber={reportPageNumberFor(slot)} />
                   : (
                     <InvoiceTimeReportPage
                       model={displayModel}
                       pack={resolvedTimeReportPack}
-                      pageNumber={pageNum}
+                      pageNumber={reportPageNumberFor(slot)}
                       detailRows={chunk}
                       continuation={slot.chunkIndex > 0}
                       summaryOnly={summaryOnly}
@@ -1569,12 +1582,12 @@ export function InvoicePreviewPage() {
                               ? (
                                   <div className="tt-inv-preview__thumb-doc tt-inv-preview__thumb-doc--timerpt">
                                     {combinedReport
-                                      ? <CombinedReportPage report={combinedReport} pageIndex={slot.chunkIndex} pageNumber={2 + slot.chunkIndex} />
+                                      ? <CombinedReportPage report={combinedReport} pageIndex={slot.chunkIndex} pageNumber={reportPageNumberFor(slot)} />
                                       : (
                                     <InvoiceTimeReportPage
                                       model={displayModel}
                                       pack={resolvedTimeReportPack}
-                                      pageNumber={2 + slot.chunkIndex}
+                                      pageNumber={reportPageNumberFor(slot)}
                                       detailRows={summaryOnly ? [] : timeReportChunks[slot.chunkIndex]}
                                       continuation={slot.chunkIndex > 0}
                                       summaryOnly={summaryOnly}
@@ -1858,7 +1871,7 @@ export function InvoicePreviewPage() {
                                     <CombinedReportPage
                                       report={combinedReport}
                                       pageIndex={slot.chunkIndex}
-                                      pageNumber={pageNum}
+                                      pageNumber={reportPageNumberFor(slot)}
                                       editable={editingPage === pageNum}
                                       onChange={(next) => {
                                           dirtyRef.current += 1;
@@ -1871,7 +1884,7 @@ export function InvoicePreviewPage() {
                               <InvoiceTimeReportPage
                                 model={displayModel}
                                 pack={resolvedTimeReportPack}
-                                pageNumber={pageNum}
+                                pageNumber={reportPageNumberFor(slot)}
                                 detailRows={chunk}
                                 continuation={slot.chunkIndex > 0}
                                 summaryOnly={summaryOnly}
@@ -1926,7 +1939,7 @@ export function InvoicePreviewPage() {
           style={{ position: 'fixed', left: -20000, top: 0, width: '210mm', height: 'auto', overflow: 'visible', display: 'block', pointerEvents: 'none' }}
         >
           <div className="tt-inv-preview__pages">
-            {visiblePageSlots.map((slot, index) => (exportPlan.includes(index + 1) ? renderStaticPage(slot, index + 1) : null))}
+            {visiblePageSlots.map((slot, index) => (exportPlan.includes(index + 1) ? renderStaticPage(slot) : null))}
           </div>
         </div>
       ) : null}

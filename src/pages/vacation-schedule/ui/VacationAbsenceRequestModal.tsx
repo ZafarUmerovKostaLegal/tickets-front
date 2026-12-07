@@ -17,6 +17,7 @@ import {
 import { listTimeTrackingUsers } from '@entities/time-tracking';
 import { isManualTtAuthUserId, isWithoutAuthRegistration } from '@entities/time-tracking/model/manualUsers';
 import { useCurrentUser } from '@shared/hooks';
+import { VACATION_POLICY_RU } from '@shared/config';
 import { canEditVacationSchedule, canFileVacationForAnyEmployee } from '../model/vacationScheduleAccess';
 import { DatePicker, SearchableSelect, useAppToast } from '@shared/ui';
 import {
@@ -111,6 +112,7 @@ function yearFromIso(iso: string): number | null {
 
 export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Props) {
     const uid = useId();
+    const [policyOpen, setPolicyOpen] = useState(false);
     const { user } = useCurrentUser();
     const { pushToast } = useAppToast();
     const [kinds, setKinds] = useState<VacationLeaveKindApi[]>(FALLBACK_KINDS);
@@ -406,13 +408,38 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
             <form className="vac-imp-modal__dialog vac-req-modal__dialog" onSubmit={handleSubmit}>
                 <div className="vac-imp-modal__head">
                     <h2 id={`${uid}-title`} className="vac-imp-modal__title">
-                        Заявка на отсутствие
+                        {policyOpen ? VACATION_POLICY_RU.title : 'Заявка на отсутствие'}
                     </h2>
-                    <button type="button" className="vac-imp-modal__x" onClick={onClose} disabled={submitting} aria-label="Закрыть">
-                        ×
-                    </button>
+                    <div className="vac-req-modal__head-actions">
+                        <button
+                            type="button"
+                            className={`vac-req-modal__help${policyOpen ? ' is-on' : ''}`}
+                            onClick={() => setPolicyOpen((v) => !v)}
+                            aria-expanded={policyOpen}
+                            aria-controls={`${uid}-policy`}
+                            aria-label={policyOpen ? 'Вернуться к заявке' : 'Порядок предоставления отпусков'}
+                            title={policyOpen ? 'Вернуться к заявке' : 'Порядок предоставления отпусков'}
+                        >
+                            ?
+                        </button>
+                        <button type="button" className="vac-imp-modal__x" onClick={onClose} disabled={submitting} aria-label="Закрыть">
+                            ×
+                        </button>
+                    </div>
                 </div>
-                <div className="vac-imp-modal__body vac-req-modal__body">
+                {policyOpen ? (
+                    <div id={`${uid}-policy`} className="vac-imp-modal__body vac-req-modal__policy">
+                        {VACATION_POLICY_RU.paragraphs.map((p) => <p key={p}>{p}</p>)}
+                        <ol>
+                            {VACATION_POLICY_RU.list.map((p) => <li key={p}>{p}</li>)}
+                        </ol>
+                        {VACATION_POLICY_RU.closing.map((p) => <p key={p}>{p}</p>)}
+                        <button type="button" className="vac-req-modal__policy-back" onClick={() => setPolicyOpen(false)}>
+                            ← Вернуться к заявке
+                        </button>
+                    </div>
+                ) : null}
+                <div className="vac-imp-modal__body vac-req-modal__body" hidden={policyOpen}>
                     {canFileForStaff ? (
                         <fieldset className="vac-req-modal__section">
                             <legend className="vac-req-modal__legend">Чья заявка</legend>
@@ -644,7 +671,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
                         </p>
                     )}
                 </div>
-                <div className="vac-req-modal__footer">
+                <div className="vac-req-modal__footer" hidden={policyOpen}>
                     <button type="button" className="vac-imp-modal__btn-secondary" onClick={onClose} disabled={submitting}>
                         Отмена
                     </button>

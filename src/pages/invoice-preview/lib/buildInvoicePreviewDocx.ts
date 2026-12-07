@@ -1182,21 +1182,25 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
             });
         }
     }
-    else trChunks.forEach((chunk, i) => {
-        const pageNum = 2 + i;
-        if (!includePage(pageNum))
-            return;
-        sections.push({
-            ...sectionPage,
-            footers: { default: timeReportFooter(String(pageNum)) },
-            children: timeReportDocxSectionChildren(model, timeReportPack, chunk, {
-                continuation: i > 0,
-                pageNumStr: String(pageNum),
-                isLastChunk: i === trChunks.length - 1,
-                showInitiatorName: input.showServiceInitiatorName === true,
-            }),
+    else {
+        let reportPageNum = 0;
+        trChunks.forEach((chunk, i) => {
+            const pageNum = 2 + i;
+            if (!includePage(pageNum))
+                return;
+            reportPageNum += 1;
+            sections.push({
+                ...sectionPage,
+                footers: { default: timeReportFooter(String(reportPageNum)) },
+                children: timeReportDocxSectionChildren(model, timeReportPack, chunk, {
+                    continuation: i > 0,
+                    pageNumStr: String(reportPageNum),
+                    isLastChunk: i === trChunks.length - 1,
+                    showInitiatorName: input.showServiceInitiatorName === true,
+                }),
+            });
         });
-    });
+    }
 
     if (includePage(pageCount)) {
         sections.push({

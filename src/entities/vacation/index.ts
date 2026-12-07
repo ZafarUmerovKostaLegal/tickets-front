@@ -30,6 +30,7 @@ export {
     deleteVacationLeaveRequest,
     fetchVacationLeaveRequestPdfBlob,
     downloadScheduleLeaveApplicationPdf,
+    uploadScheduleLeaveApplicationSignedPdf,
     createVacationManualEntry,
     listVacationManualEntries,
     getVacationManualEntry,

@@ -114,7 +114,7 @@ export async function rasterizeCombinedReportPages(report: CombinedReportSnapsho
                                 borderRadius: 0,
                             }}
                         >
-                            <CombinedReportPage report={report} pageIndex={index} pageNumber={index + 2} />
+                            <CombinedReportPage report={report} pageIndex={index} pageNumber={index + 1} />
                         </div>
                     </div>,
                 );
