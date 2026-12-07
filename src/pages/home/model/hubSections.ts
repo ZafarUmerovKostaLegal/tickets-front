@@ -44,6 +44,7 @@ export const HUB_SECTIONS: HubSectionDef[] = [
             'internalCommunication',
             'rules',
             'help',
+            'faq',
             'itSecurity',
         ],
         accent: '#5E8575',

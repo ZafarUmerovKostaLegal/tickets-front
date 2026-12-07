@@ -763,6 +763,7 @@ export const ruMessages: Messages = {
         callSchedule: 'Расписание звонков',
         rules: 'Правила',
         help: 'Помощь',
+        faq: 'FAQ',
         contacts: 'Контакты',
         internalCommunication: 'Внутренняя связь',
         itSecurity: 'IT-безопасность',
@@ -2134,6 +2135,7 @@ export type Messages = {
         | 'callSchedule'
         | 'rules'
         | 'help'
+        | 'faq'
         | 'contacts'
         | 'internalCommunication'
         | 'itSecurity'

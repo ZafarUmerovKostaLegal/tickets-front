@@ -29,6 +29,7 @@ export const routes = {
     expensesCorporateCard: '/expenses/corporate-card',
     expensesPartnersReport: '/expenses/partners/report',
     rules: '/rules',
+    faq: '/faq',
     help: '/help',
     outlookPair: '/outlook-pair',
     callSchedule: '/call-schedule',

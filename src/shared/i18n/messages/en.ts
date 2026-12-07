@@ -763,6 +763,7 @@ export const enMessages = {
         callSchedule: 'Call schedule',
         rules: 'Rules',
         help: 'Help',
+        faq: 'FAQ',
         contacts: 'Contacts',
         internalCommunication: 'Internal directory',
         itSecurity: 'IT security',

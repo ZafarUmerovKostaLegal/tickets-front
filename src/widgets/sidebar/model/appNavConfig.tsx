@@ -9,7 +9,7 @@ import { isScheduleOnlyAccount } from '@shared/lib/scheduleOnlyAccount';
 import { canAccessItSecurity } from '@shared/lib/itSecurityAccess';
 import type { TranslationKey } from '@shared/i18n/translate';
 import { canAccessLegalHub } from '@shared/lib/legalHubAccess';
-import { IconHome, IconTicket, IconGear, IconClock, IconBox, IconStopwatch, IconList, IconWallet, IconFileText, IconHelpCircle, IconCalendarCheck, IconPhone, IconFiles, IconMailInbox, IconMessages, IconContacts, IconAccounting, IconHr, IconLegalHub, IconShield, } from '../ui/SidebarIcons';
+import { IconHome, IconTicket, IconGear, IconClock, IconBox, IconStopwatch, IconList, IconWallet, IconFileText, IconHelpCircle, IconCalendarCheck, IconPhone, IconFiles, IconMailInbox, IconMessages, IconContacts, IconAccounting, IconHr, IconLegalHub, IconShield, IconFaq, } from '../ui/SidebarIcons';
 
 export type AppNavId =
     | 'home'
@@ -29,6 +29,7 @@ export type AppNavId =
     | 'callSchedule'
     | 'rules'
     | 'help'
+    | 'faq'
     | 'contacts'
     | 'internalCommunication'
     | 'itSecurity'
@@ -58,6 +59,7 @@ const EMPLOYEE_NAV_IDS = new Set<AppNavId>([
     'vacationSchedule',
     'rules',
     'help',
+    'faq',
     'internalCommunication',
     'itSecurity',
 ]);
@@ -86,6 +88,7 @@ export const APP_NAV_DEFINITIONS: AppNavItemDef[] = [
     { id: 'contacts', to: routes.contacts, icon: IconContacts, adminOnly: true, adminModulesOnly: true },
     { id: 'internalCommunication', to: routes.internalCommunication, icon: IconPhone },
     { id: 'help', to: routes.help, icon: IconHelpCircle },
+    { id: 'faq', to: routes.faq, icon: IconFaq },
     { id: 'itSecurity', to: routes.itSecurity, icon: IconShield },
 ];
 

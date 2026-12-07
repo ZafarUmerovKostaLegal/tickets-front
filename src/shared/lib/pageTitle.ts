@@ -93,6 +93,7 @@ export function resolvePageTitleSection(pathname: string, search: string, t: (ke
         [routes.expensesPartners]: 'nav.expensesPartners',
         [routes.rules]: 'nav.rules',
         [routes.help]: 'nav.help',
+        [routes.faq]: 'nav.faq',
         [routes.callSchedule]: 'nav.callSchedule',
         [routes.correspondence]: 'nav.correspondence',
         [routes.accounting]: 'nav.accounting',
