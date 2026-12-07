@@ -8,11 +8,20 @@ export type FaqItem = {
 
 export type FaqCategoryId = 'vacation';
 
+export type FaqFactColor = 'blue' | 'violet' | 'green' | 'orange' | 'rose';
+
+export type FaqFact = {
+    value: string;
+    label: string;
+    color: FaqFactColor;
+};
+
 export type FaqCategory = {
     id: FaqCategoryId;
     title: string;
     badge?: string;
     intro: string;
+    facts?: FaqFact[];
     items: FaqItem[];
     document?: {
         title: string;
@@ -33,6 +42,7 @@ export type FaqContent = {
     showDocument: string;
     hideDocument: string;
     goToVacationSchedule: string;
+    questionsCount: string;
     categories: FaqCategory[];
 };
 
@@ -47,12 +57,20 @@ const RU: FaqContent = {
     showDocument: 'Показать полный текст',
     hideDocument: 'Скрыть полный текст',
     goToVacationSchedule: 'Перейти в График отпусков →',
+    questionsCount: 'Вопросов: {count}',
     categories: [
         {
             id: 'vacation',
             title: 'Отпуска',
             badge: 'С 1 января 2027 г.',
             intro: 'Новый порядок планирования и предоставления ежегодного оплачиваемого отпуска. Он помогает упростить планирование и обеспечить нормальную работу команд в период отсутствия сотрудников.',
+            facts: [
+                { value: '21 день', label: 'ежегодный оплачиваемый отпуск', color: 'blue' },
+                { value: '14 + 7', label: 'две части отпуска, без дробления и объединения', color: 'violet' },
+                { value: '30 дней', label: 'минимальный промежуток между частями', color: 'green' },
+                { value: 'до 1 декабря', label: 'подача заявки на следующий год', color: 'orange' },
+                { value: '20%', label: 'максимум сотрудников в отпуске одновременно', color: 'rose' },
+            ],
             items: [
                 {
                     id: 'effective-date',
@@ -151,12 +169,20 @@ const EN: FaqContent = {
     showDocument: 'Show full text',
     hideDocument: 'Hide full text',
     goToVacationSchedule: 'Open vacation schedule →',
+    questionsCount: '{count} questions',
     categories: [
         {
             id: 'vacation',
             title: 'Vacation',
             badge: 'From 1 January 2027',
             intro: 'The new procedure for planning and granting annual paid leave. It simplifies planning and keeps teams running while colleagues are away.',
+            facts: [
+                { value: '21 days', label: 'annual paid leave', color: 'blue' },
+                { value: '14 + 7', label: 'two parts, no further splitting or combining', color: 'violet' },
+                { value: '30 days', label: 'minimum gap between the parts', color: 'green' },
+                { value: 'by 1 Dec', label: 'request deadline for next year', color: 'orange' },
+                { value: '20%', label: 'max employees on leave at once', color: 'rose' },
+            ],
             items: [
                 {
                     id: 'effective-date',
