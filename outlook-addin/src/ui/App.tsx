@@ -41,7 +41,7 @@ import { MailViewer } from './MailViewer';
 const ASSET_BASE = import.meta.env.BASE_URL || '/';
 
 type Phase = 'boot' | 'signin' | 'ready';
-type Tab = 'tree' | 'search' | 'saved';
+type Tab = 'tree' | 'search' | 'saved' | 'hub';
 type Status = { text: string; kind: '' | 'ok' | 'error' } | null;
 
 const HUB_ORIGIN = window.location.origin;
@@ -53,7 +53,7 @@ function readUi(): UiState {
   try {
     const raw = JSON.parse(localStorage.getItem(UI_KEY) || '{}') as Partial<UiState>;
     return {
-      tab: raw.tab === 'search' || raw.tab === 'saved' ? raw.tab : 'tree',
+      tab: raw.tab === 'search' || raw.tab === 'saved' || raw.tab === 'hub' ? raw.tab : 'tree',
       expanded: Array.isArray(raw.expanded) ? raw.expanded.filter((x) => typeof x === 'string').slice(0, 200) : [],
       showHidden: raw.showHidden === true,
     };
@@ -830,7 +830,7 @@ export function App({ host }: { host: Office.HostType | null }) {
         ) : null}
 
         <nav className="kf-tabs" role="tablist" aria-label="Обзор">
-          {([['tree', 'Папки', 'folder'], ['search', 'Поиск', 'search'], ['saved', 'Избранное', 'star']] as const).map(([id, label, icon]) => (
+          {([['tree', 'Папки', 'folder'], ['search', 'Поиск', 'search'], ['saved', 'Избранное', 'star'], ['hub', 'Legal Hub', 'matter']] as const).map(([id, label, icon]) => (
             <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? 'is-on' : ''} onClick={() => setTab(id)}>
               <Icon name={icon} size={14} />{label}
             </button>
@@ -937,6 +937,16 @@ export function App({ host }: { host: Office.HostType | null }) {
                 <DocList docs={recentDocs} empty="Нет недавних документов" compose busy={busy} onOpen={openDoc} onAttach={attachDoc} onLink={linkDoc} />
               </Section>
             ) : null}
+          </div>
+        ) : null}
+
+        {tab === 'hub' ? (
+          <div className="kf-panel" role="tabpanel" aria-label="Legal Hub">
+            <div className="kf-empty kf-empty--card kf-hub-empty">
+              <Icon name="matter" size={22} />
+              <strong>Legal Hub</strong>
+              <span>Здесь скоро появятся задачи и проекты Legal Hub.</span>
+            </div>
           </div>
         ) : null}
 
