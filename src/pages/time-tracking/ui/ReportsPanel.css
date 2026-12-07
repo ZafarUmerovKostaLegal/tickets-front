@@ -2464,7 +2464,7 @@
 .tt-partner-confirmed__table--for-review {
   table-layout: fixed;
   width: 100%;
-  min-width: 78rem;
+  min-width: 84rem;
   border-spacing: 0;
 }
 
@@ -2541,9 +2541,9 @@
 .tt-partner-confirmed__table--for-review td:nth-child(8),
 .tt-partner-confirmed__table--for-review .tt-partner-confirmed__th-actions,
 .tt-partner-confirmed__table--for-review .tt-partner-confirmed__td-actions {
-  width: 9.75rem;
-  min-width: 9.75rem;
-  max-width: 9.75rem;
+  width: 15rem;
+  min-width: 15rem;
+  max-width: 15rem;
 }
 
 .tt-partner-confirmed__td-client {
@@ -2828,7 +2828,7 @@ body[data-theme='dark'] .tt-partner-confirmed__table--for-review tbody tr:hover 
 
   .tt-reports--fluid .tt-partner-confirmed__table--for-review {
     width: 100%;
-    min-width: 78rem;
+    min-width: 84rem;
   }
 
   .tt-reports--fluid .tt-partner-confirmed__table--confirmed th:nth-child(1),
@@ -2916,9 +2916,9 @@ body[data-theme='dark'] .tt-partner-confirmed__table--for-review tbody tr:hover 
   .tt-reports--fluid .tt-partner-confirmed__table--for-review td:nth-child(8),
   .tt-reports--fluid .tt-partner-confirmed__table--for-review .tt-partner-confirmed__th-actions,
   .tt-reports--fluid .tt-partner-confirmed__table--for-review .tt-partner-confirmed__td-actions {
-    width: 9.75rem;
-    min-width: 9.75rem;
-    max-width: 9.75rem;
+    width: 15rem;
+    min-width: 15rem;
+    max-width: 15rem;
   }
 
   .tt-reports--fluid .tt-drive__content {
@@ -2933,7 +2933,7 @@ body[data-theme='dark'] .tt-partner-confirmed__table--for-review tbody tr:hover 
   }
 
   .tt-partner-confirmed__table--for-review {
-    min-width: 78rem;
+    min-width: 84rem;
   }
 
   .tt-partner-confirmed__table--confirmed th,
