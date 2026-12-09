@@ -21,7 +21,7 @@ import { routes } from '@shared/config';
 import { AttentionBanner, formatCountBadge, showAlert, showConfirm, showToast, DatePicker, SearchableSelect } from '@shared/ui';
 import { useCurrentUser } from '@shared/hooks';
 import { useI18n } from '@shared/i18n';
-import { isPartnerOrgRole } from '@shared/lib/orgRoles';
+import { hasPartnerAccess } from '@shared/lib/orgRoles';
 import { canDeleteCorrespondence } from '../model/permissions';
 import { getUsers, listPartners, type User, type UserPublic } from '@entities/user';
 import { compareRuLabels, userPickerSortLabel } from '@shared/lib/sortByRuLabel';
@@ -222,12 +222,12 @@ export function CorrespondenceRegistryView({
 }: CorrespondenceRegistryViewProps) {
   const { t } = useI18n();
   const { user } = useCurrentUser();
-  const isPartner = isPartnerOrgRole(user?.role, user?.position);
+  const isPartner = hasPartnerAccess(user?.role, user?.position);
   const canDelete = canDeleteCorrespondence(user?.role, user?.position);
   const navigate = useNavigate();
   const [tableTab, setTableTab] = useState<CorrTableTabKey>(() => {
     const initial = initialTableTab ?? 'all';
-    if (initial === 'attention' && !(isPartnerOrgRole(user?.role, user?.position)))
+    if (initial === 'attention' && !(hasPartnerAccess(user?.role, user?.position)))
       return 'all';
     return initial;
   });

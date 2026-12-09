@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link, Navigate } from 'react-router-dom';
 import { routes } from '@shared/config';
 import { useCurrentUser } from '@shared/hooks';
-import { isPartnerOrgRole } from '@shared/lib/orgRoles';
+import { hasPartnerAccess } from '@shared/lib/orgRoles';
 import type { AttachmentPreviewModel } from '@entities/expenses/lib/buildAttachmentPreview';
 import { deleteCashAttachment, deleteCashMovement, fetchCashAttachmentBlob, fetchCashState, isManualCashMovement, openCashAttachment, postCashAction, updateCashMovement, uploadCashAttachment, type CashMovement, type CashState } from '@entities/expenses/model/cashApi';
 import { ExpenseAttachmentPreviewModal } from './ExpenseAttachmentPreviewModal';
@@ -345,7 +345,7 @@ function IconTrash() {
 
 export function ExpensesCashPage() {
     const { user, loading } = useCurrentUser();
-    const allowed = isPartnerOrgRole(user?.role, user?.position);
+    const allowed = hasPartnerAccess(user?.role, user?.position);
     const [state, setState] = useState<CashState | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [exporting, setExporting] = useState(false);

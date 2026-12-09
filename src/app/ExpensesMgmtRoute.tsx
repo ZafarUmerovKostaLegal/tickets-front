@@ -11,7 +11,7 @@ export function ExpensesMgmtRoute({ children }: ExpensesMgmtRouteProps) {
     if (loading) {
         return null;
     }
-    if (!canViewExpensesRequestsAndReport(user?.role)) {
+    if (!canViewExpensesRequestsAndReport(user?.role, user?.position)) {
         return <Navigate to={routes.expenses} replace/>;
     }
     return <>{children}</>;

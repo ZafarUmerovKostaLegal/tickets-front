@@ -19,7 +19,7 @@ import {
     type CorrespondenceDocumentComment,
 } from '@entities/correspondence';
 import { useCurrentUser } from '@shared/hooks';
-import { isPartnerOrgRole } from '@shared/lib/orgRoles';
+import { isMainAdminRole, isPartnerOrgRole } from '@shared/lib/orgRoles';
 import { showToast, useAppDialog } from '@shared/ui';
 import {
     CORR_COUNTERPARTY_COLUMN,
@@ -349,16 +349,14 @@ export function CorrespondenceDocumentCardModal({
         && doc.direction === 'outgoing'
         && doc.status === 'pending_review'
         && uid != null
-        && doc.partnerUserId === uid
-        && isPartnerOrgRole(user?.role, user?.position),
+        && ((doc.partnerUserId === uid && isPartnerOrgRole(user?.role, user?.position)) || isMainAdminRole(user?.role)),
     );
     const canAcknowledgeIncoming = Boolean(
         doc
         && doc.direction === 'incoming'
         && (doc.status === 'new' || doc.status === 'progress')
         && uid != null
-        && doc.partnerUserId === uid
-        && isPartnerOrgRole(user?.role, user?.position),
+        && ((doc.partnerUserId === uid && isPartnerOrgRole(user?.role, user?.position)) || isMainAdminRole(user?.role)),
     );
     const canAuthorResubmit = Boolean(
         doc

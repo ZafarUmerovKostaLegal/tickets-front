@@ -187,6 +187,7 @@ type Props = {
     receiptUploadPending?: boolean;
     currentUserId?: number | null;
     currentUserRole?: string | null;
+    currentUserPosition?: string | null;
     currentUserEmail?: string | null;
     currentUserDisplayName?: string | null;
     formScope?: 'company' | 'partner' | 'client';
@@ -354,7 +355,7 @@ function formatForeignFp(n: number): string {
     const x = Math.round(n * 1e6) / 1e6;
     return x.toFixed(6).replace(/0+$/, '').replace(/\.$/, '');
 }
-export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExited, onSaveDraft, onSubmit, saveDraftPending = false, submitPending = false, formActionError = null, onExpenseSnapshotUpdated, canModerate = false, onExpenseUpdated, onExpenseDeleted, emailModerationIntent = null, onEmailModerationIntentConsumed, allowPaymentReceiptUpload = false, onUploadPaymentReceipts, receiptUploadPending = false, currentUserId = null, currentUserRole = null, currentUserEmail = null, currentUserDisplayName = null, formScope = 'company', presetValues = null, }: Props) {
+export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExited, onSaveDraft, onSubmit, saveDraftPending = false, submitPending = false, formActionError = null, onExpenseSnapshotUpdated, canModerate = false, onExpenseUpdated, onExpenseDeleted, emailModerationIntent = null, onEmailModerationIntentConsumed, allowPaymentReceiptUpload = false, onUploadPaymentReceipts, receiptUploadPending = false, currentUserId = null, currentUserRole = null, currentUserPosition = null, currentUserEmail = null, currentUserDisplayName = null, formScope = 'company', presetValues = null, }: Props) {
     const [values, setValues] = useState<ExpenseFormValues>(EMPTY);
     const valuesRef = useRef(values);
     valuesRef.current = values;
@@ -1305,7 +1306,7 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
         editingRequest &&
         showLifecycleModerationRow(editingRequest, Boolean(canModerate), blockedModerationOwn, payActionOpts));
     const showWithdrawAction = Boolean(isView && editingRequest && showWithdrawExpenseAction(editingRequest, currentUserId));
-    const showDeleteAction = Boolean(editingRequest && showDeleteExpenseAction(editingRequest, currentUserId, currentUserRole));
+    const showDeleteAction = Boolean(editingRequest && showDeleteExpenseAction(editingRequest, currentUserId, currentUserRole, currentUserPosition));
     const openApproveConfirm = useCallback(() => {
         if (!editingRequest || moderationBusy || lifecycleBusy)
             return;

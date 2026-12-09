@@ -43,7 +43,7 @@ import type { User } from '@entities/user/model/types';
 import { isHiddenSystemUser } from '@shared/lib';
 import { formatExpenseApprovedByLabel, formatExpenseAuthorLabel, mergeExpenseAuthorFromCache, needsAuthorEnrichment, formatPartnerUserLabel, } from '@entities/expenses/model/expenseAuthor';
 import { canViewExpensesRequestsAndReport } from '@entities/expenses/model/expenseModeration';
-import { isPartnerOrgRole } from '@shared/lib/orgRoles';
+import { hasPartnerAccess } from '@shared/lib/orgRoles';
 import { useExpenseAttentionBadge } from '@entities/expenses/model/useExpensePaymentConfirmationBadge';
 import {
     fetchExpenseStatusCounts,
@@ -114,13 +114,14 @@ function IconDotsVertical() {
         <circle cx="12" cy="19" r="1.85" />
     </svg>);
 }
-function ExpenseTableRow({ req, onOpen, canModerate, isPaymentConfirmer, currentUserId, currentUserRole, moderationBusyId, onApprove, onRejectClick, onReviseClick, onPay, onDeleteClick, isActionMenuOpen, onToggleActionMenu, onCloseActionMenu, partnerScope = false, isCurrent = false, }: {
+function ExpenseTableRow({ req, onOpen, canModerate, isPaymentConfirmer, currentUserId, currentUserRole, currentUserPosition = null, moderationBusyId, onApprove, onRejectClick, onReviseClick, onPay, onDeleteClick, isActionMenuOpen, onToggleActionMenu, onCloseActionMenu, partnerScope = false, isCurrent = false, }: {
     req: ExpenseRequest;
     onOpen: (r: ExpenseRequest, opts?: { mode?: 'view' | 'edit' }) => void;
     canModerate: boolean;
     isPaymentConfirmer: boolean;
     currentUserId: number | null;
     currentUserRole: string | null;
+    currentUserPosition?: string | null;
     moderationBusyId: string | null;
     onApprove: (r: ExpenseRequest) => void;
     onRejectClick: (r: ExpenseRequest) => void;
@@ -154,7 +155,7 @@ function ExpenseTableRow({ req, onOpen, canModerate, isPaymentConfirmer, current
     const showMod = showPendingApprovalModeration(req, canModerate, blockedOwn);
     const showOwnModHint = showOwnPendingModerationBlockedHint(req, canModerate, blockedOwn);
     const showPay = showPayExpenseAction(req, blockedOwn, { isPaymentConfirmer, canModerate });
-    const showDelete = showDeleteExpenseAction(req, currentUserId, currentUserRole);
+    const showDelete = showDeleteExpenseAction(req, currentUserId, currentUserRole, currentUserPosition);
     const busy = moderationBusyId === req.id;
     const canEditFromList = resolveExpensePanelMode(req.status) === 'edit';
     const actionsModeration = showMod;
@@ -555,8 +556,8 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
     }>();
     const [searchParams] = useSearchParams();
     const { user, loading: currentUserLoading } = useCurrentUser();
-    const canModerate = canViewExpensesRequestsAndReport(user?.role);
-    const canSeeCash = isPartnerOrgRole(user?.role, user?.position);
+    const canModerate = canViewExpensesRequestsAndReport(user?.role, user?.position);
+    const canSeeCash = hasPartnerAccess(user?.role, user?.position);
     const isPaymentConfirmer = isExpensePaymentConfirmer(user?.email, { displayName: user?.display_name });
     const { moderationCount, payCount } = useExpenseAttentionBadge(
         !currentUserLoading && (canModerate || isPaymentConfirmer),
@@ -1504,7 +1505,7 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
     const statuses = EXPENSE_STATUS_FILTER_OPTIONS;
     const types: ExpenseType[] = [
         ...COMPANY_EXPENSE_TYPE_CODES,
-        ...(isPartnerOrgRole(user?.role, user?.position) || canManageCompanyExpense(user?.email)
+        ...(hasPartnerAccess(user?.role, user?.position) || canManageCompanyExpense(user?.email)
             ? [COMPANY_PRIVATE_EXPENSE_TYPE.value]
             : []),
     ];
@@ -1867,7 +1868,7 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
                                         <span className="exp-table__sr-only">Действия</span>
                                     </div>
                                 </div>
-                                {filtered.map(r => (<ExpenseTableRow key={r.id} req={r} onOpen={handleOpenReq} canModerate={canModerate} isPaymentConfirmer={isPaymentConfirmer} currentUserId={user?.id ?? null} currentUserRole={user?.role ?? null} moderationBusyId={tableModerationBusyId} onApprove={handleTableApprove} onRejectClick={openTableReject} onReviseClick={openTableRevise} onPay={handleTablePay} onDeleteClick={handleTableDeleteClick} isActionMenuOpen={expenseTableMenuForId === r.id} onToggleActionMenu={() => setExpenseTableMenuForId(prev => prev === r.id ? null : r.id)} onCloseActionMenu={() => setExpenseTableMenuForId(null)} partnerScope={isPartnerScope} isCurrent={highlightedRequestId === r.id} />))}
+                                {filtered.map(r => (<ExpenseTableRow key={r.id} req={r} onOpen={handleOpenReq} canModerate={canModerate} isPaymentConfirmer={isPaymentConfirmer} currentUserId={user?.id ?? null} currentUserRole={user?.role ?? null} currentUserPosition={user?.position ?? null} moderationBusyId={tableModerationBusyId} onApprove={handleTableApprove} onRejectClick={openTableReject} onReviseClick={openTableRevise} onPay={handleTablePay} onDeleteClick={handleTableDeleteClick} isActionMenuOpen={expenseTableMenuForId === r.id} onToggleActionMenu={() => setExpenseTableMenuForId(prev => prev === r.id ? null : r.id)} onCloseActionMenu={() => setExpenseTableMenuForId(null)} partnerScope={isPartnerScope} isCurrent={highlightedRequestId === r.id} />))}
                             </div>
                         </div>
                         {listTotal != null && listTotal > 0 ? (<Pagination className="exp-cards-pager" page={listPage} totalCount={listTotal} pageSize={EXPENSES_LIST_PAGE_SIZE} onPageChange={setListPage} loading={listFetchPending} />) : null}
@@ -1935,7 +1936,7 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
             panelDataGenRef.current += 1;
             setEditingReq(r);
             setRequests(prev => prev.map(x => (x.id === r.id ? r : x)));
-        }} canModerate={canModerate} onExpenseUpdated={handleExpenseUpdated} onExpenseDeleted={handleExpenseDeleted} emailModerationIntent={emailModerationIntent} onEmailModerationIntentConsumed={() => setEmailModerationIntent(null)} allowPaymentReceiptUpload={allowPaymentReceiptUpload} onUploadPaymentReceipts={handleUploadPaymentReceipts} receiptUploadPending={receiptUploadPending} currentUserId={user?.id ?? null} currentUserRole={user?.role ?? null} currentUserEmail={user?.email ?? null} currentUserDisplayName={user?.display_name ?? null} formScope={isPartnerScope ? 'partner' : isClientScope ? 'client' : 'company'} /></Suspense>)}
+        }} canModerate={canModerate} onExpenseUpdated={handleExpenseUpdated} onExpenseDeleted={handleExpenseDeleted} emailModerationIntent={emailModerationIntent} onEmailModerationIntentConsumed={() => setEmailModerationIntent(null)} allowPaymentReceiptUpload={allowPaymentReceiptUpload} onUploadPaymentReceipts={handleUploadPaymentReceipts} receiptUploadPending={receiptUploadPending} currentUserId={user?.id ?? null} currentUserRole={user?.role ?? null} currentUserPosition={user?.position ?? null} currentUserEmail={user?.email ?? null} currentUserDisplayName={user?.display_name ?? null} formScope={isPartnerScope ? 'partner' : isClientScope ? 'client' : 'company'} /></Suspense>)}
 
         {canModerate && isReportOpen && !isPartnerScope && !isClientScope && (<Suspense fallback={null}><ExpensesReportModal isOpen requests={requestsForUi} onClose={() => setIsReportOpen(false)} /></Suspense>)}
     </div>);

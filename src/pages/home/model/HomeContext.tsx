@@ -1,3 +1,4 @@
+import { hasPartnerAccess } from '@shared/lib/orgRoles';
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, type ReactNode, } from 'react';
 import { createTicket, getTickets, getStatuses, getPriorities, subscribeTicketsWsPush, connectTicketsWsWhenReady, type Ticket, type StatusItem, type PriorityItem, } from '@entities/ticket';
 import { loadPublicUsersByIds, type User } from '@entities/user';
@@ -152,6 +153,8 @@ export function HomeProvider({ children }: HomeProviderProps) {
     const canManageNotifications = useMemo(() => {
         if (!user?.role)
             return false;
+        if (hasPartnerAccess(user.role, user.position))
+            return true;
         const r = user.role.toLowerCase().replace(/\s+/g, ' ');
         if (r.includes('партнер') || r.includes('партнёр') || r.includes('partner'))
             return true;
@@ -160,7 +163,7 @@ export function HomeProvider({ children }: HomeProviderProps) {
         if (r.includes('офис') || r.includes('office'))
             return true;
         return false;
-    }, [user?.role]);
+    }, [user?.role, user?.position]);
     const ticketStats: TicketStats = useMemo(() => {
         const result = { open: 0, inProgress: 0, closed: 0, impossible: 0 };
         tickets.forEach((t) => {

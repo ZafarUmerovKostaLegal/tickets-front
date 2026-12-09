@@ -30,7 +30,7 @@ export function useExpenseAttentionBadge(enabled = true): {
     const [reimbursementCount, setReimbursementCount] = useState(0);
     const [moderationCount, setModerationCount] = useState(0);
     const isPaymentConfirmer = isExpensePaymentConfirmer(user?.email, { displayName: user?.display_name });
-    const isModerator = canModerateExpenseRequests(user?.role);
+    const isModerator = canModerateExpenseRequests(user?.role, user?.position);
     const shouldTrack = enabled && user != null && (isPaymentConfirmer || isModerator);
 
     const refresh = useCallback(async () => {

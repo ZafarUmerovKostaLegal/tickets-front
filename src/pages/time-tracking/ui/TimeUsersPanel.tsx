@@ -166,7 +166,7 @@ export function TimeUsersPanel() {
             showToast({ message: e instanceof Error ? e.message : t('timeTrackingPage.users.row.actionFailed'), variant: 'error' });
         }
     }, [showConfirm, t]);
-    const canSaveProjectAccess = canManageUserProjectAccess(currentUser?.role, currentUser?.time_tracking_role ?? null);
+    const canSaveProjectAccess = canManageUserProjectAccess(currentUser?.role, currentUser?.time_tracking_role ?? null, currentUser?.position);
     useEffect(() => {
         let cancelled = false;
         setLoading(true);

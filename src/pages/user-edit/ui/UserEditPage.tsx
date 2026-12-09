@@ -544,7 +544,7 @@ export function UserEditPage() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const { user: currentEditor } = useCurrentUser();
-    const canEditTTProjectAccess = canManageUserProjectAccess(currentEditor?.role, currentEditor?.time_tracking_role ?? null);
+    const canEditTTProjectAccess = canManageUserProjectAccess(currentEditor?.role, currentEditor?.time_tracking_role ?? null, currentEditor?.position);
     const canChangeCostRateFromDate = canAccessAdminPanel(currentEditor?.role, currentEditor?.position);
     const canChangeBillableRateFromDate = canChangeCostRateFromDate || canManageHourlyRates(currentEditor);
     const [user, setUser] = useState<User | null>(null);

@@ -3,7 +3,7 @@ import { routes } from '@shared/config';
 import type { User } from '@entities/user';
 import { canAccessExpensesSection } from '@entities/expenses/model/expenseModeration';
 import { canAccessTimeTracking } from '@entities/time-tracking/model/timeTrackingAccess';
-import { canAccessAdminOnlyModules, canAccessAdminPanel, canAccessAttendance, isPartnerOrgRole } from '@shared/lib/orgRoles';
+import { canAccessAdminOnlyModules, canAccessAdminPanel, canAccessAttendance, hasPartnerAccess } from '@shared/lib/orgRoles';
 import { isMeetingRoomAccount } from '@shared/lib/meetingRoomAccounts';
 import { isScheduleOnlyAccount } from '@shared/lib/scheduleOnlyAccount';
 import { canAccessItSecurity } from '@shared/lib/itSecurityAccess';
@@ -105,7 +105,7 @@ export function getVisibleAppNavItems(user: User | null | undefined, loading: bo
     }
     const role = user?.role?.toLowerCase() || '';
     const isEmployee = !loading && role.includes('сотрудник');
-    const isPartner = !loading && isPartnerOrgRole(user?.role, user?.position);
+    const isPartner = !loading && hasPartnerAccess(user?.role, user?.position);
     let visible: AppNavItemDef[] = APP_NAV_DEFINITIONS;
     if (isEmployee) {
         visible = APP_NAV_DEFINITIONS.filter((item) => EMPLOYEE_NAV_IDS.has(item.id) || (item.partnerOnly && isPartner));

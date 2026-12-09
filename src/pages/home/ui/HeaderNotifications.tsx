@@ -1,3 +1,4 @@
+import { hasPartnerAccess } from '@shared/lib/orgRoles';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
     listNotifications,
@@ -21,9 +22,11 @@ const IconBell = memo(function IconBell() {
     );
 });
 
-function canManageNotificationsRole(role: string | undefined): boolean {
+function canManageNotificationsRole(role: string | undefined, position?: string | null): boolean {
     if (!role)
         return false;
+    if (hasPartnerAccess(role, position))
+        return true;
     const r = role.toLowerCase().replace(/\s+/g, ' ');
     if (r.includes('партнер') || r.includes('партнёр') || r.includes('partner'))
         return true;
@@ -37,7 +40,7 @@ function canManageNotificationsRole(role: string | undefined): boolean {
 export function HeaderNotifications() {
     const { t } = useI18n();
     const { user } = useCurrentUser();
-    const canManageNotifications = useMemo(() => canManageNotificationsRole(user?.role), [user?.role]);
+    const canManageNotifications = useMemo(() => canManageNotificationsRole(user?.role, user?.position), [user?.role, user?.position]);
 
     const [notificationsOpen, setNotificationsOpen] = useState(false);
     const [notifications, setNotifications] = useState<NotificationItem[]>([]);

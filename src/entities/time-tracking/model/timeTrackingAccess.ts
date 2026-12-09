@@ -2,7 +2,7 @@ import type { User } from '@entities/user';
 import type { TimeTabId } from '@entities/time-tracking/model/types';
 import { TABS } from '@entities/time-tracking/model/constants';
 import { canManageTimeManagerClients } from '@entities/time-tracking/model/timeManagerClientsAccess';
-import { isPartnerOrgRole, normalizeOrgRoleKey } from '@shared/lib/orgRoles';
+import { hasPartnerAccess, normalizeOrgRoleKey } from '@shared/lib/orgRoles';
 import { isScheduleOnlyAccount } from '@shared/lib/scheduleOnlyAccount';
 export const TIME_TRACKING_LIMITED_TAB_IDS: readonly TimeTabId[] = ['timesheet', 'expenses'];
 export const TIME_TRACKING_ALL_TAB_IDS: TimeTabId[] = TABS.map(t => t.id);
@@ -19,7 +19,7 @@ export function canManageInvoices(user: User | null | undefined): boolean {
         return false;
     if (INVOICE_POSITIONS.has((user.position ?? '').trim().toLowerCase()))
         return true;
-    return INVOICE_ROLE_KEYS.has(normalizeOrgRoleKey(user.role));
+    return INVOICE_ROLE_KEYS.has(normalizeOrgRoleKey(user.role)) || hasPartnerAccess(user.role, user.position);
 }
 export function canViewTimeTrackingReports(user: User | null | undefined): boolean {
     if (!user)
@@ -37,7 +37,7 @@ export function canManageTimeTrackingOrgUsers(user: User | null | undefined): bo
         return false;
     if (user.permissions?.time_tracking_can_manage_org_users === true)
         return true;
-    return canManageTimeManagerClients(user.role);
+    return canManageTimeManagerClients(user.role, user.position);
 }
 
 export function canManageTimeTrackingClients(user: User | null | undefined): boolean {
@@ -45,7 +45,7 @@ export function canManageTimeTrackingClients(user: User | null | undefined): boo
         return false;
     if (user.permissions?.time_tracking_can_manage_org_users === true)
         return true;
-    return canManageTimeManagerClients(user.role);
+    return canManageTimeManagerClients(user.role, user.position);
 }
 
 export function canManageHourlyRates(user: User | null | undefined): boolean {
@@ -53,7 +53,7 @@ export function canManageHourlyRates(user: User | null | undefined): boolean {
         return false;
     if (user.permissions?.hourly_rates_can_manage === true)
         return true;
-    return canManageTimeManagerClients(user.role);
+    return canManageTimeManagerClients(user.role, user.position);
 }
 
 function isAdministratorOrgRole(role: string | null | undefined): boolean {
@@ -72,7 +72,7 @@ export function canViewAllForReviewReports(user: User | null | undefined): boole
         return true;
     if (isAdministratorOrgRole(user.role))
         return true;
-    if (isPartnerOrgRole(user.role, user.position))
+    if (hasPartnerAccess(user.role, user.position))
         return true;
     return false;
 }
@@ -82,9 +82,9 @@ export function canOverrideReportPreviewWeeklyLock(user: User | null | undefined
         return false;
     if (user.time_tracking_role === 'manager')
         return true;
-    if (isAdministratorOrgRole(user.role) || canManageTimeManagerClients(user.role))
+    if (isAdministratorOrgRole(user.role) || canManageTimeManagerClients(user.role, user.position))
         return true;
-    if (isPartnerOrgRole(user.role, user.position))
+    if (hasPartnerAccess(user.role, user.position))
         return true;
     if (user.permissions?.time_tracking_can_manage_time_entries_scope === true)
         return true;
@@ -96,7 +96,7 @@ export function canGrantTimeEntryEditUnlock(viewer: User | null | undefined, tar
         return false;
     if (!canOverrideReportPreviewWeeklyLock(viewer))
         return false;
-    const ttMgrOnly = viewer.time_tracking_role === 'manager' && !canManageTimeManagerClients(viewer.role);
+    const ttMgrOnly = viewer.time_tracking_role === 'manager' && !canManageTimeManagerClients(viewer.role, viewer.position);
     if (ttMgrOnly && targetAuthUserId === viewer.id)
         return false;
     return true;

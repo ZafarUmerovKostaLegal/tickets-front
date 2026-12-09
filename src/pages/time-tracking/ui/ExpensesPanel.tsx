@@ -164,7 +164,7 @@ export function ExpensesPanel({ managedExpenseAuthorId = null }: ExpensesPanelPr
     const [listLoading, setListLoading] = useState(true);
     const [journalProjectId, setJournalProjectId] = useState('');
     const isTtManager = Boolean(currentUser && hasFullTimeTrackingTabs(currentUser));
-    const canModerateExpenses = canViewExpensesRequestsAndReport(currentUser?.role);
+    const canModerateExpenses = canViewExpensesRequestsAndReport(currentUser?.role, currentUser?.position);
     const projectLineById = useMemo(() => {
         const m = new Map<string, string>();
         for (const p of projectOpts) {

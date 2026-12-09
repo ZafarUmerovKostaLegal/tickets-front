@@ -3,7 +3,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { isAuthenticated } from '@shared/lib/auth';
 import { routes } from '@shared/config';
 import { useCurrentUser } from '@shared/hooks';
-import { canAccessAdminPanel, isPartnerOrgRole } from '@shared/lib/orgRoles';
+import { canAccessAdminPanel, hasPartnerAccess } from '@shared/lib/orgRoles';
 import { isMeetingRoomAccount, isMeetingRoomAllowedPath } from '@shared/lib/meetingRoomAccounts';
 import { isScheduleOnlyAccount, isScheduleOnlyAllowedPath, scheduleOnlyLandingPath } from '@shared/lib/scheduleOnlyAccount';
 import { resolveDesktopBackgroundDisplayUrl } from '@entities/user';
@@ -52,7 +52,7 @@ export function ProtectedRoute({ children, adminOnly = false, fallback = null }:
     }
     if (adminOnly) {
         if (location.pathname === routes.admin || location.pathname.startsWith('/admin/')) {
-            if (!isPartnerOrgRole(user.role, user.position))
+            if (!hasPartnerAccess(user.role, user.position))
                 return <Navigate to={routes.home} replace/>;
         }
         else if (!canAccessAdminPanel(user.role, user.position)) {

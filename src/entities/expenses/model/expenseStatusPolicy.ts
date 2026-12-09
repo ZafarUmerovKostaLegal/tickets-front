@@ -114,10 +114,10 @@ const DELETE_MODERATOR_FORBIDDEN: ReadonlySet<ExpenseStatus> = new Set([
     'paid',
     'closed',
 ]);
-export function showDeleteExpenseAction(expense: ExpenseRequest, currentUserId: number | null | undefined, role: string | null | undefined): boolean {
+export function showDeleteExpenseAction(expense: ExpenseRequest, currentUserId: number | null | undefined, role: string | null | undefined, position?: string | null): boolean {
     if (canAccessAdminOnlyModules(role))
         return true;
-    if (canModerateExpenseRequests(role))
+    if (canModerateExpenseRequests(role, position))
         return !DELETE_MODERATOR_FORBIDDEN.has(expense.status);
     if (!isExpenseAuthor(currentUserId, expense))
         return false;

@@ -11,7 +11,7 @@ import {
 import { resolveReportEmployeeInitials } from '@entities/time-tracking/lib/reportEmployeeInitials';
 import { useCurrentUser } from '@shared/hooks';
 import { useI18n } from '@shared/i18n';
-import { isPartnerOrgRole, normalizeOrgRoleKey } from '@shared/lib/orgRoles';
+import { hasPartnerAccess, isPartnerOrgRole, normalizeOrgRoleKey } from '@shared/lib/orgRoles';
 import { formatTime } from '@shared/lib/formatDate';
 import { DatePicker } from '@shared/ui/DatePicker';
 import { useAppToast } from '@shared/ui';
@@ -398,7 +398,7 @@ export function AttendanceOverviewCard() {
     const [periodView, setPeriodView] = useState<PeriodView>('summary');
     const [reloadTick, setReloadTick] = useState(0);
     const { user } = useCurrentUser();
-    const canManageCameraData = CAMERA_DATA_MANAGER_ROLES.has(normalizeOrgRoleKey(user?.role));
+    const canManageCameraData = CAMERA_DATA_MANAGER_ROLES.has(normalizeOrgRoleKey(user?.role)) || hasPartnerAccess(user?.role, user?.position);
 
     const isPeriodMode = periodFrom !== periodTo;
     const days = useMemo(() => weekDays(selectedDate), [selectedDate]);

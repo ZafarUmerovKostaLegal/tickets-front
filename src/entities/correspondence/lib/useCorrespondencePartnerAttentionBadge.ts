@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { subscribeNotificationPush } from '@entities/notification/wsClient';
 import { useCurrentUser } from '@shared/hooks';
-import { isPartnerOrgRole } from '@shared/lib/orgRoles';
+import { hasPartnerAccess } from '@shared/lib/orgRoles';
 import { fetchCorrespondenceStats, listCorrespondence } from '../api';
 import {
     CORRESPONDENCE_PARTNER_ATTENTION_INVALIDATE_EVENT,
@@ -33,7 +33,7 @@ export function useCorrespondencePartnerAttentionBadge(enabled = true): {
     const partnerUserId = user?.id != null && Number.isFinite(user.id) ? Number(user.id) : 0;
     const shouldTrack = enabled
         && partnerUserId > 0
-        && isPartnerOrgRole(user?.role, user?.position);
+        && hasPartnerAccess(user?.role, user?.position);
 
     const refresh = useCallback(async () => {
         if (!shouldTrack) {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useCurrentUser } from '@shared/hooks';
-import { isPartnerOrgRole } from '@shared/lib/orgRoles';
+import { hasPartnerAccess } from '@shared/lib/orgRoles';
 import { fetchPartnerForReviewBadgeCount } from '../api/partnerReportConfirmationsPending';
 import { PARTNER_CONFIRMED_REPORTS_INVALIDATE_EVENT } from '../model/partnerConfirmedReportsEvents';
 import { canViewTimeTrackingReports } from '../model/timeTrackingAccess';
@@ -15,7 +15,7 @@ export function usePartnerForReviewBadge(enabled = true): {
     const shouldTrack = enabled
         && user != null
         && canViewTimeTrackingReports(user)
-        && isPartnerOrgRole(user.role, user.position);
+        && hasPartnerAccess(user.role, user.position);
 
     const refresh = useCallback(async () => {
         if (!shouldTrack || user?.id == null) {

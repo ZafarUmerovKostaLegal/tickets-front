@@ -1,4 +1,5 @@
 export const KNOWN_ROLES = [
+    'Главный администратор',
     'Администратор',
     'Сотрудник',
     'IT отдел',
@@ -11,6 +12,7 @@ export const ROLE_META: Record<KnownRole, {
     bg: string;
     border: string;
 }> = {
+    'Главный администратор': { color: '#be123c', bg: 'rgba(190,18,60,0.1)', border: 'rgba(190,18,60,0.25)' },
     'Администратор': { color: '#4f46e5', bg: 'rgba(99,102,241,0.1)', border: 'rgba(99,102,241,0.25)' },
     'Сотрудник': { color: '#64748b', bg: 'rgba(100,116,139,0.1)', border: 'rgba(100,116,139,0.25)' },
     'IT отдел': { color: '#0891b2', bg: 'rgba(8,145,178,0.1)', border: 'rgba(8,145,178,0.25)' },
@@ -39,6 +41,7 @@ export const TT_POSITIONS_FALLBACK = [
     'Counsel',
     'Junior Associate',
     'Partner',
+    'IT specialist',
     'Senior Associate',
     'Trainee',
 ] as const;
@@ -54,6 +57,7 @@ export const TT_POSITION_META: Record<string, PositionMeta> = {
     'Counsel': { color: '#0891b2', bg: 'rgba(8,145,178,0.1)', border: 'rgba(8,145,178,0.25)' },
     'Junior Associate': { color: '#475569', bg: 'rgba(71,85,105,0.1)', border: 'rgba(71,85,105,0.25)' },
     'Partner': { color: '#b45309', bg: 'rgba(180,83,9,0.1)', border: 'rgba(180,83,9,0.25)' },
+    'IT specialist': { color: '#0369a1', bg: 'rgba(3,105,161,0.1)', border: 'rgba(3,105,161,0.25)' },
     'Senior Associate': { color: '#0f766e', bg: 'rgba(15,118,110,0.1)', border: 'rgba(15,118,110,0.25)' },
     'Trainee': { color: '#7e22ce', bg: 'rgba(126,34,206,0.1)', border: 'rgba(126,34,206,0.28)' },
 };

@@ -3,6 +3,7 @@ import { isPartnerOrgRole, normalizeOrgRoleKey } from '@shared/lib/orgRoles';
 const REPORT_POSITION_LABELS: Record<string, string> = {
     partner: 'Partner',
     партнер: 'Partner',
+    'it specialist': 'IT specialist',
     counsel: 'Counsel',
     'senior associate': 'Senior Associate',
     associate: 'Associate',

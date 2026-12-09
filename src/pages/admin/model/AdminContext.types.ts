@@ -107,7 +107,7 @@ export type AdminContextValue = {
     lateError: string | null;
     lateMetrics: LateMetrics;
     loadAttendance: () => Promise<void>;
-    KNOWN_ROLES: typeof import('./constants').KNOWN_ROLES;
+    KNOWN_ROLES: readonly import('./constants').KnownRole[];
     ROLE_META: typeof import('./constants').ROLE_META;
     TT_ROLE_OPTIONS: typeof import('./constants').TT_ROLE_OPTIONS;
     TT_POSITIONS: readonly string[];
