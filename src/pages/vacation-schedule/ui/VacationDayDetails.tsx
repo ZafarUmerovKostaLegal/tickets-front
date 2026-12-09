@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { VACATION_MONTH_NAMES } from '../lib/vacationScheduleModel';
+import { RU_MONTHS_GENITIVE } from '../lib/leaveRequestDisplay';
 
 const WEEKDAYS = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье'] as const;
 
@@ -18,6 +18,39 @@ export type VacationDayDetailRow = {
     allowDocs?: boolean;
     sortIso?: string;
 };
+
+type EventRowProps = {
+    row: VacationDayDetailRow;
+    showDocs: boolean;
+    onOpenCard: (employeeId: number) => void;
+    onOpenDocs: (employeeId: number, label: string) => void;
+};
+
+export function VacationEventRow({ row, showDocs, onOpenCard, onOpenDocs }: EventRowProps) {
+    return (
+        <li className="vac-day__item">
+            <span className="vac-day__dot" style={{ background: row.color }} aria-hidden />
+            <div className="vac-day__copy">
+                <strong>{row.label}</strong>
+                <span>
+                    {row.rangeLabel}
+                    <em className="vac-day__kind"> · {row.kindLabel}</em>
+                </span>
+                {row.canOpenCard ? (
+                    <span className="vac-day__links">
+                        <button type="button" onClick={() => onOpenCard(row.employeeId)}>Карточка</button>
+                        {showDocs && row.allowDocs !== false ? (
+                            <button type="button" onClick={() => onOpenDocs(row.employeeId, row.label)}>Документы</button>
+                        ) : null}
+                    </span>
+                ) : null}
+            </div>
+            <span className="vac-day__badge" style={{ color: row.color, background: `color-mix(in srgb, ${row.color} 14%, #fff)` }}>
+                {row.kindLabel}
+            </span>
+        </li>
+    );
+}
 
 type Props = {
     year: number;
@@ -50,10 +83,10 @@ export function VacationDayDetails({ year, monthIndex, day, endMonthIndex = mont
     const toDay = startSerial <= endSerial ? endDay : day;
     const sameDay = fromMonth === toMonth && fromDay === toDay;
     const title = sameDay
-        ? `${day} ${VACATION_MONTH_NAMES[monthIndex]} ${year}`
+        ? `${day} ${RU_MONTHS_GENITIVE[monthIndex]} ${year}`
         : fromMonth === toMonth
-            ? `${fromDay}–${toDay} ${VACATION_MONTH_NAMES[fromMonth]} ${year}`
-            : `${fromDay} ${VACATION_MONTH_NAMES[fromMonth]} – ${toDay} ${VACATION_MONTH_NAMES[toMonth]} ${year}`;
+            ? `${fromDay}–${toDay} ${RU_MONTHS_GENITIVE[fromMonth]} ${year}`
+            : `${fromDay} ${RU_MONTHS_GENITIVE[fromMonth]} – ${toDay} ${RU_MONTHS_GENITIVE[toMonth]} ${year}`;
 
     return (
         <section className="vac-day" aria-label="Детали дня">
@@ -74,24 +107,7 @@ export function VacationDayDetails({ year, monthIndex, day, endMonthIndex = mont
                     <h3 className="vac-day__events">События</h3>
                     <ul className="vac-day__list">
                         {rows.map((row) => (
-                            <li key={`${row.employeeId}-${row.kindLabel}`} className="vac-day__item">
-                                <span className="vac-day__dot" style={{ background: row.color }} aria-hidden />
-                                <div className="vac-day__copy">
-                                    <strong>{row.label}</strong>
-                                    <span>{row.rangeLabel}</span>
-                                    {row.canOpenCard ? (
-                                        <span className="vac-day__links">
-                                            <button type="button" onClick={() => onOpenCard(row.employeeId)}>Карточка</button>
-                                            {showDocs && row.allowDocs !== false ? (
-                                                <button type="button" onClick={() => onOpenDocs(row.employeeId, row.label)}>Документы</button>
-                                            ) : null}
-                                        </span>
-                                    ) : null}
-                                </div>
-                                <span className="vac-day__badge" style={{ color: row.color, background: `color-mix(in srgb, ${row.color} 14%, #fff)` }}>
-                                    {row.kindLabel}
-                                </span>
-                            </li>
+                            <VacationEventRow key={`${row.employeeId}-${row.kindLabel}`} row={row} showDocs={showDocs} onOpenCard={onOpenCard} onOpenDocs={onOpenDocs} />
                         ))}
                     </ul>
                 </>

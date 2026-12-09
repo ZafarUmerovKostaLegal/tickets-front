@@ -2088,3 +2088,396 @@ body[data-theme='dark'] .vac-home__chip--muted {
     transition: none;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   Доводка размеров и структуры (≤768px).
+   Селекторы с двумя классами — чтобы перебить глобальное
+   button:not([hidden]) { min-height: 44px } из mobile.css.
+   ───────────────────────────────────────────────────────────── */
+
+@media (max-width: 768px) {
+  /* Напоминание — одна строка: текст с многоточием + короткая кнопка */
+  .vacation-schedule-page .vac-attention {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.625rem 1rem 0;
+    padding: 0.3125rem 0.3125rem 0.3125rem 0.75rem;
+    border-radius: 14px;
+  }
+
+  .vacation-schedule-page .vac-attention__text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .vacation-schedule-page .vac-attention .vac-attention__action {
+    flex: none;
+    min-width: 0;
+    min-height: 34px;
+    height: 34px;
+    padding: 0 0.875rem;
+    border-radius: 10px;
+  }
+
+  /* Легенда обрезается так же мягко, как чипы статусов */
+  .vac-toolbar .vac-toolbar__legend {
+    -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent);
+    mask-image: linear-gradient(90deg, #000 90%, transparent);
+  }
+
+  /* Месяц: навигация уже есть в полосе месяцев, год — в тулбаре, свайп — по сетке.
+     Дублирующий «‹ Декабрь 2026 ›» над сеткой убираем. */
+  .vac-mgrid {
+    gap: 0.625rem;
+    padding-top: 0.625rem;
+  }
+
+  .vac-mgrid__head {
+    display: none;
+  }
+
+  .vac-mgrid__card {
+    padding-top: 0.375rem;
+  }
+
+  /* Строки событий (лист дня и сводка месяца): вид — в подписи, без чипа на 2 строки */
+  .vac-day__list {
+    gap: 0;
+  }
+
+  .vac-day__list .vac-day__item {
+    grid-template-columns: 8px minmax(0, 1fr);
+    gap: 0 0.75rem;
+    padding: 0.625rem 0;
+  }
+
+  .vac-day__list .vac-day__item + .vac-day__item {
+    border-top: 1px solid var(--app-border-soft, #f1f5f9);
+  }
+
+  .vac-day__item .vac-day__badge {
+    display: none;
+  }
+
+  .vac-day__item .vac-day__kind {
+    display: inline;
+  }
+
+  .vac-day__item .vac-day__copy strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .vac-day__item .vac-day__copy > span:not(.vac-day__links) {
+    color: var(--app-muted, #64748b);
+  }
+
+  .vac-day__item .vac-day__links {
+    gap: 1.25rem;
+    margin-top: 0.125rem;
+  }
+
+  .vac-day__item .vac-day__links button {
+    min-height: 32px;
+    padding: 0;
+  }
+
+  .vac-board .vac-day .vac-day__events,
+  .vac-month-sheet .vac-day__events {
+    margin-top: 0.75rem;
+  }
+
+  /* «Готово» в листах — вторичная кнопка, не спорит с контентом */
+  .vac-month-sheet .vac-month-sheet__done,
+  .vac-staff-slot .vac-staff-slot__done {
+    min-height: 36px;
+    height: 36px;
+    background: var(--app-accent-light-bg, #eef2ff);
+    color: var(--app-accent, #4f46e5);
+  }
+
+  /* Лист «Сотрудники»: заголовок уже в шапке листа — не повторяем */
+  .vac-staff-slot .vac-staff__title {
+    display: none;
+  }
+
+  /* Поиск и «Скрытые» — одной строкой, фильтр команд — под ними */
+  .vac-staff-slot .vac-staff__head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.625rem 0.5rem;
+    padding-top: 0.5rem;
+  }
+
+  .vac-staff-slot .vac-staff__title-row {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .vac-staff-slot .vac-staff__search-wrap {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .vac-staff-slot .vac-staff__head > :not(.vac-staff__title-row, .vac-staff__search-wrap) {
+    grid-column: 1 / -1;
+  }
+
+  .vac-staff-slot .vac-staff__title-actions .vac-staff__hidden-btn,
+  .vac-staff-slot .vac-staff__title-actions .vac-staff__clear {
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  /* Команда: колонка имён шире, имена короткие («Нигора Т.») */
+  .vac-gantt.vac-gantt--compact .vac-gantt__row {
+    grid-template-columns: 104px minmax(0, 1fr);
+  }
+
+  .vac-gantt.vac-gantt--compact .vac-gantt__name {
+    gap: 0.375rem;
+    padding: 0 0.5rem;
+  }
+
+  .vac-gantt.vac-gantt--compact .vac-gantt__row--sum .vac-gantt__name {
+    white-space: nowrap;
+  }
+
+  :root body .vac-gantt.vac-gantt--compact .vac-gantt__row:not(.vac-gantt__row--sum) > button.vac-gantt__name {
+    font-size: var(--vfs-sm);
+  }
+
+  /* Главная: строка заявки — дата на всю ширину, ниже вид и статус */
+  .vac-home__list .vac-home__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'date date'
+      'meta chip';
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    min-height: 0;
+    padding: 0.75rem 1rem;
+  }
+
+  .vac-home__row .vac-home__row-copy {
+    display: contents;
+  }
+
+  .vac-home__row .vac-home__row-copy strong {
+    grid-area: date;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .vac-home__row .vac-home__row-copy span {
+    grid-area: meta;
+    min-width: 0;
+  }
+
+  .vac-home__row .vac-home__chip {
+    grid-area: chip;
+    justify-self: end;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Ближайшее отсутствие на узком экране: «через N дн.» — под текстом, дата не ломается */
+  @media (max-width: 400px) {
+    .vac-home .vac-home__next {
+      display: grid;
+      grid-template-columns: 56px minmax(0, 1fr);
+      grid-template-areas:
+        'tile copy'
+        'tile until';
+      column-gap: 0.85rem;
+      row-gap: 0.125rem;
+    }
+
+    .vac-home__next .vac-home__date-tile {
+      grid-area: tile;
+      align-self: start;
+    }
+
+    .vac-home__next .vac-home__next-copy {
+      grid-area: copy;
+    }
+
+    .vac-home__next .vac-home__next-copy strong {
+      white-space: nowrap;
+    }
+
+    .vac-home__next .vac-home__until {
+      grid-area: until;
+    }
+  }
+
+  /* Баланс: колонки по содержимому — подписи не наезжают на 320px */
+  .vac-home__balance .vac-home__stats {
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    column-gap: 0.75rem;
+  }
+
+  /* Заявки: компактная карточка, решение — первой строкой */
+  .vac-lr-card .vac-lr-card__open {
+    gap: 0.625rem;
+    padding: 0.875rem 1rem 0.25rem;
+  }
+
+  /* Статус · вид · #id — одной строкой; при нехватке места первым сжимается вид */
+  .vac-lr-card .vac-lr-card__top {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+  }
+
+  .vac-lr-card .vac-lr-card__status {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .vac-lr-card .vac-lr-card__status-text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .vac-lr-card .vac-lr-card__kind {
+    flex: 0 3 auto;
+  }
+
+  .vac-lr-card .vac-lr-card__id {
+    flex: none;
+    margin-left: auto;
+  }
+
+  .vac-lr-card .vac-lr-card__hero {
+    gap: 0.5rem;
+  }
+
+  .vac-lr-card .vac-lr-card__period-dates {
+    white-space: nowrap;
+  }
+
+  .vac-lr-panel .vac-lr-panel__more-toggle span {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .vac-lr-panel .vac-lr-panel__more-toggle em {
+    white-space: nowrap;
+  }
+
+  .vac-lr-card .vac-lr-card__meta {
+    gap: 0.125rem 0.75rem;
+  }
+
+  .vac-lr-card .vac-lr-card__reason {
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .vac-lr-card .vac-lr-card__reason-tag {
+    padding-right: 0;
+    border-right: none;
+  }
+
+  .vac-lr-card .vac-lr-card__actions {
+    gap: 0.5rem;
+    padding: 0.25rem 1rem 0.875rem;
+  }
+
+  .vac-lr-card__actions .vac-lr-card__btn {
+    min-height: 40px;
+  }
+
+  .vac-lr-card__actions .vac-lr-card__btn--decline,
+  .vac-lr-card__actions .vac-lr-card__btn--approve {
+    order: -1;
+    flex: 1 1 calc(50% - 0.25rem);
+    min-height: 44px;
+    margin-left: 0;
+  }
+
+  .vac-lr-card__actions .vac-lr-card__btn--ghost,
+  .vac-lr-card__actions .vac-lr-card__btn--danger {
+    flex: 0 0 auto;
+    min-width: 4.5rem;
+  }
+
+  /* Анализ: год в заголовке дублирует переключатель */
+  .vac-an .vac-an__head {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .vac-an .vac-an__head > div:first-child {
+    flex: 1 1 12rem;
+    min-width: 0;
+  }
+
+  .vac-an .vac-an__head-year {
+    display: none;
+  }
+
+  .vac-an .vac-an__year {
+    margin-left: auto;
+  }
+
+  .vac-an .vac-an__year button {
+    min-width: 36px;
+    width: 36px;
+    min-height: 36px;
+    height: 36px;
+  }
+
+  .vac-an .vac-an__people li {
+    flex-wrap: wrap;
+    gap: 0 0.75rem;
+  }
+
+  .vac-an .vac-an__people li span:last-child {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+}
+
+/* Самые узкие телефоны: подписи кнопок формы — в одну строку */
+@media (max-width: 360px) {
+  .vac-req-modal__footer {
+    gap: 0.5rem;
+  }
+
+  :root body .vac-req-modal__footer > button {
+    padding-inline: 0.5rem;
+    font-size: var(--vfs-base);
+  }
+}
+
+/* Планшет: все 12 месяцев помещаются без прокрутки */
+@media (min-width: 600px) and (max-width: 768px) {
+  .vac-mgrid__strip {
+    margin-inline: 0;
+    padding-inline: 0;
+    gap: 0.3rem;
+  }
+
+  .vac-mgrid__strip .vac-mgrid__chip {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding: 0 0.25rem;
+  }
+}

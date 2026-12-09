@@ -261,7 +261,7 @@
   font-weight: 700;
 }
 
-.vac-an__conflict {
+.vac-an__split .vac-an__conflict {
   display: block;
 }
 
@@ -284,6 +284,10 @@
   color: #64748b;
   font-size: 0.78rem;
   font-weight: 600;
+}
+
+.vac-an__people li span:first-child {
+  min-width: 0;
 }
 
 .vac-an__people li span:last-child {

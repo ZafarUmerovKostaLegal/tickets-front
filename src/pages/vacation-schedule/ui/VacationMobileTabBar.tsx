@@ -33,7 +33,7 @@ export function VacationMobileTabBar({ active, showApprovals, approvalsBadge, mi
         { id: 'home', label: 'Главная' },
         { id: 'calendar', label: 'Календарь' },
         { id: 'analytics', label: 'Анализ' },
-        ...(showApprovals ? [{ id: 'approvals' as const, label: 'Согласование', badge: approvalsBadge }] : []),
+        ...(showApprovals ? [{ id: 'approvals' as const, label: 'Входящие', badge: approvalsBadge }] : []),
         { id: 'mine', label: 'Заявки', badge: mineBadge },
     ];
     return (

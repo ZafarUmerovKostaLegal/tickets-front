@@ -21,7 +21,7 @@ import { listColleaguesAsUsers } from '@entities/contacts';
 import { fetchWorkdaySettings, workdayDtoToSettings } from '@entities/attendance';
 import { DEFAULT_WORKDAY_SETTINGS, type WorkdaySettings } from '@shared/lib/attendanceSettings';
 import { isHiddenSystemUser } from '@shared/lib';
-import { ruDaysWord } from '../lib/leaveRequestDisplay';
+import { ruDaysWord, RU_MONTHS_GENITIVE } from '../lib/leaveRequestDisplay';
 import {
     apiAbsenceKindToUi,
     formatVacationLateMinutes,
@@ -31,7 +31,6 @@ import {
     vacationCellKey,
     vacationDayIsWeekendRu,
     vacationKindHumanLabel,
-    VACATION_MONTH_NAMES,
     type VacationAttendanceWorkday,
 } from '../lib/vacationScheduleModel';
 import { leaveApplicationFileName, resolveLeaveApplicationDocs, type LeaveApplicationDoc } from '../lib/leaveApplicationDocs';
@@ -48,7 +47,7 @@ function formatIsoDateRu(iso: string): string {
     const d = Number(m[3]);
     if (mo < 1 || mo > 12)
         return iso;
-    return `${d} ${VACATION_MONTH_NAMES[mo - 1]} ${y}`;
+    return `${d} ${RU_MONTHS_GENITIVE[mo - 1]} ${y}`;
 }
 
 function parseIsoParts(iso: string): { year: number; monthIndex: number; day: number } | null {

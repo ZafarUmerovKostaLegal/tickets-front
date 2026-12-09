@@ -56,6 +56,14 @@ type Props = {
     onStepMonth?: (delta: number) => void;
 };
 
+/** «Нигора Тошпулатова» → «Нигора Т.»: на телефоне колонка имён узкая. */
+function shortPersonName(label: string): string {
+    const parts = label.trim().split(/\s+/);
+    if (parts.length < 2)
+        return label;
+    return `${parts[0]} ${parts[1].charAt(0)}.`;
+}
+
 export function VacationMonthTimeline({ year, monthIndex, daysInMonth, todayDay, people, selectedIds, bars, outCounts, pickedStart, pickedEnd, onPickRange, onToggle, compact = false, onStepMonth }: Props) {
     const [span, setSpan] = useState<VacationTimelineSpan>('twoWeeks');
     const [windowStart, setWindowStart] = useState(1);
@@ -173,9 +181,9 @@ export function VacationMonthTimeline({ year, monthIndex, daysInMonth, todayDay,
                                 const personBars = bars.filter((bar) => bar.employeeId === person.id && bar.endDay >= from && bar.startDay <= to);
                                 return (
                                     <div key={person.id} className={`vac-gantt__row${on ? '' : ' is-off'}`}>
-                                        <button type="button" className="vac-gantt__name" aria-pressed={selectedIds.has(person.id)} onClick={() => onToggle(person)}>
+                                        <button type="button" className="vac-gantt__name" aria-pressed={selectedIds.has(person.id)} aria-label={compact ? person.label : undefined} title={compact ? person.label : undefined} onClick={() => onToggle(person)}>
                                             <span className={`vac-gantt__check${selectedIds.has(person.id) || !selected ? ' is-on' : ''}`} aria-hidden />
-                                            <span>{person.label}</span>
+                                            <span>{compact ? shortPersonName(person.label) : person.label}</span>
                                         </button>
                                         <div className="vac-gantt__track">
                                             {days.map((day) => (

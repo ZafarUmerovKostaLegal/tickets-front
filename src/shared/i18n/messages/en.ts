@@ -727,6 +727,7 @@ export const enMessages = {
             goToDecide: 'Go to approvals →',
             minePending: 'You have {count} leave requests pending partner review.',
             goToMine: 'My requests →',
+            open: 'Open',
         },
     },
     attentionBanner: {

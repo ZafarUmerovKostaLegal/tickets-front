@@ -727,6 +727,7 @@ export const ruMessages: Messages = {
             goToDecide: 'Перейти к согласованию →',
             minePending: 'У вас {count} заявок на рассмотрении у партнёра.',
             goToMine: 'Мои заявки →',
+            open: 'Открыть',
         },
     },
     attentionBanner: {
@@ -2057,7 +2058,7 @@ export type Messages = {
         taskApprovedDone: string;
     };
     vacationSchedule: {
-        attention: Record<'toDecide' | 'goToDecide' | 'minePending' | 'goToMine', string>;
+        attention: Record<'toDecide' | 'goToDecide' | 'minePending' | 'goToMine' | 'open', string>;
     };
     attentionBanner: Record<
         | 'reportsForReview'

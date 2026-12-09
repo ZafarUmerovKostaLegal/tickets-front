@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { VACATION_MONTH_NAMES, vacationDayIsWeekendRu } from '../lib/vacationScheduleModel';
 import type { VacationCalendarPaint, VacationCalendarPeriod } from './VacationYearCalendar';
+import { RU_MONTHS_GENITIVE } from '../lib/leaveRequestDisplay';
 
 const WEEKDAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'] as const;
 const MONTH_SHORT = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'];
@@ -147,7 +148,7 @@ export function VacationMobileMonthGrid({ year, monthIndex, marksByDay, selected
                                     people > 0 ? ' has-marks' : '',
                                 ].join('')}
                                 aria-pressed={edge === 'end'}
-                                aria-label={`${day} ${VACATION_MONTH_NAMES[monthIndex]}${people > 0 ? `. Нет на месте ${people} ${peopleWord(people)}: ${names}` : ''}`}
+                                aria-label={`${day} ${RU_MONTHS_GENITIVE[monthIndex]}${people > 0 ? `. Нет на месте ${people} ${peopleWord(people)}: ${names}` : ''}`}
                                 onClick={() => onSelectDay(monthIndex, day)}
                             >
                                 <span className="vac-mgrid__num">{day}</span>

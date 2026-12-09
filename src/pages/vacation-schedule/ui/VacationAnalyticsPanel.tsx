@@ -178,7 +178,7 @@ export function VacationAnalyticsPanel({ year, onYearChange }: Props) {
         <section className="vac-an" aria-label={`Анализ отпусков ${year}`}>
             <div className="vac-an__head">
                 <div>
-                    <h2>Анализ отпусков {year}</h2>
+                    <h2>Анализ отпусков<span className="vac-an__head-year"> {year}</span></h2>
                     <p>
                         {report
                             ? `${report.employeeCount} ${ruCount(report.employeeCount, 'сотрудник', 'сотрудника', 'сотрудников')} · ${report.teamCount} ${ruCount(report.teamCount, 'команда', 'команды', 'команд')} · данные на ${todayLabel()}`

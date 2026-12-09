@@ -8,9 +8,10 @@ import {
     type VacationManualEntryApi,
 } from '@entities/vacation';
 import { leaveApplicationFileName, leaveDocsCoveringDate, resolveLeaveApplicationDocs, type LeaveApplicationDoc } from '../lib/leaveApplicationDocs';
-import { apiAbsenceKindToUi, vacationKindHumanLabel, VACATION_MONTH_NAMES } from '../lib/vacationScheduleModel';
+import { apiAbsenceKindToUi, vacationKindHumanLabel } from '../lib/vacationScheduleModel';
 import { VacationDocLightbox, type VacationDocLightboxTarget } from './VacationDocLightbox';
 import './VacationEmployeeDetailModal.css';
+import { RU_MONTHS_GENITIVE } from '../lib/leaveRequestDisplay';
 
 function formatIsoDateRu(iso: string): string {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
@@ -19,7 +20,7 @@ function formatIsoDateRu(iso: string): string {
     const mo = Number(m[2]);
     if (mo < 1 || mo > 12)
         return iso;
-    return `${Number(m[3])} ${VACATION_MONTH_NAMES[mo - 1]} ${Number(m[1])}`;
+    return `${Number(m[3])} ${RU_MONTHS_GENITIVE[mo - 1]} ${Number(m[1])}`;
 }
 
 function dateInRange(iso: string, from: string, to: string): boolean {

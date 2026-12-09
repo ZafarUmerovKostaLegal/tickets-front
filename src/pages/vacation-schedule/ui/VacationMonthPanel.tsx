@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { excelWorkbookBufferToBlob, loadExcelJS, writeExcelWorkbookBuffer } from '@shared/lib/exceljsLoader';
 import { VACATION_MONTH_NAMES } from '../lib/vacationScheduleModel';
-import type { VacationDayDetailRow } from './VacationDayDetails';
+import { VacationEventRow, type VacationDayDetailRow } from './VacationDayDetails';
 
 function ruCount(count: number, one: string, few: string, many: string): string {
     const mod10 = count % 10;
@@ -171,24 +171,13 @@ export function VacationMonthPanel({ year, monthIndex, open, visible = true, row
                         <h3 className="vac-day__events">События</h3>
                         <ul className="vac-day__list vac-month__events">
                             {shown.map((row) => (
-                                <li key={`${row.employeeId}-${row.kindLabel}-${row.sortIso ?? row.rangeLabel}`} className="vac-day__item">
-                                    <span className="vac-day__dot" style={{ background: row.color }} aria-hidden />
-                                    <div className="vac-day__copy">
-                                        <strong>{row.label}</strong>
-                                        <span>{row.rangeLabel}</span>
-                                        {row.canOpenCard ? (
-                                            <span className="vac-day__links">
-                                                <button type="button" onClick={() => onOpenCard(row.employeeId)}>Карточка</button>
-                                                {showDocs && row.allowDocs !== false ? (
-                                                    <button type="button" onClick={() => onOpenDocs(row.employeeId, row.label)}>Документы</button>
-                                                ) : null}
-                                            </span>
-                                        ) : null}
-                                    </div>
-                                    <span className="vac-day__badge" style={{ color: row.color, background: `color-mix(in srgb, ${row.color} 14%, #fff)` }}>
-                                        {row.kindLabel}
-                                    </span>
-                                </li>
+                                <VacationEventRow
+                                    key={`${row.employeeId}-${row.kindLabel}-${row.sortIso ?? row.rangeLabel}`}
+                                    row={row}
+                                    showDocs={showDocs}
+                                    onOpenCard={onOpenCard}
+                                    onOpenDocs={onOpenDocs}
+                                />
                             ))}
                         </ul>
                     </div>

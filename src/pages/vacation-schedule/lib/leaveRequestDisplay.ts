@@ -56,7 +56,7 @@ export function leaveStatusTone(status: VacationLeaveRequestStatus): 'pending' |
     return STATUS_TONE[status] ?? 'muted';
 }
 
-const RU_MONTHS_GENITIVE = [
+export const RU_MONTHS_GENITIVE = [
     'января',
     'февраля',
     'марта',

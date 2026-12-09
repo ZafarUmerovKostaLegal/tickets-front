@@ -46,7 +46,7 @@ import './VacationScheduleMobile.css';
 
 type View = 'home' | 'calendar' | 'analytics' | 'mine' | 'to_decide' | 'all';
 
-const VIEW_IDS = new Set<View>(['home', 'calendar', 'mine', 'to_decide', 'all']);
+const VIEW_IDS = new Set<View>(['home', 'calendar', 'analytics', 'mine', 'to_decide', 'all']);
 
 const MOBILE_QUERY = '(max-width: 768px)';
 
@@ -750,7 +750,7 @@ export function VacationSchedulePage() {
                         <span className="vac-attention__dot" aria-hidden />
                         <p className="vac-attention__text">{vacationAttentionText(locale, 'decide', counts.toDecideCount)}</p>
                         <button type="button" className="vac-attention__action" onClick={() => setView('to_decide')}>
-                            {t('vacationSchedule.attention.goToDecide')}
+                            {isMobile ? t('vacationSchedule.attention.open') : t('vacationSchedule.attention.goToDecide')}
                         </button>
                     </div>
                 ) : showMinePendingAttention ? (

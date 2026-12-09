@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type TransitionEvent } from 'react';
 import { VACATION_MONTH_NAMES, vacationDayIsWeekendRu } from '../lib/vacationScheduleModel';
+import { RU_MONTHS_GENITIVE } from '../lib/leaveRequestDisplay';
 
 const WEEKDAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'] as const;
 
@@ -322,7 +323,7 @@ export function VacationYearCalendar({
             left: rect.left + rect.width / 2,
             top: below ? rect.bottom : rect.top,
             below,
-            date: `${day} ${VACATION_MONTH_NAMES[month]}`,
+            date: `${day} ${RU_MONTHS_GENITIVE[month]}`,
             people,
         });
     };

@@ -1485,6 +1485,11 @@ button.vac-cal__cell:not(.vac-cal__cell--lg) {
   text-align: center;
 }
 
+.vac-day__kind {
+  display: none;
+  font-style: normal;
+}
+
 .vac-day__links {
   display: flex;
   gap: 0.65rem;
