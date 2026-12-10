@@ -27,6 +27,39 @@ test('@e2e Time report: ставка берётся из счёта, а не и�
     await expect(row).toContainText('20.00');
     await expect(row).not.toContainText('50.00');
     await expect(row).toContainText('1.60');
+    await expect(page.locator('.tt-inv-a4-page--timerpt').first()).not.toContainText('50.00');
+});
+
+test('@e2e PDF для письма: строка со ставкой, не дающей сумму, блокирует отправку', async ({ page, loginAs }) => {
+    test.setTimeout(150_000);
+    await loginAs('partner');
+    const invoice = (unitAmount: number) => ({
+        id: 'inv-1', clientId: 'c', projectId: 'p', status: 'draft', currency: 'UZS', issueDate: '2026-12-10', dueDate: '2027-01-09',
+        totalAmount: 1.6, subtotal: 1.6, taxAmount: 0, invoiceNumber: 'INV-2026-00360',
+        lines: [{
+            id: 'l1', kind: 'time', lineKind: 'time', sortOrder: 0, description: 'лалалалп', quantity: 0.08, unitAmount, unitPrice: unitAmount,
+            lineTotal: 1.6, timeEntryWorkDate: '2026-12-09', timeEntryTaskName: 'Drafting Documents', timeAuthorAuthUserId: 7,
+        }],
+    });
+    let unit = 50;
+    await page.route(/\/api\/v1\/time-tracking\/invoices\/inv-1(\?.*)?$/, (route) => route.fulfill({ json: invoice(unit) }));
+    await page.goto('/time-tracking');
+    const build = () => page.evaluate(async () => {
+        const mod = await import('/src/pages/time-tracking/lib/invoicePageShared.ts');
+        try {
+            const file = await mod.buildExistingInvoicePdfFile('inv-1', { verifyRates: true });
+            return `ok ${file.blob.size}`;
+        }
+        catch (e) {
+            return e instanceof Error ? e.message : String(e);
+        }
+    });
+    const failed = await build();
+    expect(failed).toContain('Счёт не отправлен');
+    expect(failed).toContain('0.08 ч × 50.00 = 4.00, а в счёте 1.60');
+    expect(failed).toContain('выставите счёт заново');
+    unit = 20;
+    expect(await build()).toMatch(/^ok \d+/);
 });
 
 for (const count of [14, 40]) {

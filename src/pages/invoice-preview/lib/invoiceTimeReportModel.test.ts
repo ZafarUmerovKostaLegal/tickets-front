@@ -3,6 +3,7 @@ import {
     emptyInvoiceTimeReportPack,
     ensureMehnatSeparatedPack,
     findTimeReportRateMismatches,
+    findTimeReportSummaryRateMismatches,
     InvoiceTimeReportMismatchError,
     fixedFeeScopeText,
     isFixedFeeTimeReportRow,
@@ -454,6 +455,25 @@ describe('findTimeReportRateMismatches', () => {
             row('0,67', 'USD 120.00', 'USD 80.40'),
             row('', '', ''),
             row('1,00', '', 'USD 10.00'),
+        ])).toEqual([]);
+    });
+});
+
+describe('findTimeReportSummaryRateMismatches', () => {
+    const row = (hours: string, hourlyRate: string, totalPrice: string) => ({
+        initials: 'TEST', name: 'Zafar Umerov', title: 'Partner', hours, hourlyRate, totalPrice,
+    });
+
+    it('flags a summary rate that does not produce the total', () => {
+        const bad = findTimeReportSummaryRateMismatches([row('0,08', 'UZS 50.00', 'UZS 1.60')]);
+        expect(bad).toEqual([expect.objectContaining({ date: 'Сводка', rate: 50, amount: 1.6, expected: 4 })]);
+    });
+
+    it('accepts summed rounded hours', () => {
+        expect(findTimeReportSummaryRateMismatches([
+            row('0,08', 'UZS 20.00', 'UZS 1.60'),
+            row('12,34', 'USD 150.00', 'USD 1,851.25'),
+            row('', '—', 'USD 10.00'),
         ])).toEqual([]);
     });
 });

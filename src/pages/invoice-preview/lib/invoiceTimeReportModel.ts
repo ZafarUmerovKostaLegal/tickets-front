@@ -418,6 +418,22 @@ export function findTimeReportRateMismatches(rows: readonly InvoiceTimeReportDet
     return out;
 }
 
+export function findTimeReportSummaryRateMismatches(rows: readonly InvoiceTimeReportSummaryRow[]): TimeReportRateMismatch[] {
+    const out: TimeReportRateMismatch[] = [];
+    for (const row of rows) {
+        const hours = parseTimeReportHoursDisplay(row.hours);
+        const rate = parseTimeReportAmountDisplay(row.hourlyRate);
+        const amount = parseTimeReportAmountDisplay(row.totalPrice);
+        if (!(hours > 0) || !(rate > 0) || !amount)
+            continue;
+        const expected = Math.round(hours * rate * 100) / 100;
+        const tolerance = Math.max(0.01, rate * 0.005 + 0.005, Math.abs(amount) * 0.005);
+        if (Math.abs(expected - amount) > tolerance)
+            out.push({ date: 'Сводка', initials: row.initials, hours, rate, amount, expected });
+    }
+    return out;
+}
+
 export function parseTimeReportAmountDisplay(raw: string): number {
     let t = String(raw ?? '').trim().replace(/[−–]/g, '-');
     const neg = t.startsWith('-');

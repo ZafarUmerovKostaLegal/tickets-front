@@ -406,8 +406,9 @@ function buildSummaryAndTotals(
                 const key = Math.round(d.rateNum * 100) / 100;
                 cur.rateByHours.set(key, (cur.rateByHours.get(key) ?? 0) + d.hoursNum);
             }
-            if (d.cardRate != null && d.cardRate > 0 && lineHours > 0) {
-                const key = Math.round(d.cardRate * 100) / 100;
+            const sliceRate = d.rateNum > 0 ? d.rateNum : (d.cardRate ?? 0);
+            if (sliceRate > 0 && lineHours > 0) {
+                const key = Math.round(sliceRate * 100) / 100;
                 const bucket = cur.cardBuckets.get(key) ?? { hours: 0, amount: 0, validFrom: d.cardFrom ?? '' };
                 bucket.hours += lineHours;
                 bucket.amount += d.amtNum;

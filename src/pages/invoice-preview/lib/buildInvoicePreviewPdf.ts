@@ -13,7 +13,7 @@ import {
     packUppercaseRibbonDate,
     packZeroCommaAmount,
 } from './invoicePreviewPackShared';
-import { ensureMehnatSeparatedPack, findTimeReportRateMismatches, InvoiceTimeReportMismatchError, fixedFeeScopeText, mergeTimeReportPackPreferLiveExpenses, timeReportPackHasContent, trimTrailingEmptyDetailSlots, trimTrailingEmptySummarySlots, type InvoiceTimeReportDetailRow, type InvoiceTimeReportPack } from './invoiceTimeReportModel';
+import { ensureMehnatSeparatedPack, findTimeReportRateMismatches, findTimeReportSummaryRateMismatches, InvoiceTimeReportMismatchError, fixedFeeScopeText, mergeTimeReportPackPreferLiveExpenses, timeReportPackHasContent, trimTrailingEmptyDetailSlots, trimTrailingEmptySummarySlots, type InvoiceTimeReportDetailRow, type InvoiceTimeReportPack } from './invoiceTimeReportModel';
 import { wrapPdfCellLines } from './invoicePdfCellWrap';
 import { withIssuedInvoiceTotals } from './issuedInvoiceTotals';
 import { overlayExpenseAmountsFromRegistry, resolveInvoiceTimeReportPack } from './resolveInvoiceTimeReportPack';
@@ -1934,7 +1934,10 @@ export async function buildInvoicePreviewPdfBlob(rawInput: InvoicePreviewPackInp
         await overlayExpenseAmountsFromRegistry(timeReportRaw, projectId, { trustCurrent: session?.mode === 'existing' }),
     );
     if (input.verifyTimeReportRates) {
-        const bad = findTimeReportRateMismatches([...timeReport.detailSlots, ...(timeReport.mehnatSlots ?? [])]);
+        const bad = [
+            ...findTimeReportRateMismatches([...timeReport.detailSlots, ...(timeReport.mehnatSlots ?? [])]),
+            ...findTimeReportSummaryRateMismatches(timeReport.summarySlots),
+        ];
         if (bad.length)
             throw new InvoiceTimeReportMismatchError(bad);
     }
