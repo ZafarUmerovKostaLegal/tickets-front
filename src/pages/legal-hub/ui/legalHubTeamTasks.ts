@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { MineTask } from './LegalHubMyTasks';
 import { listLegalHubTasks } from './legalHubTaskApi';
+import { useLegalHubLiveRefresh } from './legalHubLive';
 
 export function activeTeamTasks(tasks: readonly MineTask[]): MineTask[] {
     return tasks.filter((task) => !task.done && !task.archived);
@@ -8,6 +9,8 @@ export function activeTeamTasks(tasks: readonly MineTask[]): MineTask[] {
 
 export function useTeamTasks(enabled = true): MineTask[] | null {
     const [tasks, setTasks] = useState<MineTask[] | null>(null);
+    const [tick, setTick] = useState(0);
+    useLegalHubLiveRefresh(() => setTick((value) => value + 1), 600);
     useEffect(() => {
         if (!enabled)
             return undefined;
@@ -19,7 +22,7 @@ export function useTeamTasks(enabled = true): MineTask[] | null {
         return () => {
             cancelled = true;
         };
-    }, [enabled]);
+    }, [enabled, tick]);
     return tasks;
 }
 

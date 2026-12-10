@@ -67,4 +67,25 @@ describe('splitDetailRowsForPagedTimeReport', () => {
     it('folds tiny penultimate pages into the last page', () => {
         expect(chunkSizes(TIME_REPORT_PDF_ROWS_LAST_CHUNK + 3)).toEqual([TIME_REPORT_PDF_ROWS_LAST_CHUNK + 3]);
     });
+
+    it('counts descriptions by the real width of the narrow description column', () => {
+        const wrapped = Array.from({ length: 14 }, (_, i) => ({
+            ...row(String(i + 1)),
+            task: 'Document Review',
+            description: 'Updated Checklist of the Documents required for the Land DD (for the newly selected land plot)',
+        }));
+        const chunks = splitDetailRowsForPagedTimeReport(wrapped);
+        expect(chunks.length).toBeGreaterThan(1);
+        expect(chunks.flat()).toHaveLength(14);
+        for (const chunk of chunks)
+            expect(chunk.length).toBeLessThanOrEqual(8);
+    });
+
+    it('packs fewer rows per page when the measured layout asks for it', () => {
+        const rows = Array.from({ length: 30 }, (_, i) => row(String(i + 1)));
+        const normal = splitDetailRowsForPagedTimeReport(rows);
+        const denser = splitDetailRowsForPagedTimeReport(rows, { unitScale: 1.5 });
+        expect(denser.length).toBeGreaterThan(normal.length);
+        expect(denser.flat()).toHaveLength(30);
+    });
 });

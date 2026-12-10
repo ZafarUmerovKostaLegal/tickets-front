@@ -289,7 +289,7 @@ type BuildingDetail = InvoiceTimeReportDetailRow & {
 
 function applyCardRatesWhereAmountMissing(details: BuildingDetail[], currency: string): void {
     for (const detail of details) {
-        if (detail.rowKind !== 'time')
+        if (detail.rowKind !== 'time' || Math.abs(detail.amtNum) > 1e-9)
             continue;
         const rate = detail.cardRate;
         if (rate == null || !(rate > 0))
@@ -299,8 +299,6 @@ function applyCardRatesWhereAmountMissing(details: BuildingDetail[], currency: s
             continue;
         detail.rateNum = rate;
         detail.hourlyRate = formatDetailHourlyRate(rate, currency);
-        if (Math.abs(detail.amtNum) > 1e-9)
-            continue;
         detail.amtNum = roundMoney2(hours * rate);
         detail.amount = formatTimeReportAmount(detail.amtNum, currency);
     }

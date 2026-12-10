@@ -6,6 +6,7 @@ import { useLegalHubView } from './legalHubView';
 import { fetchDailyActivity, type DailyEvent, type DailyPerson } from './legalHubDailyApi';
 import './LegalHubDaily.css';
 import './LegalHubDailyDashboard.css';
+import { useLegalHubLiveRefresh } from './legalHubLive';
 
 const EVENT_LABEL: Record<string, TranslationKey> = {
     taken: 'legalHub.taskHistTaken',
@@ -172,6 +173,10 @@ export function LegalHubDailyActivity({ query }: { query: string }) {
         pending.current.set(iso, job);
         return job;
     }, []);
+
+    useLegalHubLiveRefresh(() => {
+        void load(today, true);
+    }, 800);
 
     const week = useMemo(() => weekOf(day), [day]);
     useEffect(() => {

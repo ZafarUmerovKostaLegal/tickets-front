@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useI18n, type TranslationKey } from '@shared/i18n';
+import { useLegalHubLiveRefresh } from './legalHubLive';
 import { fetchTeamStats, PROJECT_STAGES, type ProjectStage, type TeamStats } from './legalHubTeamApi';
 
 export const STAGE_LABEL: Record<ProjectStage, TranslationKey> = {
@@ -48,6 +49,9 @@ export function LegalHubProjectMap({ canOpen, onOpen }: { canOpen: (id: string) 
             cancelled = true;
         };
     }, []);
+    useLegalHubLiveRefresh(() => {
+        void fetchTeamStats().then((data) => setStats(data)).catch(() => {});
+    }, 600);
 
     if (error)
         return <p className="lh-map__error" role="alert">{error}</p>;

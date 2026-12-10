@@ -15,8 +15,8 @@ import { LegalHubChromeProvider } from './legalHubChrome';
 import { LegalHubViewProvider, useLegalHubView } from './legalHubView';
 import { folderSwatchClass, LegalHubProjectSettings } from './LegalHubProjectSettings';
 import { fetchLegalHubBoard, saveLegalHubFolders } from './legalHubBoardApi';
-import { listLegalHubTasks } from './legalHubTaskApi';
-import { notificationTypeKey, subscribeNotificationPush } from '@entities/notification/wsClient';
+import { mineTaskFromApi, listLegalHubTasks } from './legalHubTaskApi';
+import { useLegalHubLive, useLegalHubLiveRefresh } from './legalHubLive';
 import {
     buildSidebarEntries,
     clientGroupKey,
@@ -196,7 +196,8 @@ function IconPin({ docked }: { docked: boolean }) {
 }
 
 const SIDEBAR_COLLAPSED_KEY = 'lh-sidebar-collapsed';
-const TASKS_REFRESH_MS = 30_000;
+const TASKS_REFRESH_MS = 60_000;
+const TASKS_RECONCILE_MS = 1_200;
 const SIDEBAR_DOCKED_KEY = 'lh-sidebar-docked';
 const SIDE_PIN_KEY = 'lh-sidebar-pin-top';
 
@@ -270,12 +271,16 @@ function LegalHubPageBody() {
     const [teamView, setTeamView] = useState<'cards' | 'details'>('cards');
     const [hubTasks, setHubTasks] = useState<MineTask[]>([]);
     const [tasksLoading, setTasksLoading] = useState(true);
+    const loadTasks = useRef<() => void>(() => {});
     useEffect(() => {
         let cancelled = false;
         let inFlight = false;
+        let again = false;
         const load = () => {
-            if (inFlight)
+            if (inFlight) {
+                again = true;
                 return;
+            }
             inFlight = true;
             void listLegalHubTasks().then((items) => {
                 if (!cancelled && items)
@@ -284,8 +289,13 @@ function LegalHubPageBody() {
                 inFlight = false;
                 if (!cancelled)
                     setTasksLoading(false);
+                if (again && !cancelled) {
+                    again = false;
+                    load();
+                }
             });
         };
+        loadTasks.current = load;
         load();
         const refresh = () => {
             if (document.visibilityState === 'visible')
@@ -294,18 +304,34 @@ function LegalHubPageBody() {
         const timer = window.setInterval(refresh, TASKS_REFRESH_MS);
         window.addEventListener('focus', refresh);
         document.addEventListener('visibilitychange', refresh);
-        const unsubscribe = subscribeNotificationPush((item) => {
-            if (notificationTypeKey(item).startsWith('legal_hub'))
-                load();
-        });
         return () => {
             cancelled = true;
+            loadTasks.current = () => {};
             window.clearInterval(timer);
             window.removeEventListener('focus', refresh);
             document.removeEventListener('visibilitychange', refresh);
-            unsubscribe();
         };
     }, []);
+    useLegalHubLive((event) => {
+        if (event.topic !== 'legal_hub')
+            return;
+        if (event.change === 'removed') {
+            setHubTasks((current) => current.filter((task) => task.id !== event.taskId));
+            return;
+        }
+        const fresh = event.item ? mineTaskFromApi(event.item as Parameters<typeof mineTaskFromApi>[0]) : null;
+        if (fresh) {
+            setHubTasks((current) => {
+                const index = current.findIndex((task) => task.id === fresh.id);
+                if (index < 0)
+                    return [fresh, ...current];
+                const next = current.slice();
+                next[index] = { ...current[index], ...fresh };
+                return next;
+            });
+        }
+    });
+    useLegalHubLiveRefresh(() => loadTasks.current(), TASKS_RECONCILE_MS, (event) => event.topic === 'resync' || (event.change !== 'removed' && !event.item));
     const [projectDisplay, setProjectDisplay] = useState<ProjectDisplaySettings>(EMPTY_PROJECT_DISPLAY);
     const [displayOpen, setDisplayOpen] = useState(false);
     const displayPhase = useRef<'boot' | 'ready'>('boot');

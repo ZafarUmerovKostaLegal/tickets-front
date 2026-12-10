@@ -103,4 +103,22 @@ test.describe('@e2e Реестр инвойсов: замена PDF', () => {
         expect(state.uploads).toEqual([]);
         await expect(dialog.locator('.tt-inv-reg-pdf__name')).toContainText('a.pdf');
     });
+
+    test('«Скачать все PDF» отдаёт один ZIP со всеми счетами', async ({ page, loginAs }) => {
+        await loginAs('admin');
+        const state = { current: { id: 'f0', fileName: 'Счёт INV-173.pdf', sizeBytes: PDF.length, uploadedAt: '2026-11-01T09:00:00Z', uploadedByAuthUserId: 1 } as Meta | null, uploads: [] as string[] };
+        await mockRegistry(page, state);
+        await openSystemSheet(page);
+
+        const downloadPromise = page.waitForEvent('download');
+        await page.getByRole('button', { name: 'Скачать все PDF' }).click();
+        const download = await downloadPromise;
+        expect(download.suggestedFilename()).toMatch(/^Счета .+\.zip$/);
+        const bytes = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks));
+        expect(bytes.readUInt32LE(0)).toBe(0x04034b50);
+        expect(bytes.includes(Buffer.from('Счёт INV-173.pdf'))).toBe(true);
+        expect(bytes.includes(PDF)).toBe(true);
+        expect(bytes.readUInt16LE(bytes.length - 22 + 10)).toBe(1);
+        await expect(page.getByText('Скачан архив: 1 из 1 счетов')).toBeVisible();
+    });
 });

@@ -14,6 +14,7 @@ import { LegalHubTaskTable } from './LegalHubTaskTable';
 import { tasksOfMember, useTeamTasks } from './legalHubTeamTasks';
 import { HeadActions } from './legalHubShared';
 import { useLegalHubView } from './legalHubView';
+import { useLegalHubLiveRefresh } from './legalHubLive';
 import { LegalHubTempMemberDialog, type TempEmployeeOption, type TempMemberDraft, type TempTeamRef } from './LegalHubTempMemberDialog';
 import type { LegalHubMemberLocationState } from './LegalHubMemberTasks';
 import { fill } from './LegalHubProjectMap';
@@ -592,6 +593,12 @@ export function LegalHubTeamBoard({ query, view, onViewChange }: {
             cancelled = true;
         };
     }, [userId, userLoading, reloadTick]);
+    useLegalHubLiveRefresh(() => {
+        void fetchTeamStats().then((row) => {
+            if (row)
+                setStats(row);
+        }).catch(() => {});
+    }, 600);
 
     const { viewAs } = useLegalHubView();
     const { publish } = useLegalHubMock();

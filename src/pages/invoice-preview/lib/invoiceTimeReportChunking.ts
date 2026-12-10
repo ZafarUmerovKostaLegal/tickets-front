@@ -16,13 +16,17 @@ function textLines(text: string, charsPerLine: number): number {
     return Math.max(1, count);
 }
 
-function rowUnits(row: InvoiceTimeReportDetailRow): number {
+const DESCRIPTION_CHARS_PER_LINE = 17;
+const TASK_CHARS_PER_LINE = 11;
+const EXTRA_LINE_UNITS = 0.6;
+
+function rowUnits(row: InvoiceTimeReportDetailRow, scale: number): number {
     const lines = Math.max(
-        textLines(row.description, 42),
-        textLines(row.task, 18),
+        textLines(row.description, DESCRIPTION_CHARS_PER_LINE),
+        textLines(row.task, TASK_CHARS_PER_LINE),
         1,
     );
-    return 1 + (lines - 1) * 1;
+    return (1 + (lines - 1) * EXTRA_LINE_UNITS) * scale;
 }
 
 function summaryReserveUnits(summaryRows: number): number {
@@ -41,7 +45,7 @@ function unitSum(units: readonly number[], from: number, count: number): number 
 
 export function splitDetailRowsForPagedTimeReport(
     rows: readonly InvoiceTimeReportDetailRow[],
-    options?: { summaryRows?: number },
+    options?: { summaryRows?: number; unitScale?: number },
 ): InvoiceTimeReportDetailRow[][] {
     const trimmed = trimTrailingEmptyDetailSlots(rows);
     if (trimmed.length === 0)
@@ -51,10 +55,11 @@ export function splitDetailRowsForPagedTimeReport(
     const LAST = TIME_REPORT_PDF_ROWS_LAST_CHUNK;
     const lastBudget = Math.max(4, LAST + LAST_SLACK - summaryReserveUnits(options?.summaryRows ?? 0));
     const n = trimmed.length;
-    const units = trimmed.map(rowUnits);
+    const scale = Math.max(1, options?.unitScale ?? 1);
+    const units = trimmed.map((row) => rowUnits(row, scale));
     const totalUnits = unitSum(units, 0, n);
 
-    if (n <= LAST && totalUnits <= lastBudget)
+    if (n * scale <= LAST && totalUnits <= lastBudget)
         return [trimmed];
 
     const chunks: InvoiceTimeReportDetailRow[][] = [];

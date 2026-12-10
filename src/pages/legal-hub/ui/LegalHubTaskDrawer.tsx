@@ -11,6 +11,7 @@ import {
     deleteLegalHubCheckNote,
     deleteLegalHubFile,
     fetchLegalHubTaskActivity,
+    mineTaskFromApi,
     patchLegalHubCheck,
     renameLegalHubCheck,
     patchLegalHubTask,
@@ -20,6 +21,7 @@ import {
 } from './legalHubTaskApi';
 import { LegalHubFilePreview } from './LegalHubFilePreview';
 import { LegalHubTaskActions } from './LegalHubTaskActions';
+import { useLegalHubLive } from './legalHubLive';
 import {
     PERSON_LABEL,
     PROJECT_LABEL,
@@ -369,6 +371,38 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when the task or viewer changes
     }, [task.id, userId]);
+
+    const remoteSeq = useRef(0);
+    useLegalHubLive((event) => {
+        if (event.topic === 'legal_hub' && (event.taskId !== task.id || event.actorId === userId || event.change === 'removed'))
+            return;
+        const fresh = event.topic === 'legal_hub' && event.item ? mineTaskFromApi(event.item as Parameters<typeof mineTaskFromApi>[0]) : null;
+        if (fresh) {
+            setStatus(fresh.status);
+            setPriority(fresh.priority);
+            setClientOn(fresh.clientOn);
+            setReviewOn(fresh.reviewOn ?? '');
+            setInternalOn(fresh.internalOn ?? '');
+            setImportant(fresh.important === true);
+            setApproved(fresh.approval === true);
+            setReviewerNow(fresh.reviewerId ?? null);
+            setReviewerId(fresh.reviewerId ?? null);
+            setAssignee({ id: fresh.assigneeId ?? null, name: fresh.assigneeName?.trim() ?? '', code: fresh.assigneeCode?.trim() ?? '' });
+            if (fresh.projectId)
+                setProject({ id: fresh.projectId, name: fresh.projectName?.trim() || project.name });
+            if (titleDraft == null)
+                setTitle(fresh.title);
+            if (instructions === savedInstructions) {
+                setInstructions(fresh.instructions ?? '');
+                setSavedInstructions(fresh.instructions ?? '');
+            }
+        }
+        const seq = ++remoteSeq.current;
+        void fetchLegalHubTaskActivity(task.id).then((activity) => {
+            if (activity != null && seq === remoteSeq.current)
+                applyActivity(activity);
+        });
+    });
 
     useEffect(() => {
         if (tab !== 'comments')

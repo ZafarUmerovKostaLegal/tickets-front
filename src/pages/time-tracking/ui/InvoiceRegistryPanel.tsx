@@ -49,6 +49,7 @@ import {
 } from '@entities/time-tracking/api/domains/invoiceRegistry';
 import { fetchCbuParsedForDate, peekCachedCbuParsedForDate, type CbuParsed } from '@entities/expenses/model/cbuRates';
 import { exportInvoiceRegistryExcel } from '@entities/time-tracking/lib/exportInvoiceRegistryExcel';
+import { buildZip, uniqueZipName, type ZipEntry } from '@shared/lib/zipStore';
 import { buildExistingInvoicePdfFile } from '../lib/invoicePageShared';
 import {
     readInvoiceRegistryFilters,
@@ -1335,6 +1336,7 @@ export function InvoiceRegistryPanel({
     const scrollSaveFrame = useRef<number | null>(null);
     const [fullscreen, setFullscreen] = useState(false);
     const [exportBusy, setExportBusy] = useState(false);
+    const [pdfZip, setPdfZip] = useState<{ done: number; total: number } | null>(null);
     const sheet = useMemo(() => getInvoiceRegistrySheet(year), [year]);
     const columns = sheet.columns;
     const columnKeys = useMemo(
@@ -1722,6 +1724,67 @@ export function InvoiceRegistryPanel({
         : year === '2026-system'
             ? t('timeTrackingPage.invoices.registry.systemTab')
             : year;
+
+    const handleDownloadAllPdf = useCallback(async () => {
+        if (pdfZip)
+            return;
+        const targets = filteredRows
+            .map((row) => ({ row, invoiceId: systemInvoiceId(row) }))
+            .filter((item) => item.invoiceId);
+        if (targets.length === 0) {
+            showToast({ message: t('timeTrackingPage.invoices.registry.pdfZipEmpty'), variant: 'warning' });
+            return;
+        }
+        setPdfZip({ done: 0, total: targets.length });
+        const entries: ZipEntry[] = [];
+        const failed: string[] = [];
+        const taken = new Set<string>();
+        let next = 0;
+        let done = 0;
+        const worker = async () => {
+            while (next < targets.length) {
+                const { row, invoiceId } = targets[next++]!;
+                const label = String(row.clientNumber || invoiceId);
+                try {
+                    const doc = await loadRegistryPdf(invoiceId);
+                    entries.push({ name: uniqueZipName(doc.fileName || `${label}.pdf`, taken), data: new Uint8Array(await doc.blob.arrayBuffer()) });
+                }
+                catch (error) {
+                    failed.push(`${label} — ${error instanceof Error ? error.message : String(error)}`);
+                }
+                done += 1;
+                setPdfZip({ done, total: targets.length });
+            }
+        };
+        try {
+            await Promise.all([worker(), worker(), worker()]);
+            entries.sort((a, b) => a.name.localeCompare(b.name, 'ru', { numeric: true }));
+            if (failed.length > 0)
+                entries.push({ name: '_не_скачались.txt', data: new TextEncoder().encode(failed.join('\r\n')) });
+            const stamp = new Date().toISOString().slice(0, 10);
+            const fileName = `Счета ${yearExportLabel} ${stamp}.zip`;
+            const url = URL.createObjectURL(buildZip(entries));
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 60_000);
+            showToast({
+                message: t('timeTrackingPage.invoices.registry.pdfZipDone')
+                    .replace('{ok}', String(targets.length - failed.length))
+                    .replace('{total}', String(targets.length)),
+                variant: failed.length > 0 ? 'warning' : 'success',
+            });
+        }
+        catch {
+            showToast({ message: t('timeTrackingPage.invoices.registry.pdfZipFailed'), variant: 'error' });
+        }
+        finally {
+            setPdfZip(null);
+        }
+    }, [filteredRows, pdfZip, t, yearExportLabel]);
 
     const handleExportExcel = useCallback(async () => {
         if (exportBusy)
@@ -2136,6 +2199,19 @@ export function InvoiceRegistryPanel({
                             ? t('timeTrackingPage.invoices.registry.exportExcelBusy')
                             : t('timeTrackingPage.invoices.registry.exportExcel')}
                     </button>
+                    {year === '2026-system' ? (
+                        <button
+                            type="button"
+                            className="tt-reports__btn tt-reports__btn--outline"
+                            onClick={() => void handleDownloadAllPdf()}
+                            disabled={loading || pdfZip != null || filteredRows.length === 0}
+                            aria-busy={pdfZip != null}
+                        >
+                            {pdfZip
+                                ? t('timeTrackingPage.invoices.registry.pdfZipBusy').replace('{done}', String(pdfZip.done)).replace('{total}', String(pdfZip.total))
+                                : t('timeTrackingPage.invoices.registry.pdfZip')}
+                        </button>
+                    ) : null}
                     <button
                         type="button"
                         className="tt-inv-reg__fullscreen-btn"

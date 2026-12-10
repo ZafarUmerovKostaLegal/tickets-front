@@ -28,6 +28,7 @@ import {
     type TaskProjectId,
     type TaskStatusId,
 } from './legalHubTasks';
+import './LegalHubMyTasksTable.css';
 
 export type BoardColumn = 'todo' | 'progress' | 'waitClient' | 'waitGov' | 'hold' | 'associate' | 'partner' | 'changes' | 'done';
 
@@ -1187,71 +1188,76 @@ export function LegalHubMyTasks({
                                 <p>{emptyText}</p>
                             </div>
                         ) : (
-                            <div className="lh-rows__groups">
-                                <div className="lh-rows__cols" aria-hidden>
-                                    <span>{t('legalHub.taskColTitle')}</span>
-                                    <span className="lh-rows__cols-wide">{t(project == null ? 'legalHub.taskColProject' : 'legalHub.taskColWorkstream')}</span>
-                                    <span className="lh-rows__cols-wide">{t('legalHub.taskColOwner')}</span>
-                                    <span>{t('legalHub.taskColStatus')}</span>
-                                    <span>{t('legalHub.taskColClient')}</span>
-                                </div>
-                                {listGroups(listed, project == null).map((group) => (
-                                    <section key={group.key} className="lh-rows__group" aria-label={group.name}>
-                                        {project == null ? (
-                                            <header className="lh-rows__group-head">
-                                                <strong title={group.name}>{group.name}</strong>
-                                                <span>{t('legalHub.groupCount').replace('{count}', String(group.tasks.length))}</span>
-                                                {group.late ? <em>{t('legalHub.mapOverdue').replace('{count}', String(group.late))}</em> : null}
-                                            </header>
-                                        ) : null}
-                                        <ul>
+                            <div className="lh-mt">
+                                <table className="lh-mt__table">
+                                    <colgroup>
+                                        <col />
+                                        <col className="lh-mt__col-owner" />
+                                        <col className="lh-mt__col-status" />
+                                        <col className="lh-mt__col-due" />
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">{t('legalHub.taskColTitle')}</th>
+                                            <th scope="col">{t('legalHub.taskColOwner')}</th>
+                                            <th scope="col">{t('legalHub.taskColStatus')}</th>
+                                            <th scope="col">{t('legalHub.taskColClient')}</th>
+                                        </tr>
+                                    </thead>
+                                    {listGroups(listed, project == null).map((group) => (
+                                        <tbody key={group.key} aria-label={group.name}>
+                                            {project == null ? (
+                                                <tr className="lh-mt__group">
+                                                    <th scope="colgroup" colSpan={4}>
+                                                        <span className="lh-mt__group-name" title={group.name}>{group.name}</span>
+                                                        <span className="lh-mt__group-count">{group.tasks.length}</span>
+                                                        {group.late ? <span className="lh-mt__group-late">{t('legalHub.mapOverdue').replace('{count}', String(group.late))}</span> : null}
+                                                    </th>
+                                                </tr>
+                                            ) : null}
                                             {group.tasks.map((task) => {
                                                 const column = columnOf(task);
                                                 const owner = taskOwnerLabel(task);
                                                 const reviewer = task.reviewer && (TASK_PEOPLE as readonly string[]).includes(task.reviewer) ? PERSON_LABEL[task.reviewer] : null;
                                                 const stream = task.workstream && task.workstream !== '—' ? task.workstream : '';
-                                                const late = dayDelta(task.clientOn) < 0;
-                                                const soon = !late && dayDelta(task.clientOn) <= 1;
+                                                const delta = dayDelta(task.clientOn);
+                                                const late = delta < 0;
+                                                const soon = !late && delta <= 1;
+                                                const tone = late ? ' is-late' : soon ? ' is-soon' : '';
                                                 return (
-                                                    <li
+                                                    <tr
                                                         key={task.id}
+                                                        className={`lh-mt__row${late ? ' is-late' : ''}`}
+                                                        onClick={() => setOpenId(task.id)}
                                                         onContextMenu={(event) => {
                                                             event.preventDefault();
                                                             setCardMenu({ x: event.clientX, y: event.clientY, id: task.id });
                                                         }}
                                                     >
-                                                        <button type="button" className={`lh-rows__item${late ? ' is-late' : ''}`} onClick={() => setOpenId(task.id)}>
-                                                            <span className="lh-rows__text">
-                                                                <strong>
-                                                                    {task.priority === 'high' ? <span className="lh-rows__flag" title={t('legalHub.myTasksUrgent')}><IconFlag /></span> : null}
-                                                                    {task.title}
-                                                                </strong>
-                                                                <small className="lh-rows__meta">
-                                                                    {project == null ? `${taskProjectName(task)} · ` : ''}
-                                                                    {stream ? `${stream} · ` : ''}
-                                                                    {owner.name}
-                                                                    {reviewer ? ` → ${reviewer.name}` : ''}
-                                                                </small>
-                                                            </span>
-                                                            <span className="lh-rows__project">
-                                                                {project == null ? <b>{taskProjectName(task)}</b> : <b>{stream || '—'}</b>}
-                                                                {project == null ? <small>{stream || '\u00a0'}</small> : null}
-                                                            </span>
-                                                            <span className="lh-rows__people">
-                                                                <b>{owner.name}</b>
-                                                                <small>{reviewer ? `→ ${reviewer.name}` : '\u00a0'}</small>
-                                                            </span>
+                                                        <td className="lh-mt__task">
+                                                            <button type="button" className="lh-mt__open" onClick={(event) => { event.stopPropagation(); setOpenId(task.id); }}>
+                                                                {task.priority === 'high' ? <span className="lh-mt__flag" title={t('legalHub.myTasksUrgent')}><IconFlag /></span> : null}
+                                                                <span className="lh-mt__title" title={task.title}>{task.title}</span>
+                                                            </button>
+                                                            {stream ? <small className="lh-mt__stream">{stream}</small> : null}
+                                                        </td>
+                                                        <td className="lh-mt__owner">
+                                                            <span>{owner.name}</span>
+                                                            {reviewer ? <small>→ {reviewer.name}</small> : null}
+                                                        </td>
+                                                        <td className="lh-mt__status">
                                                             <span className={`lh-rows__stage lh-rows__stage--${column}`}>{customColumns.find((item) => item.id === column)?.title ?? (isBuiltin(column) ? t(COLUMN_LABEL[column]) : column)}</span>
-                                                            <span className={`lh-my__duepill${late ? ' is-late' : ''}${soon ? ' is-soon' : ''}`}>
-                                                                {shortDate(task.clientOn, locale)} · {dueText(dayDelta(task.clientOn), t)}
-                                                            </span>
-                                                        </button>
-                                                    </li>
+                                                        </td>
+                                                        <td className={`lh-mt__due${tone}`}>
+                                                            <span>{shortDate(task.clientOn, locale)}</span>
+                                                            <small>{dueText(delta, t)}</small>
+                                                        </td>
+                                                    </tr>
                                                 );
                                             })}
-                                        </ul>
-                                    </section>
-                                ))}
+                                        </tbody>
+                                    ))}
+                                </table>
                             </div>
                         ))}
                     </div>

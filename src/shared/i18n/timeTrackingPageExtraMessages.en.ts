@@ -1441,6 +1441,11 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
             exportExcelDone: 'Downloaded {file}',
             exportExcelEmpty: 'No rows to export for the current filter',
             exportExcelFailed: 'Could not export the registry to Excel',
+            pdfZip: 'Download all PDFs',
+            pdfZipBusy: 'PDF: {done} of {total}…',
+            pdfZipDone: 'Archive downloaded: {ok} of {total} invoices',
+            pdfZipEmpty: 'No invoices with PDF for the current filter',
+            pdfZipFailed: 'Could not build the PDF archive',
         },
         statistics: {
             intro: 'Partner profit and revenue from the invoice registry. Remuneration is taken from the advance fee column; amounts are not converted across currencies.',

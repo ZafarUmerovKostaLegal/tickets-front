@@ -125,10 +125,10 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         const hub = await openHub(page);
         await page.getByRole('button', { name: 'Список', exact: true }).click();
 
-        const falcon = page.getByRole('region', { name: 'Project Falcon' });
+        const falcon = page.getByRole('rowgroup', { name: 'Project Falcon' });
         await expect(falcon).toBeVisible({ timeout: 30_000 });
-        await expect(falcon.locator('li')).toHaveCount(2);
-        await expect(page.getByRole('region', { name: 'Warehouse lease' }).locator('li')).toHaveCount(1);
+        await expect(falcon.locator('.lh-mt__row')).toHaveCount(2);
+        await expect(page.getByRole('rowgroup', { name: 'Warehouse lease' }).locator('.lh-mt__row')).toHaveCount(1);
 
         await falcon.getByText('SPA review').click();
         await page.getByRole('button', { name: 'Принять в работу' }).click();
@@ -150,7 +150,7 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await loginAs('partner');
         const hub = await openHub(page);
         await page.getByRole('button', { name: 'Список', exact: true }).click();
-        const falcon = page.getByRole('region', { name: 'Project Falcon' });
+        const falcon = page.getByRole('rowgroup', { name: 'Project Falcon' });
         await falcon.getByText('SPA review').click({ timeout: 30_000 });
         const drawer = page.getByRole('dialog');
 
@@ -372,5 +372,43 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(drawer.getByRole('button', { name: 'Проверка редактирования договора', exact: true })).toBeVisible();
         expect(labels).toEqual([{ label: 'Проверка редактирования договора' }]);
         await expect(drawer).toBeVisible();
+    });
+
+    test('изменения коллег приходят по сокету: доска и открытая карточка обновляются без перезагрузки', async ({ page, loginAs }) => {
+        const sockets: Array<(event: Record<string, unknown>) => void> = [];
+        await loginAs('partner');
+        await page.routeWebSocket(/\/api\/v1\/notifications\/ws/, (ws) => {
+            ws.send(JSON.stringify({ type: 'connected', user_id: ME }));
+            sockets.push((event) => ws.send(JSON.stringify({ type: 'live', event })));
+        });
+        const hub = await openHub(page);
+        let listCalls = 0;
+        page.on('request', (request) => {
+            if (/\/legal-hub\/tasks\?view=/.test(request.url()))
+                listCalls += 1;
+        });
+        await page.getByRole('button', { name: 'Список', exact: true }).click();
+        const falcon = page.getByRole('rowgroup', { name: 'Project Falcon' });
+        await expect(falcon).toBeVisible({ timeout: 30_000 });
+        await expect.poll(() => sockets.length).toBeGreaterThan(0);
+        const before = listCalls;
+
+        const item = { ...hub.tasks[0], title: 'SPA review — v2', priority: 'normal', createdAt: NOW, updatedAt: NOW, commentCount: 1 };
+        Object.assign(hub.tasks[0], { title: 'SPA review — v2' });
+        const push = (event: Record<string, unknown>) => sockets.forEach((send) => send(event));
+        push({ topic: 'legal_hub', kind: 'task', change: 'comment', taskId: 't1', actorId: 11, item });
+        await expect(falcon.getByText('SPA review — v2')).toBeVisible({ timeout: 3_000 });
+
+        push({ topic: 'legal_hub', kind: 'task', change: 'removed', taskId: 't2', actorId: 11, item: null });
+        await expect(falcon.locator('.lh-mt__row')).toHaveCount(1, { timeout: 3_000 });
+        expect(listCalls).toBe(before);
+
+        await falcon.getByText('SPA review — v2').click();
+        const drawer = page.getByRole('dialog');
+        await expect(drawer.getByRole('heading', { name: 'SPA review — v2' })).toBeVisible();
+        const renamed = { ...item, title: 'SPA review — final' };
+        Object.assign(hub.tasks[0], { title: 'SPA review — final' });
+        push({ topic: 'legal_hub', kind: 'task', change: 'updated', taskId: 't1', actorId: 11, item: renamed });
+        await expect(drawer.getByRole('heading', { name: 'SPA review — final' })).toBeVisible({ timeout: 3_000 });
     });
 });

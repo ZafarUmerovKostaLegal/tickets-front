@@ -1439,6 +1439,11 @@ export const timeTrackingPageExtraMessages = {
             exportExcelDone: 'Скачан файл {file}',
             exportExcelEmpty: 'Нет строк для выгрузки по текущему фильтру',
             exportExcelFailed: 'Не удалось выгрузить реестр в Excel',
+            pdfZip: 'Скачать все PDF',
+            pdfZipBusy: 'PDF: {done} из {total}…',
+            pdfZipDone: 'Скачан архив: {ok} из {total} счетов',
+            pdfZipEmpty: 'Нет счетов с PDF по текущему фильтру',
+            pdfZipFailed: 'Не удалось собрать архив PDF',
         },
         statistics: {
             intro: 'Прибыль и выручка по партнёрам на основе реестра инвойсов. Вознаграждение берётся из колонки «Пред.вознаграждение», суммы по валютам не пересчитываются.',

@@ -93,6 +93,7 @@ export type InvoicePreviewPackInput = {
 
     selectedPageNumbers?: number[];
     showServiceInitiatorName?: boolean;
+    verifyTimeReportRates?: boolean;
     combinedReport?: CombinedReportSnapshot | null;
     combinedReportPagePngs?: Uint8Array[] | null;
 };

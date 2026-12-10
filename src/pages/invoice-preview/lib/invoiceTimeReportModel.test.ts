@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
     emptyInvoiceTimeReportPack,
     ensureMehnatSeparatedPack,
+    findTimeReportRateMismatches,
+    InvoiceTimeReportMismatchError,
     fixedFeeScopeText,
     isFixedFeeTimeReportRow,
     isMyMehnatTimeReportRow,
@@ -431,5 +433,27 @@ describe('summaryRowsForOfficialRates', () => {
         });
         expect(rows).toHaveLength(1);
         expect(rows[0]?.hourlyRate).toBe('USD 150.00');
+    });
+});
+
+describe('findTimeReportRateMismatches', () => {
+    const row = (hours: string, hourlyRate: string, amount: string) => ({
+        date: '09.12.2026', initials: 'TEST', task: 'Drafting', description: 'x', hours, hourlyRate, amount,
+    });
+
+    it('flags a rate that does not produce the amount', () => {
+        const bad = findTimeReportRateMismatches([row('0,08', 'UZS 50.00', 'UZS 1.60'), row('0,08', 'UZS 20.00', 'UZS 1.60')]);
+        expect(bad).toHaveLength(1);
+        expect(bad[0]).toMatchObject({ rate: 50, amount: 1.6, expected: 4 });
+        expect(new InvoiceTimeReportMismatchError(bad).message).toContain('0.08 ч × 50.00 = 4.00, а в счёте 1.60');
+    });
+
+    it('tolerates rounding of displayed hours and skips empty rows', () => {
+        expect(findTimeReportRateMismatches([
+            row('2,63', 'USD 150.00', 'USD 395.00'),
+            row('0,67', 'USD 120.00', 'USD 80.40'),
+            row('', '', ''),
+            row('1,00', '', 'USD 10.00'),
+        ])).toEqual([]);
     });
 });

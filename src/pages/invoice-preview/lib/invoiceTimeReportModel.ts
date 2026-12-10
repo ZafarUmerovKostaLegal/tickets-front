@@ -372,6 +372,52 @@ export function parseTimeReportHoursDisplay(raw: string): number {
     return Number.isFinite(n) ? n : 0;
 }
 
+export type TimeReportRateMismatch = {
+    date: string;
+    initials: string;
+    hours: number;
+    rate: number;
+    amount: number;
+    expected: number;
+};
+
+export class InvoiceTimeReportMismatchError extends Error {
+    readonly rows: TimeReportRateMismatch[];
+    constructor(rows: TimeReportRateMismatch[]) {
+        const money = (n: number) => n.toFixed(2);
+        const lines = rows.slice(0, 10).map((r) => (
+            `${r.date} ${r.initials}: ${r.hours} ч × ${money(r.rate)} = ${money(r.expected)}, а в счёте ${money(r.amount)}`
+        ));
+        if (rows.length > 10)
+            lines.push(`…и ещё ${rows.length - 10}`);
+        super([
+            'Счёт не отправлен: в отчёте по времени ставка не совпадает с суммой.',
+            '',
+            ...lines,
+            '',
+            'Проверьте ставки сотрудников в этом счёте. Если ставка менялась после создания счёта, удалите черновик и выставите счёт заново.',
+        ].join('\n'));
+        this.name = 'InvoiceTimeReportMismatchError';
+        this.rows = rows;
+    }
+}
+
+export function findTimeReportRateMismatches(rows: readonly InvoiceTimeReportDetailRow[]): TimeReportRateMismatch[] {
+    const out: TimeReportRateMismatch[] = [];
+    for (const row of rows) {
+        const hours = parseTimeReportHoursDisplay(row.hours);
+        const rate = parseTimeReportAmountDisplay(row.hourlyRate);
+        const amount = parseTimeReportAmountDisplay(row.amount);
+        if (!(hours > 0) || !(rate > 0) || !amount)
+            continue;
+        const expected = Math.round(hours * rate * 100) / 100;
+        const tolerance = Math.max(0.01, rate * 0.005 + 0.005);
+        if (Math.abs(expected - amount) > tolerance)
+            out.push({ date: row.date, initials: row.initials, hours, rate, amount, expected });
+    }
+    return out;
+}
+
 export function parseTimeReportAmountDisplay(raw: string): number {
     let t = String(raw ?? '').trim().replace(/[−–]/g, '-');
     const neg = t.startsWith('-');

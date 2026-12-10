@@ -347,7 +347,7 @@ export function lastDayOfPreviousMonthIso(isoDate: string): string | null {
   return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}`;
 }
 
-export async function buildExistingInvoicePdfFile(invoiceId: string): Promise<{
+export async function buildExistingInvoicePdfFile(invoiceId: string, opts?: { verifyRates?: boolean }): Promise<{
   blob: Blob;
   fileBase: string;
   model: import('@pages/invoice-preview/lib/invoiceCoverLetterModel').InvoiceCoverLetterModel;
@@ -425,6 +425,7 @@ export async function buildExistingInvoicePdfFile(invoiceId: string): Promise<{
     legalOverrides,
     combinedReport: doc?.combinedReport,
     selectedPageNumbers: pageNumbersForIncludedKeys(doc?.includedPageKeys, trChunks),
+    verifyTimeReportRates: opts?.verifyRates === true,
   });
   const issueDateIso = fresh.issueDate.slice(0, 10);
   return {

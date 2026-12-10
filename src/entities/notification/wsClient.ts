@@ -10,8 +10,40 @@ export { normalizeNotificationItem, parseBoardTitleFromNotificationDescription, 
 
 const pushListeners = new Set<(item: NotificationItem) => void>();
 
+export type LiveEvent = {
+    topic: string;
+    kind?: string;
+    change?: string;
+    taskId?: string;
+    actorId?: number;
+    item?: unknown;
+} | {
+    topic: 'resync';
+};
+const liveListeners = new Set<(event: LiveEvent) => void>();
+
+export function subscribeLiveEvents(handler: (event: LiveEvent) => void): () => void {
+    liveListeners.add(handler);
+    getNotificationsClient().wake();
+    return () => {
+        liveListeners.delete(handler);
+    };
+}
+function emitLive(event: LiveEvent): void {
+    invalidateApiGetReuse();
+    for (const h of [...liveListeners]) {
+        try {
+            h(event);
+        }
+        catch {
+
+        }
+    }
+}
+
 export function subscribeNotificationPush(handler: (item: NotificationItem) => void): () => void {
     pushListeners.add(handler);
+    getNotificationsClient().wake();
     return () => {
         pushListeners.delete(handler);
     };
@@ -65,8 +97,29 @@ export class NotificationsWSClient {
     private isConnecting = false;
     private reconnectAttempts = 0;
     private reconnectTimerId: ReturnType<typeof setTimeout> | null = null;
+    private everOpened = false;
+    private closed = false;
+    private readonly onWake = () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden')
+            return;
+        this.wake();
+    };
     constructor(getToken: () => string | null = getAccessToken) {
         this.getToken = getToken;
+        if (typeof window !== 'undefined') {
+            window.addEventListener('online', this.onWake);
+            window.addEventListener('focus', this.onWake);
+            document.addEventListener('visibilitychange', this.onWake);
+        }
+        this.connect();
+    }
+    wake(): void {
+        if (this.closed || this.isConnecting)
+            return;
+        if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING))
+            return;
+        this.clearReconnectTimer();
+        this.reconnectAttempts = 0;
         this.connect();
     }
     private getWsUrl(): string {
@@ -122,12 +175,16 @@ export class NotificationsWSClient {
         this.ws.onopen = () => {
             this.isConnecting = false;
             this.reconnectAttempts = 0;
+            if (this.everOpened)
+                emitLive({ topic: 'resync' });
+            this.everOpened = true;
         };
         this.ws.onmessage = (event: MessageEvent) => {
             const raw = typeof event.data === 'string' ? event.data : '';
             const data = safeJsonParse<{
                 type?: unknown;
                 notification?: unknown;
+                event?: unknown;
                 request_id?: unknown;
                 result?: unknown;
                 error?: unknown;
@@ -138,6 +195,12 @@ export class NotificationsWSClient {
                 const item = mapGatewayPushToItem(data.notification as Record<string, unknown>);
                 if (item)
                     emitNotificationPush(item);
+                return;
+            }
+            if (data.type === 'live' && data.event != null && typeof data.event === 'object') {
+                const event = data.event as LiveEvent;
+                if (typeof event.topic === 'string')
+                    emitLive(event);
                 return;
             }
             if (data.type === 'connected')
@@ -161,7 +224,8 @@ export class NotificationsWSClient {
             this.isConnecting = false;
             this.ws = null;
             this.rejectAllPending(new Error('WebSocket closed'));
-            this.scheduleReconnect();
+            if (!this.closed)
+                this.scheduleReconnect();
         };
         this.ws.onerror = () => {
             this.isConnecting = false;
@@ -232,6 +296,12 @@ export class NotificationsWSClient {
         }));
     }
     close(): void {
+        this.closed = true;
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('online', this.onWake);
+            window.removeEventListener('focus', this.onWake);
+            document.removeEventListener('visibilitychange', this.onWake);
+        }
         this.clearReconnectTimer();
         this.rejectAllPending(new Error('Client closed'));
         if (this.ws) {

@@ -13,7 +13,7 @@ import {
     packUppercaseRibbonDate,
     packZeroCommaAmount,
 } from './invoicePreviewPackShared';
-import { ensureMehnatSeparatedPack, fixedFeeScopeText, mergeTimeReportPackPreferLiveExpenses, timeReportPackHasContent, trimTrailingEmptyDetailSlots, trimTrailingEmptySummarySlots, type InvoiceTimeReportDetailRow, type InvoiceTimeReportPack } from './invoiceTimeReportModel';
+import { ensureMehnatSeparatedPack, findTimeReportRateMismatches, InvoiceTimeReportMismatchError, fixedFeeScopeText, mergeTimeReportPackPreferLiveExpenses, timeReportPackHasContent, trimTrailingEmptyDetailSlots, trimTrailingEmptySummarySlots, type InvoiceTimeReportDetailRow, type InvoiceTimeReportPack } from './invoiceTimeReportModel';
 import { wrapPdfCellLines } from './invoicePdfCellWrap';
 import { withIssuedInvoiceTotals } from './issuedInvoiceTotals';
 import { overlayExpenseAmountsFromRegistry, resolveInvoiceTimeReportPack } from './resolveInvoiceTimeReportPack';
@@ -1933,6 +1933,11 @@ export async function buildInvoicePreviewPdfBlob(rawInput: InvoicePreviewPackInp
     const timeReport = ensureMehnatSeparatedPack(
         await overlayExpenseAmountsFromRegistry(timeReportRaw, projectId, { trustCurrent: session?.mode === 'existing' }),
     );
+    if (input.verifyTimeReportRates) {
+        const bad = findTimeReportRateMismatches([...timeReport.detailSlots, ...(timeReport.mehnatSlots ?? [])]);
+        if (bad.length)
+            throw new InvoiceTimeReportMismatchError(bad);
+    }
     const showInitiatorName = input.showServiceInitiatorName === true;
     const detailPlans = paginateDetailRowsForPdf(timeReport.detailSlots, model, timeReport, font, fontBold, showInitiatorName);
     const pdfPageCount = 2 + detailPlans.length;

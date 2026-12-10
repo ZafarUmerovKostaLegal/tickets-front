@@ -841,6 +841,7 @@ export function InvoicePreviewPage() {
         [combinedReport],
     );
 
+    const [trUnitScale, setTrUnitScale] = useState(1);
     const timeReportChunks = useMemo(
         () => combinedReport
             ? Array.from({ length: combinedReportPages }, () => resolvedTimeReportPack.detailSlots)
@@ -848,8 +849,9 @@ export function InvoicePreviewPage() {
                 summaryRows: resolvedTimeReportPack.summarySlots.filter((row) =>
                     [row.initials, row.name, row.title, row.hours, row.hourlyRate, row.totalPrice].some((cell) => String(cell).trim().length > 0),
                 ).length,
+                unitScale: trUnitScale,
             }),
-        [combinedReport, combinedReportPages, resolvedTimeReportPack.detailSlots, resolvedTimeReportPack.summarySlots],
+        [combinedReport, combinedReportPages, resolvedTimeReportPack.detailSlots, resolvedTimeReportPack.summarySlots, trUnitScale],
     );
 
     const summaryOnOwnPage = false;
@@ -869,6 +871,40 @@ export function InvoicePreviewPage() {
         () => allPageSlots.filter((slot) => resolvedIncludedKeys.has(slot.key)),
         [allPageSlots, resolvedIncludedKeys],
     );
+
+    const fitRunning = useRef(false);
+    useEffect(() => {
+        if (!coverModel || combinedReport || fitRunning.current)
+            return undefined;
+        const trPages = visiblePageSlots.flatMap((slot, index) => (slot.kind === 'timeReport' ? [index + 1] : []));
+        if (trPages.length === 0)
+            return undefined;
+        let cancelled = false;
+        void (async () => {
+            await document.fonts?.ready;
+            if (cancelled || fitRunning.current)
+                return;
+            fitRunning.current = true;
+            let over = false;
+            try {
+                flushSync(() => setExportPlan(trPages));
+                await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+                const host = exportHostRef.current;
+                const limit = (297 * 96) / 25.4 + 2;
+                over = host != null && Array.from(host.querySelectorAll<HTMLElement>('.tt-inv-a4-page--timerpt'))
+                    .some((page) => page.offsetHeight > limit);
+            }
+            finally {
+                setExportPlan(null);
+                fitRunning.current = false;
+            }
+            if (!cancelled && over)
+                setTrUnitScale((scale) => (scale >= 3 ? scale : Math.min(3, scale * 1.15)));
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [visiblePageSlots, coverModel, combinedReport, timeReportChunks]);
 
     const pageCount = visiblePageSlots.length;
 

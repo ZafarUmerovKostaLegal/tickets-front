@@ -1340,7 +1340,7 @@ export function InvoiceDetailPage() {
                 return;
               }
 
-              const pdfFile = await buildExistingInvoicePdfFile(detail.id);
+              const pdfFile = await buildExistingInvoicePdfFile(detail.id, { verifyRates: true });
               if (cancelled())
                 return;
               const pdfBase64 = await blobToBase64(pdfFile.blob);
