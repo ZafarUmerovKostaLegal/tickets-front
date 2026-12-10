@@ -1484,6 +1484,10 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
         newInvoice: 'New invoice',
         readonlyBadge: 'View only',
         unsignedInvoiceBanner: 'Invoice created without all signatures on {date}. Needs review.',
+        rateDriftTag: 'Rate',
+        rateDriftBanner: 'The invoice rate differs from the current one: {list}. The invoice was calculated with the rate at creation time.',
+        rateDriftDraftHint: 'To apply the new rate, delete the draft and issue the invoice again.',
+        rateDriftItem: '{name} — {invoice} in the invoice, {current} now',
         status: {
             draft: 'Draft',
             sent: 'Sent',

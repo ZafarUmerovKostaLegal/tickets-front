@@ -1482,6 +1482,10 @@ export const timeTrackingPageExtraMessages = {
         newInvoice: 'Новый счёт',
         readonlyBadge: 'Только просмотр',
         unsignedInvoiceBanner: 'Счёт создан без всех подписей {date}. Нужно проверить.',
+        rateDriftTag: 'Ставка',
+        rateDriftBanner: 'Ставка в счёте не совпадает с текущей: {list}. Счёт посчитан по ставке на момент создания.',
+        rateDriftDraftHint: 'Чтобы применить новую ставку, удалите черновик и выставьте счёт заново.',
+        rateDriftItem: '{name} — в счёте {invoice}, сейчас {current}',
         status: {
             draft: 'Черновик',
             sent: 'Отправлен',

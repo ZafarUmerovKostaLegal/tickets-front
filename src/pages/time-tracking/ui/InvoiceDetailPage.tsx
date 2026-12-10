@@ -71,6 +71,7 @@ import {
   parseOptionalPercentField,
   summarizeBilledOverrideLines,
 } from '../lib/invoicePageShared';
+import { loadInvoiceRateDrift, type InvoiceRateDrift } from '../lib/invoiceRateDrift';
 import {
   invoiceDisplayMoneyTotals,
   invoiceExpenseLineDisplayAmounts,
@@ -96,6 +97,22 @@ export function InvoiceDetailPage() {
   const [clients, setClients] = useState<TimeManagerClientRow[]>([]);
   const [detail, setDetail] = useState<InvoiceDto | null>(null);
   const [detailLoading, setDetailLoading] = useState(true);
+  const [rateDrift, setRateDrift] = useState<InvoiceRateDrift[]>([]);
+  const rateDriftKey = detail && detail.status !== 'canceled' ? `${detail.id}:${detail.updatedAt ?? ''}` : '';
+  useEffect(() => {
+    setRateDrift([]);
+    if (!rateDriftKey || !detail)
+      return;
+    let alive = true;
+    loadInvoiceRateDrift(detail).then((rows) => {
+      if (alive)
+        setRateDrift(rows);
+    }).catch(() => {});
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rateDriftKey]);
   const paySectionRef = useRef<HTMLElement | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState('');
@@ -871,6 +888,18 @@ export function InvoiceDetailPage() {
                       })())}</span>
                     </p>
                   ) : null}
+                  {rateDrift.length > 0 && (
+                    <p className="tt-inv-unsigned-banner tt-inv-unsigned-banner--top" role="status" data-testid="invoice-rate-drift">
+                      <span className="tt-inv-unsigned-banner__tag">{t('timeTrackingPage.invoices.rateDriftTag')}</span>
+                      <span>
+                        {t('timeTrackingPage.invoices.rateDriftBanner').replace('{list}', rateDrift.map((r) => t('timeTrackingPage.invoices.rateDriftItem')
+                          .replace('{name}', r.name)
+                          .replace('{invoice}', `${r.currency} ${r.invoiceRate.toFixed(2)}`)
+                          .replace('{current}', `${r.currency} ${r.currentRate.toFixed(2)}`)).join('; '))}
+                        {detail.status === 'draft' ? ` ${t('timeTrackingPage.invoices.rateDriftDraftHint')}` : ''}
+                      </span>
+                    </p>
+                  )}
                   {detail.storedStatus !== detail.status && (
                     <p className="tt-inv-page__sub">
                       {t('timeTrackingPage.invoices.detail.inDb')}: <code>{detail.storedStatus}</code>

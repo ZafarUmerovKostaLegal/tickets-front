@@ -62,6 +62,10 @@
   color: var(--app-muted, #64748b);
 }
 
+.tt-inv-unsigned-banner.tt-inv-unsigned-banner--top {
+  align-items: flex-start;
+}
+
 .tt-inv-unsigned-banner__tag {
   display: inline-flex;
   align-items: center;
