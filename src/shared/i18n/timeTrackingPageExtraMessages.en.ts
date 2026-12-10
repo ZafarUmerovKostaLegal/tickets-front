@@ -1488,6 +1488,7 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
         rateDriftBanner: 'The invoice rate differs from the current one: {list}. The invoice was calculated with the rate at creation time.',
         rateDriftDraftHint: 'To apply the new rate, delete the draft and issue the invoice again.',
         rateDriftItem: '{name} — {invoice} in the invoice, {current} now',
+        rateDriftSendHold: 'The rate changed after the invoice was created. Check the rates — sending unlocks in {sec} s.',
         status: {
             draft: 'Draft',
             sent: 'Sent',

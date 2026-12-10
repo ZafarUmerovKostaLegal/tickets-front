@@ -27,6 +27,15 @@ test('@e2e Счёт: предупреждение, что ставка в счё
     await expect(banner).toBeVisible({ timeout: 60_000 });
     await expect(banner).toContainText('в счёте UZS 20.00, сейчас UZS 50.00');
     await expect(banner).toContainText('выставьте счёт заново');
+    const send = page.getByTestId('invoice-send-client');
+    await expect(send).toBeDisabled();
+    await expect(send).toHaveText(/\(\d+\)/);
+    await expect(banner).toContainText('отправка станет доступна через');
+    await page.waitForTimeout(4000);
+    await expect(send).toBeDisabled();
+    await expect(send).toBeEnabled({ timeout: 9000 });
+    await expect(send).not.toHaveText(/\(\d+\)/);
+    await expect(banner).not.toContainText('отправка станет доступна через');
 });
 
 test('@e2e Счёт: без предупреждения, когда ставка совпадает', async ({ page, loginAs }) => {
@@ -37,4 +46,5 @@ test('@e2e Счёт: без предупреждения, когда ставк�
     await expect(page.getByText('INV-2026-00360').first()).toBeVisible({ timeout: 60_000 });
     await page.waitForTimeout(1500);
     await expect(page.getByTestId('invoice-rate-drift')).toHaveCount(0);
+    await expect(page.getByTestId('invoice-send-client')).toBeEnabled();
 });

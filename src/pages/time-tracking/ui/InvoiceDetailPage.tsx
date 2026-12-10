@@ -82,6 +82,8 @@ import './TimesheetPanel.css';
 import './TimeTrackingForms.css';
 import './InvoicePage.css';
 
+const SEND_HOLD_AFTER_RATE_DRIFT_SEC = 10;
+
 export function InvoiceDetailPage() {
   const { invoiceId: invoiceIdParam } = useParams<{ invoiceId: string }>();
   const invoiceId = (invoiceIdParam ?? '').trim();
@@ -98,21 +100,40 @@ export function InvoiceDetailPage() {
   const [detail, setDetail] = useState<InvoiceDto | null>(null);
   const [detailLoading, setDetailLoading] = useState(true);
   const [rateDrift, setRateDrift] = useState<InvoiceRateDrift[]>([]);
+  const [rateDriftLoading, setRateDriftLoading] = useState(false);
+  const [sendHoldSec, setSendHoldSec] = useState(0);
+  const sendHoldShownFor = useRef('');
   const rateDriftKey = detail && detail.status !== 'canceled' ? `${detail.id}:${detail.updatedAt ?? ''}` : '';
   useEffect(() => {
     setRateDrift([]);
     if (!rateDriftKey || !detail)
       return;
     let alive = true;
+    const invoiceId = detail.id;
+    setRateDriftLoading(true);
     loadInvoiceRateDrift(detail).then((rows) => {
+      if (!alive)
+        return;
+      setRateDrift(rows);
+      if (rows.length && sendHoldShownFor.current !== invoiceId) {
+        sendHoldShownFor.current = invoiceId;
+        setSendHoldSec(SEND_HOLD_AFTER_RATE_DRIFT_SEC);
+      }
+    }).catch(() => {}).finally(() => {
       if (alive)
-        setRateDrift(rows);
-    }).catch(() => {});
+        setRateDriftLoading(false);
+    });
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rateDriftKey]);
+  useEffect(() => {
+    if (sendHoldSec <= 0)
+      return;
+    const id = window.setTimeout(() => setSendHoldSec((s) => Math.max(0, s - 1)), 1000);
+    return () => window.clearTimeout(id);
+  }, [sendHoldSec]);
   const paySectionRef = useRef<HTMLElement | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [payAmount, setPayAmount] = useState('');
@@ -897,6 +918,7 @@ export function InvoiceDetailPage() {
                           .replace('{invoice}', `${r.currency} ${r.invoiceRate.toFixed(2)}`)
                           .replace('{current}', `${r.currency} ${r.currentRate.toFixed(2)}`)).join('; '))}
                         {detail.status === 'draft' ? ` ${t('timeTrackingPage.invoices.rateDriftDraftHint')}` : ''}
+                        {sendHoldSec > 0 ? ` ${t('timeTrackingPage.invoices.rateDriftSendHold').replace('{sec}', String(sendHoldSec))}` : ''}
                       </span>
                     </p>
                   )}
@@ -971,10 +993,12 @@ export function InvoiceDetailPage() {
                       <span className="tt-inv-page__toolbar-sep" aria-hidden />
                       <div className="tt-inv-actions">
                         {invoiceCanSend(detail.status as InvoiceUiStatus) && (
-                          <button type="button" className="tt-reports__btn tt-reports__btn--accent" disabled={actionBusy || Boolean(outlookSendWait && outlookSendWait.invoiceId === detail.id)} onClick={() => setSendContactOpen(true)}>
+                          <button type="button" className="tt-reports__btn tt-reports__btn--accent" data-testid="invoice-send-client" disabled={actionBusy || rateDriftLoading || sendHoldSec > 0 || Boolean(outlookSendWait && outlookSendWait.invoiceId === detail.id)} onClick={() => setSendContactOpen(true)} title={sendHoldSec > 0 ? t('timeTrackingPage.invoices.rateDriftSendHold').replace('{sec}', String(sendHoldSec)) : undefined}>
                             {outlookSendWait && outlookSendWait.invoiceId === detail.id
                               ? t('timeTrackingPage.invoices.sendDialog.outlookWaitingShort')
-                              : ttInvoiceSendActionLabel(detail.status as InvoiceUiStatus, t)}
+                              : sendHoldSec > 0
+                                ? `${ttInvoiceSendActionLabel(detail.status as InvoiceUiStatus, t)} (${sendHoldSec})`
+                                : ttInvoiceSendActionLabel(detail.status as InvoiceUiStatus, t)}
                           </button>
                         )}
                         {invoiceCanUnsend(detail.status as InvoiceUiStatus) && (

@@ -108,77 +108,25 @@ function normalizePositionRateTableLabel(title: string): string {
     return title.trim().replace(/\s+as of\s+.+/i, '').trim();
 }
 
-function positionRateForTitle(
-    title: string,
-    positionRates: readonly PartnerConfirmedExcelPositionRateRow[],
-): number | null {
-    const titleKey = normalizePositionRateTableLabel(title).toLowerCase();
-    if (!titleKey)
-        return null;
-    const hit = positionRates.find((row) => {
-        return normalizePositionRateTableLabel(row.position).toLowerCase() === titleKey && row.rate > 0;
-    });
-    return hit ? excelNum2(hit.rate) : null;
-}
-
-function dominantHourlyRate(hoursByRate: ReadonlyMap<number, number>): number {
-    let bestRate = 0;
-    let bestHours = -1;
-    for (const [rate, hours] of hoursByRate) {
-        const rateKey = excelNum2(rate);
-        if (rateKey <= 0 || hours <= 1e-9)
-            continue;
-        if (hours > bestHours + 1e-9 || (Math.abs(hours - bestHours) <= 1e-9 && rateKey > bestRate)) {
-            bestRate = rateKey;
-            bestHours = hours;
-        }
-    }
-    return bestRate;
-}
-
-function addHoursAtRate(hoursByRate: Map<number, number>, rate: number, hours: number): void {
-    const rateKey = excelNum2(rate);
-    if (rateKey <= 0 || hours <= 1e-9)
-        return;
-    hoursByRate.set(rateKey, (hoursByRate.get(rateKey) ?? 0) + hours);
-}
-
-export function pickExcelSummaryHourlyRate(opts: {
-    title: string;
-    hours: number;
-    amount: number;
-    hoursByRate: ReadonlyMap<number, number>;
-    positionRates: readonly PartnerConfirmedExcelPositionRateRow[];
-}): number {
-    const fromPosition = positionRateForTitle(opts.title, opts.positionRates);
-    if (fromPosition != null && fromPosition > 0)
-        return fromPosition;
-    const fromLines = dominantHourlyRate(opts.hoursByRate);
-    if (fromLines > 0)
-        return fromLines;
-    return opts.hours > 1e-9 ? excelNum2(opts.amount / opts.hours) : 0;
-}
-
 function buildPositionRateRowsFromDetails(details: DetailLine[]): PartnerConfirmedExcelPositionRateRow[] {
-    const map = new Map<string, number>();
+    const seen = new Map<string, PartnerConfirmedExcelPositionRateRow>();
     for (const line of details) {
         const position = normalizePositionRateTableLabel(line.title);
         const rate = excelNum2(line.rate);
         if (!position || rate <= 0)
             continue;
-        const prev = map.get(position);
-        if (prev == null || rate > prev)
-            map.set(position, rate);
+        const key = `${position.toLowerCase()}\u0000${rate}`;
+        if (!seen.has(key))
+            seen.set(key, { position, rate });
     }
-    return [...map.entries()]
-        .map(([position, rate]) => ({ position, rate }))
-        .sort((a, b) => {
-            const ra = positionHierarchyRank(a.position);
-            const rb = positionHierarchyRank(b.position);
-            if (ra !== rb)
-                return ra - rb;
-            return a.position.localeCompare(b.position, 'en', { sensitivity: 'base' });
-        });
+    return [...seen.values()].sort((a, b) => {
+        const ra = positionHierarchyRank(a.position);
+        const rb = positionHierarchyRank(b.position);
+        if (ra !== rb)
+            return ra - rb;
+        const byName = a.position.localeCompare(b.position, 'en', { sensitivity: 'base' });
+        return byName !== 0 ? byName : b.rate - a.rate;
+    });
 }
 
 function writePositionRateTable(
@@ -535,6 +483,7 @@ type DetailLine = {
     fullName: string;
     title: string;
     scopeColor: string;
+    currency?: string;
 };
 
 export type PartnerConfirmedExcelFallbackRow = {
@@ -599,6 +548,7 @@ function buildDetailLinesFromSnapshotRows(rawRows: ReportSnapshotRow[]): DetailL
                 entryPosition: pickStr(d, 'employeePosition', 'employee_position'),
             }),
             scopeColor: normalizeScopeColorHex(pickStr(d, 'scopeColor', 'scope_color')),
+            currency: pickStr(d, 'currency', 'billableCurrency', 'billable_currency').toUpperCase(),
         });
     }
     details.sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
@@ -778,68 +728,56 @@ export async function buildPartnerConfirmedSnapshotExcel(snapshot: ReportSnapsho
         amount: number;
     };
 
-    const byPerson = new Map<string, {
-        initials: string;
-        name: string;
-        title: string;
-        hours: number;
-        amount: number;
-        hoursByRate: Map<number, number>;
-    }>();
-
+    const byPersonRate = new Map<string, SummaryLine & { personKey: string }>();
+    const personTitle = new Map<string, string>();
     for (const line of details) {
-        const cur = byPerson.get(line.personKey);
-        if (!cur) {
-            const hoursByRate = new Map<number, number>();
-            addHoursAtRate(hoursByRate, line.rate, line.hours);
-            byPerson.set(line.personKey, {
-                initials: line.initials,
-                name: line.fullName,
-                title: line.title,
-                hours: line.hours,
-                amount: line.amount,
-                hoursByRate,
-            });
-        }
-        else {
+        const prev = personTitle.get(line.personKey);
+        if (line.title && (!prev || positionHierarchyRank(line.title) < positionHierarchyRank(prev)))
+            personTitle.set(line.personKey, line.title);
+    }
+    for (const line of details) {
+        const rate = excelNum2(line.rate);
+        const key = `${line.personKey}\u0000${rate}`;
+        const cur = byPersonRate.get(key);
+        if (cur) {
             cur.hours += line.hours;
             cur.amount += line.amount;
-            addHoursAtRate(cur.hoursByRate, line.rate, line.hours);
-            if (line.title && (!cur.title || positionHierarchyRank(line.title) < positionHierarchyRank(cur.title)))
-                cur.title = line.title;
             if (!cur.name && line.fullName)
                 cur.name = line.fullName;
+            continue;
         }
+        byPersonRate.set(key, {
+            personKey: line.personKey,
+            initials: line.initials,
+            name: line.fullName,
+            title: personTitle.get(line.personKey) ?? line.title,
+            hours: line.hours,
+            rateLabel: rate,
+            amount: line.amount,
+        });
     }
 
-    const positionRateRows = (opts?.positionRateRows?.length
-        ? opts.positionRateRows
-        : buildPositionRateRowsFromDetails(details))
-        .filter((row) => row.position.trim() && row.rate > 0);
+    const positionRateRows = buildPositionRateRowsFromDetails(details);
+    if (positionRateRows.length === 0 && opts?.positionRateRows?.length)
+        positionRateRows.push(...opts.positionRateRows.filter((row) => row.position.trim() && row.rate > 0));
 
-    const summary: SummaryLine[] = [...byPerson.values()].map((p) => {
-        const hours = excelNum2(p.hours);
-        const amount = excelNum2(p.amount);
-        const rateLabel = pickExcelSummaryHourlyRate({
-            title: p.title,
-            hours,
-            amount,
-            hoursByRate: p.hoursByRate,
-            positionRates: positionRateRows,
-        });
-        return {
-            initials: p.initials,
-            name: p.name,
-            title: p.title,
-            hours,
-            rateLabel,
-            amount,
-        };
-    });
-    summary.sort(compareSummaryByHierarchy);
+    const summary: SummaryLine[] = [...byPersonRate.values()]
+        .map((p) => ({ ...p, hours: excelNum2(p.hours), amount: excelNum2(p.amount) }))
+        .sort((a, b) => {
+            const byPerson = compareSummaryByHierarchy(a, b);
+            if (byPerson !== 0)
+                return byPerson;
+            if (a.personKey !== b.personKey)
+                return a.personKey.localeCompare(b.personKey);
+            return b.rateLabel - a.rateLabel;
+        })
+        .map(({ initials, name, title, hours, rateLabel, amount }) => ({ initials, name, title, hours, rateLabel, amount }));
 
+    const exportCurrency = (opts?.currency ?? '').trim()
+        || details.find((line) => line.currency)?.currency
+        || 'USD';
     r = t2HeaderRowIdx;
-    const T2_HEADERS = ['Initials', 'Name', 'Title', 'Hours', 'Rate (USD)', 'Amount'];
+    const T2_HEADERS = ['Initials', 'Name', 'Title', 'Hours', `Rate (${exportCurrency})`, 'Amount'];
     const t2h = ws.getRow(r);
     T2_HEADERS.forEach((h, i) => {
         const c = t2h.getCell(i + 1);
@@ -899,7 +837,6 @@ export async function buildPartnerConfirmedSnapshotExcel(snapshot: ReportSnapsho
 
     const summaryTotalAmount = summary.reduce((acc, row) => acc + row.amount, 0);
     const totalForInvoice = excelNum2(opts?.totalForInvoiceAmount ?? summaryTotalAmount);
-    const exportCurrency = (opts?.currency ?? 'USD').trim() || 'USD';
     const positionRateHeaderRow = t2TotalRowIdx + 2;
     writePositionRateTable(ws, positionRateHeaderRow, positionRateRows, exportCurrency);
     const afterPositionRatesRow = positionRateRows.length > 0

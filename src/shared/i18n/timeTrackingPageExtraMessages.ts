@@ -1486,6 +1486,7 @@ export const timeTrackingPageExtraMessages = {
         rateDriftBanner: 'Ставка в счёте не совпадает с текущей: {list}. Счёт посчитан по ставке на момент создания.',
         rateDriftDraftHint: 'Чтобы применить новую ставку, удалите черновик и выставьте счёт заново.',
         rateDriftItem: '{name} — в счёте {invoice}, сейчас {current}',
+        rateDriftSendHold: 'Ставка менялась после создания счёта. Проверьте ставки — отправка станет доступна через {sec} с.',
         status: {
             draft: 'Черновик',
             sent: 'Отправлен',

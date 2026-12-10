@@ -3,44 +3,8 @@ import type { ReportSnapshot } from '../api';
 import { loadExcelJS } from '@shared/lib/exceljsLoader';
 import {
     buildPartnerConfirmedSnapshotExcel,
-    pickExcelSummaryHourlyRate,
     type PartnerConfirmedExcelFallbackRow,
 } from './exportPartnerConfirmedSnapshotExcel';
-
-describe('pickExcelSummaryHourlyRate', () => {
-    it('uses the position rate instead of billed amount divided by hours', () => {
-        const hours = 7.08;
-        const amount = 2327.48;
-        expect(Math.round((amount / hours) * 100) / 100).toBe(328.74);
-        expect(pickExcelSummaryHourlyRate({
-            title: 'Partner',
-            hours,
-            amount,
-            hoursByRate: new Map([[350, hours]]),
-            positionRates: [{ position: 'Partner', rate: 350 }],
-        })).toBe(350);
-    });
-
-    it('uses the position rate when line rates were already derived from amount/hours', () => {
-        expect(pickExcelSummaryHourlyRate({
-            title: 'Junior Associate',
-            hours: 29.15,
-            amount: 3439.70,
-            hoursByRate: new Map([[118, 29.15]]),
-            positionRates: [{ position: 'Junior Associate', rate: 160 }],
-        })).toBe(160);
-    });
-
-    it('falls back to the rate on the hours when the title is not in the position table', () => {
-        expect(pickExcelSummaryHourlyRate({
-            title: 'Harvest import',
-            hours: 4,
-            amount: 800,
-            hoursByRate: new Map([[280, 4]]),
-            positionRates: [{ position: 'Partner', rate: 350 }],
-        })).toBe(280);
-    });
-});
 
 function fallbackRow(partial: Partial<PartnerConfirmedExcelFallbackRow> & Pick<PartnerConfirmedExcelFallbackRow, 'employeeName' | 'authUserId'>): PartnerConfirmedExcelFallbackRow {
     return {
@@ -75,76 +39,98 @@ function previewSnapshot(): ReportSnapshot {
     };
 }
 
+async function loadSheet(blob: Blob) {
+    const ExcelJS = await loadExcelJS();
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await blob.arrayBuffer());
+    const ws = wb.getWorksheet('Report');
+    expect(ws).toBeTruthy();
+    return ws!;
+}
+
+function rowWhere(ws: import('exceljs').Worksheet, col: number, value: unknown): number {
+    let found = 0;
+    ws.eachRow((row, rowNumber) => {
+        if (!found && row.getCell(col).value === value)
+            found = rowNumber;
+    });
+    return found;
+}
+
 describe('buildPartnerConfirmedSnapshotExcel summary rates', () => {
-    it('writes contractual rates in the summary and keeps package-adjusted amounts', async () => {
+    it('writes the rates used in the report lines, not the position rate card', async () => {
         const { blob } = await buildPartnerConfirmedSnapshotExcel(previewSnapshot(), {
             preferPageRows: true,
             fallbackTimeRows: [
+                fallbackRow({ employeeName: 'Azizbek Akhmadjonov', authUserId: 1, employeeInitials: 'AAA', billableRate: 350, amountToPay: 2327.48 }),
                 fallbackRow({
-                    employeeName: 'Azizbek Akhmadjonov',
-                    authUserId: 1,
-                    employeeInitials: 'AAA',
-                    employeePosition: 'Partner',
-                    hours: 7.08,
-                    billableHours: 7.08,
-                    billableRate: 350,
-                    amountToPay: 2327.48,
-                }),
-                fallbackRow({
-                    employeeName: 'Shukhrat Yunusov',
-                    authUserId: 2,
-                    employeeInitials: 'SHMYU',
-                    employeePosition: 'Partner',
-                    hours: 13.83,
-                    billableHours: 13.83,
-                    billableRate: 350,
-                    amountToPay: 4840.50,
-                    timeEntryId: 'e-2',
-                }),
-                fallbackRow({
-                    employeeName: 'Kamila Djabbarova',
-                    authUserId: 3,
-                    employeeInitials: 'KSHD',
-                    employeePosition: 'Junior Associate',
-                    hours: 29.15,
-                    billableHours: 29.15,
-                    billableRate: 118,
-                    amountToPay: 3439.70,
-                    timeEntryId: 'e-3',
+                    employeeName: 'Kamila Djabbarova', authUserId: 3, employeeInitials: 'KSHD', employeePosition: 'Junior Associate',
+                    hours: 29.15, billableHours: 29.15, billableRate: 118, amountToPay: 3439.70, timeEntryId: 'e-3',
                 }),
             ],
             positionRateRows: [
-                { position: 'Partner', rate: 350 },
+                { position: 'Partner', rate: 1_200_000 },
                 { position: 'Junior Associate', rate: 160 },
             ],
         });
-
-        const ExcelJS = await loadExcelJS();
-        const wb = new ExcelJS.Workbook();
-        await wb.xlsx.load(await blob.arrayBuffer());
-        const ws = wb.getWorksheet('Report');
-        expect(ws).toBeTruthy();
-
-        let headerRow = 0;
-        ws!.eachRow((row, rowNumber) => {
-            if (row.getCell(5).value === 'Rate (USD)')
-                headerRow = rowNumber;
-        });
-        expect(headerRow).toBeGreaterThan(0);
-
-        const azizbek = ws!.getRow(headerRow + 1);
-        const shukhrat = ws!.getRow(headerRow + 2);
-        const kamila = ws!.getRow(headerRow + 3);
-
+        const ws = await loadSheet(blob);
+        const header = rowWhere(ws, 5, 'Rate (USD)');
+        expect(header).toBeGreaterThan(0);
+        const azizbek = ws.getRow(header + 1);
         expect(azizbek.getCell(1).value).toBe('AAA');
         expect(azizbek.getCell(5).value).toBe(350);
         expect(azizbek.getCell(6).value).toBe(2327.48);
-
-        expect(shukhrat.getCell(5).value).toBe(350);
-        expect(shukhrat.getCell(6).value).toEqual({ formula: `D${headerRow + 2}*E${headerRow + 2}` });
-
+        const kamila = ws.getRow(header + 2);
         expect(kamila.getCell(1).value).toBe('KSHD');
-        expect(kamila.getCell(5).value).toBe(160);
-        expect(kamila.getCell(6).value).toBe(3439.70);
+        expect(kamila.getCell(5).value).toBe(118);
+        expect(kamila.getCell(6).value).toEqual({ formula: `D${header + 2}*E${header + 2}` });
+
+        const positions = rowWhere(ws, 1, 'Position');
+        expect(ws.getRow(positions + 1).getCell(1).value).toBe('Partner');
+        expect(ws.getRow(positions + 1).getCell(2).value).toBe(350);
+        expect(ws.getRow(positions + 2).getCell(1).value).toBe('Junior Associate');
+        expect(ws.getRow(positions + 2).getCell(2).value).toBe(118);
+        expect(ws.getRow(positions + 3).getCell(1).value).not.toBe('Associate');
+    });
+
+    it('splits billable and non-billable hours and uses the report currency', async () => {
+        const row = (id: string, hours: number, billable: number, rate: number, amount: number) => fallbackRow({
+            employeeName: 'Zafar Umerov', authUserId: 7, employeeInitials: 'TEST', timeEntryId: id,
+            hours, billableHours: billable, billableRate: rate, amountToPay: amount, workDate: '2026-12-09',
+        });
+        const { blob } = await buildPartnerConfirmedSnapshotExcel(previewSnapshot(), {
+            preferPageRows: true,
+            currency: 'UZS',
+            fallbackTimeRows: [
+                row('a', 0.13, 0, 0, 0),
+                row('b', 0.15, 0, 0, 0),
+                row('c', 0.08, 0.08, 10_000, 800),
+                row('d', 0.05, 0, 0, 0),
+                row('e', 0.03, 0, 0, 0),
+                row('f', 0.02, 0, 0, 0),
+            ],
+            positionRateRows: [
+                { position: 'Partner', rate: 1_200_000 },
+                { position: 'Associate', rate: 1212 },
+            ],
+        });
+        const ws = await loadSheet(blob);
+        const header = rowWhere(ws, 5, 'Rate (UZS)');
+        expect(header).toBeGreaterThan(0);
+        const billed = ws.getRow(header + 1);
+        expect(billed.getCell(4).value).toBe(0.08);
+        expect(billed.getCell(5).value).toBe(10_000);
+        expect(billed.getCell(6).value).toEqual({ formula: `D${header + 1}*E${header + 1}` });
+        const unbilled = ws.getRow(header + 2);
+        expect(unbilled.getCell(4).value).toBe(0.38);
+        expect(unbilled.getCell(5).value).toBe(0);
+        const total = ws.getRow(header + 3);
+        expect(total.getCell(4).value).toEqual({ formula: `SUM(D${header + 1}:D${header + 2})` });
+
+        const positions = rowWhere(ws, 1, 'Position');
+        expect(ws.getRow(positions).getCell(2).value).toBe('Rate Per Hour (UZS)');
+        expect(ws.getRow(positions + 1).getCell(1).value).toBe('Partner');
+        expect(ws.getRow(positions + 1).getCell(2).value).toBe(10_000);
+        expect(ws.getRow(positions + 2).getCell(1).value).not.toBe('Associate');
     });
 });
