@@ -158,6 +158,18 @@ export async function getUsersPage(params: UsersPageParams = {}, signal?: AbortS
         },
     };
 }
+const FORBIDDEN_DETAIL_RU: Record<string, string> = {
+    'Only Main Administrator can assign the Main Administrator role': 'Назначить роль «Главный администратор» может только Главный администратор',
+};
+
+async function forbiddenMessage(res: Response): Promise<string> {
+    const body = await res.json().catch(() => null) as { detail?: unknown } | null;
+    const detail = typeof body?.detail === 'string' ? body.detail.trim() : '';
+    if (detail && detail !== 'Forbidden')
+        return `Доступ запрещён: ${FORBIDDEN_DETAIL_RU[detail] ?? detail}`;
+    return 'Доступ запрещён: менять роль, блокировку и архив может только Администратор или Главный администратор';
+}
+
 export async function setUserRole(userId: number, role: string): Promise<User> {
     const res = await apiFetch(`/api/v1/users/${userId}/role`, {
         method: 'PATCH',
@@ -167,7 +179,7 @@ export async function setUserRole(userId: number, role: string): Promise<User> {
     if (res.status === 401)
         throw new Error('Не авторизован');
     if (res.status === 403)
-        throw new Error('Доступ запрещён (нужна роль Администратор)');
+        throw new Error(await forbiddenMessage(res));
     if (!res.ok) {
         const err = await res.json().catch(() => null);
         throw new Error((err as {
@@ -187,7 +199,7 @@ export async function setUserBlocked(userId: number, isBlocked: boolean): Promis
     if (res.status === 401)
         throw new Error('Не авторизован');
     if (res.status === 403)
-        throw new Error('Доступ запрещён (нужна роль Администратор)');
+        throw new Error(await forbiddenMessage(res));
     if (!res.ok) {
         const err = await res.json().catch(() => null);
         throw new Error((err as {
@@ -207,7 +219,7 @@ export async function setUserArchived(userId: number, isArchived: boolean): Prom
     if (res.status === 401)
         throw new Error('Не авторизован');
     if (res.status === 403)
-        throw new Error('Доступ запрещён (нужна роль Администратор)');
+        throw new Error(await forbiddenMessage(res));
     if (!res.ok) {
         const err = await res.json().catch(() => null);
         throw new Error((err as {

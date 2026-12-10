@@ -55,6 +55,7 @@ type UserCardProps = {
   onPositionChange: (u: User, pos: string | null) => void;
   onToggleBlocked: (u: User) => void;
   onToggleArchived: (u: User) => void;
+  canManage: boolean;
   KNOWN_ROLES: readonly KnownRole[];
   ROLE_META: Record<KnownRole, {
     color: string;
@@ -70,12 +71,13 @@ type UserCardProps = {
   }[];
   TT_POSITIONS: readonly string[];
 };
-export function UserCard({ user: u, savingUserId, openRoleDropdown, setOpenRoleDropdown, roleMenuPos, setRoleMenuPos, roleTriggerRef, roleMenuRef, openTTDropdown, setOpenTTDropdown, ttMenuPos, setTTMenuPos, ttTriggerRef, ttMenuRef, openPosDropdown, setOpenPosDropdown, posMenuPos, setPosMenuPos, posTriggerRef, posMenuRef, onRoleChange, onTTRoleChange, onPositionChange, onToggleBlocked, onToggleArchived, KNOWN_ROLES, ROLE_META, TT_ROLE_OPTIONS, TT_POSITIONS, }: UserCardProps) {
+export function UserCard({ user: u, savingUserId, openRoleDropdown, setOpenRoleDropdown, roleMenuPos, setRoleMenuPos, roleTriggerRef, roleMenuRef, openTTDropdown, setOpenTTDropdown, ttMenuPos, setTTMenuPos, ttTriggerRef, ttMenuRef, openPosDropdown, setOpenPosDropdown, posMenuPos, setPosMenuPos, posTriggerRef, posMenuRef, onRoleChange, onTTRoleChange, onPositionChange, onToggleBlocked, onToggleArchived, canManage, KNOWN_ROLES, ROLE_META, TT_ROLE_OPTIONS, TT_POSITIONS, }: UserCardProps) {
   const { showConfirm } = useAppDialog();
   const { pushToast } = useAppToast();
   const statusKey = u.is_archived ? 'archived' : u.is_blocked ? 'blocked' : 'active';
   const statusLabel = u.is_archived ? 'Архив' : u.is_blocked ? 'Заблокирован' : 'Активен';
   const isSaving = savingUserId === u.id;
+  const adminOnlyHint = canManage ? undefined : 'Менять роль, блокировку и архив может Партнёр, Администратор или Главный администратор';
   const currentTT = TT_ROLE_OPTIONS.find((o) => o.value === u.time_tracking_role) ?? TT_ROLE_OPTIONS[0];
   const currPos = u.position?.trim() ? u.position.trim() : null;
   const posMeta = currPos ? getPositionMeta(currPos) : null;
@@ -154,7 +156,7 @@ export function UserCard({ user: u, savingUserId, openRoleDropdown, setOpenRoleD
         <div className="ap__user-card-row" style={{ fontSize: 'var(--user-card-row-font-size)' }}>
           <span className="ap__user-card-lbl" style={{ fontSize: 'var(--user-card-lbl-font-size)', fontWeight: 'var(--user-card-lbl-font-weight)', color: 'var(--user-card-lbl-color)' }}>Роль</span>
           <div className="ap__role-dd">
-            <button type="button" className={`ap__role-trigger ap__role-trigger--card${openRoleDropdown === u.id ? ' ap__role-trigger--open' : ''}${isSaving ? ' ap__role-trigger--disabled' : ''}`} disabled={isSaving} aria-haspopup="listbox" aria-expanded={openRoleDropdown === u.id} ref={openRoleDropdown === u.id ? roleTriggerRef : undefined} onClick={handleRoleClick}>
+            <button type="button" className={`ap__role-trigger ap__role-trigger--card${openRoleDropdown === u.id ? ' ap__role-trigger--open' : ''}${isSaving || !canManage ? ' ap__role-trigger--disabled' : ''}`} disabled={isSaving || !canManage} title={adminOnlyHint} aria-haspopup="listbox" aria-expanded={openRoleDropdown === u.id} ref={openRoleDropdown === u.id ? roleTriggerRef : undefined} onClick={handleRoleClick}>
               <span className="ap__role-dot" style={{ background: (ROLE_META[u.role as KnownRole] ?? ROLE_META['Сотрудник']).color }} />
               <span className="ap__role-label">{u.role || '—'}</span>
               <svg className="ap__role-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 9l6 6 6-6" /></svg>
@@ -235,10 +237,10 @@ export function UserCard({ user: u, savingUserId, openRoleDropdown, setOpenRoleD
       >
         С ДР
       </button>
-      <button type="button" className={`ap__act-btn ${u.is_blocked ? 'ap__act-btn--success' : 'ap__act-btn--warn'}`} disabled={isSaving} onClick={() => onToggleBlocked(u)}>
+      <button type="button" className={`ap__act-btn ${u.is_blocked ? 'ap__act-btn--success' : 'ap__act-btn--warn'}`} disabled={isSaving || !canManage} title={adminOnlyHint} onClick={() => onToggleBlocked(u)}>
         {u.is_blocked ? 'Разблокировать' : 'Заблокировать'}
       </button>
-      <button type="button" className="ap__act-btn ap__act-btn--ghost" disabled={isSaving} onClick={() => onToggleArchived(u)}>
+      <button type="button" className="ap__act-btn ap__act-btn--ghost" disabled={isSaving || !canManage} title={adminOnlyHint} onClick={() => onToggleArchived(u)}>
         {u.is_archived ? 'Восстановить' : 'В архив'}
       </button>
     </div>

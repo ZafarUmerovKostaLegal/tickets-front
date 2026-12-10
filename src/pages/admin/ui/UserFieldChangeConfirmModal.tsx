@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { User } from '@entities/user';
 import type { AdminUserFieldPendingConfirm } from '../model/AdminContext.types';
 import type { TTRole } from '../model/constants';
+import { isMainAdminRole } from '@shared/lib/orgRoles';
 type Props = {
     pending: AdminUserFieldPendingConfirm;
     ttRoleOptions: {
@@ -13,13 +14,15 @@ type Props = {
         border: string;
     }[];
     savingUserId: number | null;
+    isMainAdmin?: boolean;
+    currentUserId?: number | null;
     onConfirm: () => void;
     onDismiss: () => void;
 };
 function ttLabel(opts: Props['ttRoleOptions'], v: TTRole): string {
     return opts.find((o) => o.value === v)?.label ?? '—';
 }
-export function UserFieldChangeConfirmModal({ pending, ttRoleOptions, savingUserId, onConfirm, onDismiss, }: Props) {
+export function UserFieldChangeConfirmModal({ pending, ttRoleOptions, savingUserId, isMainAdmin = false, currentUserId = null, onConfirm, onDismiss, }: Props) {
     useEffect(() => {
         if (!pending)
             return;
@@ -47,6 +50,11 @@ export function UserFieldChangeConfirmModal({ pending, ttRoleOptions, savingUser
           <span className="ap__modal-lbl">Будет</span>
           <span className="ap__modal-val ap__modal-val--accent">{pending.newRole}</span>
         </div>
+        {isMainAdminRole(pending.newRole) && (<p className="ap__modal-desc ap__modal-desc--confirm" role="note">
+            {isMainAdmin && currentUserId !== user.id
+                ? 'Вы передаёте роль «Главный администратор». После подтверждения ваша роль станет «Партнер». Главный администратор в системе может быть только один.'
+                : 'Главный администратор назначается один раз. Дальше передать эту роль сможет только он сам.'}
+          </p>)}
       </>) : (<>
         <p className="ap__modal-desc ap__modal-desc--confirm">
           Изменить роль в учёте времени для <strong>{user.display_name || user.email}</strong>?

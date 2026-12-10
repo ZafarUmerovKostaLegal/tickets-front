@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo, useEffect } from 'react';
 import { getUsersPage, getPositions, setUserRole, setUserBlocked, setUserArchived, setTimeTrackingRole, setUserPosition, invalidateUsersListCache, invalidatePositionsCache, type User, } from '@entities/user';
 import type { AdminMetrics } from '../types';
 import type { AdminUserFieldPendingConfirm } from '../AdminContext.types';
+import { isMainAdminRole } from '@shared/lib/orgRoles';
 import { TT_POSITIONS_FALLBACK, type TTRole } from '../constants';
 
 const ADMIN_USERS_PAGE_SIZE = 24;
@@ -141,9 +142,11 @@ export function useAdminUsers(closePosDropdown: ClosePosDropdown) {
             invalidateUsersListCache();
             setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
             await loadUsers();
+            return true;
         }
         catch (e) {
             setUserActionError(e instanceof Error ? e.message : 'Не удалось обновить пользователя');
+            return false;
         }
         finally {
             setSavingUserId(null);
@@ -174,7 +177,11 @@ export function useAdminUsers(closePosDropdown: ClosePosDropdown) {
         if (!snap)
             return;
         if (snap.kind === 'role') {
-            await applyUserUpdate(snap.user, () => setUserRole(snap.user.id, snap.newRole));
+            const ok = await applyUserUpdate(snap.user, () => setUserRole(snap.user.id, snap.newRole));
+            if (ok && isMainAdminRole(snap.newRole)) {
+                window.location.reload();
+                return;
+            }
         }
         else {
             await applyUserUpdate(snap.user, () => setTimeTrackingRole(snap.user.id, snap.newTtRole));

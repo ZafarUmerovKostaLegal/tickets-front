@@ -108,6 +108,9 @@ export type AdminContextValue = {
     lateMetrics: LateMetrics;
     loadAttendance: () => Promise<void>;
     KNOWN_ROLES: readonly import('./constants').KnownRole[];
+    canManageUsers: boolean;
+    isMainAdmin: boolean;
+    currentUserId: number | null;
     ROLE_META: typeof import('./constants').ROLE_META;
     TT_ROLE_OPTIONS: typeof import('./constants').TT_ROLE_OPTIONS;
     TT_POSITIONS: readonly string[];
