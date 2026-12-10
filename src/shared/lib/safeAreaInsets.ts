@@ -32,11 +32,12 @@ function shouldSyncInsets(): boolean {
     return isTauriMobileBuild() || window.matchMedia('(max-width: 768px)').matches;
 }
 
-function readJsInset(side: Side): number {
-    const value = getComputedStyle(document.documentElement)
-        .getPropertyValue(`--app-safe-${side}-js`)
-        .trim();
-    return parseFloat(value) || 0;
+const nativeInsets: Partial<Record<Side, number>> = {};
+
+function captureNativeInsets(): void {
+    const root = document.documentElement;
+    for (const side of SIDES)
+        nativeInsets[side] = parseFloat(root.style.getPropertyValue(`--app-safe-${side}-js`)) || 0;
 }
 
 function syncSafeAreaInsets(): void {
@@ -50,11 +51,11 @@ function syncSafeAreaInsets(): void {
         return;
     }
 
-    const vvFallback = getVisualViewportFallback();
+    const vvFallback = isTauriMobileBuild() ? getVisualViewportFallback() : {};
 
     for (const side of SIDES) {
         const env = readEnvInset(side);
-        const native = readJsInset(side);
+        const native = nativeInsets[side] ?? 0;
         const fallback = vvFallback[side] ?? 0;
         const value = Math.max(env, native, fallback);
 
@@ -74,10 +75,15 @@ export function initSafeAreaInsets(): void {
 
     const run = () => syncSafeAreaInsets();
 
+    if (isTauriMobileBuild())
+        captureNativeInsets();
     run();
     window.addEventListener('resize', run);
-    window.addEventListener('app-safe-area-insets', run);
-    window.visualViewport?.addEventListener('resize', run);
-    window.visualViewport?.addEventListener('scroll', run);
+    window.addEventListener('app-safe-area-insets', () => {
+        captureNativeInsets();
+        run();
+    });
+    if (isTauriMobileBuild())
+        window.visualViewport?.addEventListener('resize', run);
     window.matchMedia('(max-width: 768px)').addEventListener('change', run);
 }
