@@ -333,6 +333,7 @@ export function LegalHubMyTasks({
     headingNote = null,
     scope = null,
     boardOwnerId = null,
+    reviewerId = null,
     loading = false,
 }: {
     query: string;
@@ -348,6 +349,8 @@ export function LegalHubMyTasks({
     headingNote?: string | null;
     scope?: string | null;
     boardOwnerId?: number | null;
+    /** In the review queue: only tasks this person has to check. */
+    reviewerId?: number | null;
     loading?: boolean;
 }) {
     const { t, locale } = useI18n();
@@ -590,12 +593,14 @@ export function LegalHubMyTasks({
             return false;
         if (mode === 'queue' && (task.done || (task.status !== 'associate' && task.status !== 'partner')))
             return false;
+        if (mode === 'queue' && (reviewerId == null || task.reviewerId !== reviewerId))
+            return false;
         if (view === 'list' && task.done && !showArchived)
             return false;
         if (showArchived)
             return task.archived === true;
         return task.archived !== true;
-    }), [boardOwnerId, mode, project, scope, showArchived, tasks, view]);
+    }), [boardOwnerId, mode, project, reviewerId, scope, showArchived, tasks, view]);
     const visible = useMemo(() => scoped.filter((task) => {
         if (projectFilter && task.project !== projectFilter)
             return false;

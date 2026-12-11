@@ -23,8 +23,9 @@
 
 .lh-mt__table thead th {
   position: sticky;
-  top: 0;
-  z-index: 1;
+  /* Stick to the very top of the scroll area, not below its padding: otherwise rows show through the gap. */
+  top: calc(-1 * var(--lh-content-pad-top, 0px));
+  z-index: 3;
   padding: 0.55rem 0.85rem;
   border-bottom: 1px solid var(--app-border);
   background: var(--app-surface-soft, var(--app-bg-soft));

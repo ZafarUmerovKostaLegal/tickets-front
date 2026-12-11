@@ -1179,6 +1179,7 @@ function LegalHubPageBody() {
                                         tasks={hubTasks}
                                         onTasks={setHubTasks}
                                         loading={tasksLoading}
+                                        reviewerId={viewAs?.id ?? userId}
                                     />
                                 ) : null}
                                 {section === 'projects' && openProject ? (
