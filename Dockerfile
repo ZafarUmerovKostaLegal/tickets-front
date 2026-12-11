@@ -41,6 +41,7 @@ FROM nginx:1.27-alpine
 
 WORKDIR /usr/share/nginx/html
 
+COPY nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist ./
 COPY --from=builder /app/outlook-addin/dist ./outlook-addin
