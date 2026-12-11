@@ -804,13 +804,13 @@ function RegistryPartnerNoteCell({
                         type="button"
                         className="tt-inv-reg-note__edit"
                         aria-label={ariaLabel}
+                        title={t('timeTrackingPage.invoices.registry.editPartnerNote')}
                         onClick={() => setOpen(true)}
                     >
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="M12 20h9" />
                             <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
                         </svg>
-                        {t('timeTrackingPage.invoices.registry.editPartnerNote')}
                     </button>
                 ) : null}
             </div>
@@ -1592,6 +1592,61 @@ export function InvoiceRegistryPanel({
         writeInvoiceRegistryFilters(year, filters);
     }, [year, search, partners, clients, currencies, statuses, numberQuery, dateFrom, dateTo, months]);
 
+    // The table gets exactly the height left below the filters, so both of its scrollbars stay on screen
+    // and the page itself does not scroll as well. Fullscreen and the accounting page size it with CSS.
+    const [fitHeight, setFitHeight] = useState<number | null>(null);
+    useLayoutEffect(() => {
+        const wrap = tableWrapRef.current;
+        if (loading || fullscreen || accountingEmbed || !wrap) {
+            setFitHeight(null);
+            return;
+        }
+        const scroller = wrap.closest<HTMLElement>('.time-page__content');
+        const update = () => {
+            let available: number;
+            if (scroller) {
+                const top = wrap.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+                // What the page shows below the table: later siblings, margins and bottom paddings of each
+                // wrapper up to the scroll container (not a wrapper's empty space from a min-height).
+                const px = (node: Element, prop: 'marginBottom' | 'paddingBottom' | 'borderBottomWidth') =>
+                    Number.parseFloat(getComputedStyle(node)[prop]) || 0;
+                let below = 0;
+                let el: HTMLElement = wrap;
+                for (;;) {
+                    const parent: HTMLElement | null = el.parentElement;
+                    if (!parent)
+                        break;
+                    const last = parent.lastElementChild;
+                    below += last && last !== el
+                        ? last.getBoundingClientRect().bottom + px(last, 'marginBottom') - el.getBoundingClientRect().bottom
+                        : px(el, 'marginBottom');
+                    below += px(parent, 'paddingBottom') + px(parent, 'borderBottomWidth');
+                    if (parent === scroller)
+                        break;
+                    el = parent;
+                }
+                available = scroller.clientHeight - top - below;
+            }
+            else {
+                available = window.innerHeight - wrap.getBoundingClientRect().top - window.scrollY - 16;
+            }
+            setFitHeight(Math.max(320, Math.floor(available)));
+        };
+        update();
+        const observer = new ResizeObserver(update);
+        if (scroller)
+            observer.observe(scroller);
+        for (const sibling of Array.from(wrap.parentElement?.children ?? [])) {
+            if (sibling !== wrap)
+                observer.observe(sibling);
+        }
+        window.addEventListener('resize', update);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener('resize', update);
+        };
+    }, [loading, fullscreen, accountingEmbed]);
+
     useLayoutEffect(() => {
         if (loading)
             return;
@@ -2366,7 +2421,12 @@ export function InvoiceRegistryPanel({
             {loading ? (
                 <p className="tt-tm-hint" role="status">{t('timeTrackingPage.common.loading')}</p>
             ) : (
-                <div className="tt-inv-reg__table-wrap" ref={tableWrapRef} onScroll={onTableScroll}>
+                <div
+                    className="tt-inv-reg__table-wrap"
+                    ref={tableWrapRef}
+                    onScroll={onTableScroll}
+                    style={fitHeight === null ? undefined : { height: fitHeight, maxHeight: fitHeight }}
+                >
                     <table className={`tt-inv-reg__table${canEditYear ? ' tt-inv-reg__table--editable' : ''}`} role="grid">
                         <thead>
                             <tr>
