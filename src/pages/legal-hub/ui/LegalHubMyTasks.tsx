@@ -1,9 +1,9 @@
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
-import { DatePicker, SearchableSelect, showToast } from '@shared/ui';
+import { DatePicker, LayoutSwapButton, SearchableSelect, showToast } from '@shared/ui';
 import { ProjectStageStrip } from './LegalHubProjectMap';
 import { runTaskAction, type ProjectStage } from './legalHubTeamApi';
 import { useSetLegalHubChrome } from './legalHubChrome';
@@ -570,6 +570,16 @@ export function LegalHubMyTasks({
     const deferredQuery = useDeferredValue(query);
     const needle = deferredQuery.trim().toLowerCase();
     const openTask = tasks.find((task) => task.id === openId) ?? null;
+    const [searchParams, setSearchParams] = useSearchParams();
+    const linkedTaskId = searchParams.get('task');
+    useEffect(() => {
+        if (!linkedTaskId || !tasks.some((task) => task.id === linkedTaskId))
+            return;
+        setOpenId(linkedTaskId);
+        const next = new URLSearchParams(searchParams);
+        next.delete('task');
+        setSearchParams(next, { replace: true });
+    }, [linkedTaskId, searchParams, setSearchParams, tasks]);
 
     const scoped = useMemo(() => tasks.filter((task) => {
         if (scope && task.projectId && task.projectId !== scope)
@@ -1780,6 +1790,8 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
     const [reviewerId, setReviewerId] = useState<number | null>(null);
     const [approval, setApproval] = useState(false);
     const [instructions, setInstructions] = useState('');
+    const titleRef = useRef<HTMLInputElement>(null);
+    const instructionsRef = useRef<HTMLTextAreaElement>(null);
     const [error, setError] = useState('');
     const [saving, setSavingState] = useState(false);
     const savingRef = useRef(false);
@@ -1893,10 +1905,13 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
                         </svg>
                     </button>
                 </header>
-                <label className="lh-drawer__field">
-                    <span>{t('legalHub.myTasksTitle')}</span>
-                    <input className="lh-drawer__input" autoFocus value={title} placeholder={t('legalHub.myTasksTitlePh')} onChange={(event) => setTitle(event.target.value)} />
-                </label>
+                <div className="lh-drawer__field">
+                    <span className="lh-drawer__label-row">
+                        <span id="lh-new-task-name">{t('legalHub.myTasksTitle')}</span>
+                        <LayoutSwapButton fieldRef={titleRef} value={title} onChange={setTitle} toRuTitle={t('legalHub.layoutToRu')} toEnTitle={t('legalHub.layoutToEn')} />
+                    </span>
+                    <input ref={titleRef} className="lh-drawer__input" aria-labelledby="lh-new-task-name" autoFocus value={title} placeholder={t('legalHub.myTasksTitlePh')} onChange={(event) => setTitle(event.target.value)} />
+                </div>
                 <div className="lh-drawer__grid">
                     <label className="lh-drawer__field lh-drawer__field--wide">
                         <span>{t('legalHub.taskColProject')}</span>
@@ -1963,7 +1978,7 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
                             portalZIndex={6000}
                             buttonClassName="lh-drawer__pick"
                             aria-label={t('legalHub.taskFieldReviewer')}
-                            placeholder={`+ ${t('legalHub.taskAssign')}`}
+                            placeholder={me != null && ownerId !== me.id ? t('legalHub.taskReviewerDefaultMe') : `+ ${t('legalHub.taskAssign')}`}
                             emptyListText={t('legalHub.taskFilterAll')}
                             noMatchText={t('legalHub.teamNoMatch')}
                             value={reviewerId == null ? '' : String(reviewerId)}
@@ -1985,10 +2000,13 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
                     <span>{t('legalHub.myTasksApproval')}</span>
                     <i aria-hidden />
                 </button>
-                <label className="lh-drawer__field">
-                    <span>{t('legalHub.taskFieldInstructions')}</span>
-                    <textarea className="lh-drawer__area" rows={3} value={instructions} placeholder={t('legalHub.myTasksInstructionsPh')} onChange={(event) => setInstructions(event.target.value)} />
-                </label>
+                <div className="lh-drawer__field">
+                    <span className="lh-drawer__label-row">
+                        <span id="lh-new-task-instructions">{t('legalHub.taskFieldInstructions')}</span>
+                        <LayoutSwapButton fieldRef={instructionsRef} value={instructions} onChange={setInstructions} toRuTitle={t('legalHub.layoutToRu')} toEnTitle={t('legalHub.layoutToEn')} />
+                    </span>
+                    <textarea ref={instructionsRef} className="lh-drawer__area" aria-labelledby="lh-new-task-instructions" rows={3} value={instructions} placeholder={t('legalHub.myTasksInstructionsPh')} onChange={(event) => setInstructions(event.target.value)} />
+                </div>
                 {error ? <p className="lh-my__error">{error}</p> : null}
                 <footer>
                     <button type="button" disabled={saving} onClick={close}>{t('legalHub.myTasksCancel')}</button>

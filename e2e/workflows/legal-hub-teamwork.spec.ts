@@ -374,6 +374,110 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(drawer).toBeVisible();
     });
 
+    test('новая задача: текст в английской раскладке переводится в русскую', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        await page.route('**/api/v1/time-tracking/projects?**', (route) => route.fulfill({ json: [{ id: 'p1', name: 'Project Falcon', client_id: 'c1', partner_auth_user_ids: [ME], participant_auth_user_ids: [11] }] }));
+        await openHub(page);
+        await expect(page.getByText('SPA review').first()).toBeVisible({ timeout: 30_000 });
+        await page.getByRole('button', { name: /Новая задача/ }).first().click();
+        const dialog = page.getByRole('dialog', { name: 'Новая задача' });
+        const title = dialog.getByRole('textbox', { name: 'Название' });
+        await title.fill('ghfdrf ljujdjhf');
+        await dialog.getByRole('button', { name: /русскую раскладку/ }).first().click();
+        await expect(title).toHaveValue('правка договора');
+        await expect(title).toBeFocused();
+        await dialog.getByRole('button', { name: /английскую раскладку/ }).first().click();
+        await expect(title).toHaveValue('ghfdrf ljujdjhf');
+
+        const notes = dialog.getByRole('textbox', { name: /Инструкции/ });
+        await notes.fill('Договор: ghjdthbnm');
+        await notes.evaluate((node: HTMLTextAreaElement) => node.setSelectionRange(9, 18));
+        await dialog.getByRole('button', { name: /русскую раскладку/ }).last().click();
+        await expect(notes).toHaveValue('Договор: проверить');
+    });
+
+    test('zip-архив распаковывается в файлы задачи, результат показан', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        const hub = await openHub(page);
+        const files: Array<Record<string, unknown>> = [];
+        const forms: string[] = [];
+        await page.route('**/api/v1/legal-hub/tasks/t1**', async (route) => {
+            const request = route.request();
+            const path = new URL(request.url()).pathname;
+            const task = hub.tasks.find((row) => row.id === 't1')!;
+            const detail = () => ({ ...task, priority: 'normal', createdAt: NOW, updatedAt: NOW, comments: [], files, checks: [], history: [], actions: [] });
+            if (path.endsWith('/files') && request.method() === 'POST') {
+                forms.push(request.postData() ?? '');
+                files.push({ id: 'f1', name: 'Договор.docx', size: '12 KB', createdAt: NOW }, { id: 'f2', name: 'Акт.xlsx', size: '8 KB', createdAt: NOW });
+                return route.fulfill({ status: 201, json: { ...detail(), archives: [{ name: 'pack.zip', unpacked: 2, keptWhole: '', skipped: [] }] } });
+            }
+            if (path.endsWith('/tasks/t1') && request.method() === 'GET')
+                return route.fulfill({ json: detail() });
+            return route.fallback();
+        });
+        await page.getByText('SPA review').first().click();
+        const drawer = page.locator('.lh-drawer__panel');
+        await expect(drawer).toBeVisible({ timeout: 30_000 });
+        await page.locator('input.lh-drawer__file-input').last().setInputFiles({ name: 'pack.zip', mimeType: 'application/zip', buffer: Buffer.from('PK\x03\x04 fake') });
+        await expect(page.getByText('Из архива «pack.zip» добавлено файлов: 2')).toBeVisible();
+        await expect(drawer.getByText('Договор.docx')).toBeVisible();
+        await expect(drawer.locator('.lh-drawer__file-mark--xls')).toHaveText('XLSX');
+        expect(forms[0]).toContain('name="unpack"');
+    });
+
+    test('задача в «Утверждено» показана в карточке одобренной, а не на проверке', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        const hub = await openHub(page);
+        Object.assign(hub.tasks.find((row) => row.id === 't2')!, { status: 'partner', boardColumn: 'done', approval: false });
+        Object.assign(hub.tasks.find((row) => row.id === 't3')!, { approval: true });
+        await page.goto('/legal-hub?task=t2');
+        const drawer = page.locator('.lh-drawer__panel');
+        await expect(drawer.locator('.lh-drawer__status')).toHaveText(/Одобрено/, { timeout: 30_000 });
+        await expect(drawer.locator('.lh-drawer__stage li.is-on')).toHaveText(/Одобрено/);
+        await page.goto('/legal-hub?task=t3');
+        await expect(drawer.locator('.lh-drawer__status')).not.toHaveText(/Одобрено/, { timeout: 30_000 });
+        await expect(drawer.locator('.lh-drawer__stage li.is-on')).not.toHaveText(/Одобрено/);
+    });
+
+    test('комментарий появляется сразу, не дожидаясь ответа сервера', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        const hub = await openHub(page);
+        const comments: Array<Record<string, unknown>> = [];
+        let release: () => void = () => undefined;
+        const answered = new Promise<void>((resolve) => {
+            release = resolve;
+        });
+        await page.route('**/api/v1/legal-hub/tasks/t1**', async (route) => {
+            const request = route.request();
+            const path = new URL(request.url()).pathname;
+            const task = hub.tasks.find((row) => row.id === 't1')!;
+            const detail = () => ({ ...task, priority: 'normal', createdAt: NOW, updatedAt: NOW, comments, files: [], checks: [], history: [], actions: [] });
+            if (path.endsWith('/comments') && request.method() === 'POST') {
+                await answered;
+                const body = request.postDataJSON() as { text: string };
+                comments.push({ id: 'k1', author: 'Пётр Партнёров', authorUserId: ME, text: body.text, createdAt: NOW, files: [] });
+                return route.fulfill({ status: 201, json: { ...detail(), createdId: 'k1' } });
+            }
+            if (path.endsWith('/tasks/t1') && request.method() === 'GET')
+                return route.fulfill({ json: detail() });
+            return route.fallback();
+        });
+        await page.getByText('SPA review').first().click();
+        const drawer = page.locator('.lh-drawer__panel');
+        await drawer.getByRole('tab', { name: /Комментарии/ }).or(drawer.getByRole('button', { name: /Комментарии/ })).first().click();
+        const input = drawer.getByRole('textbox', { name: 'Написать комментарий' });
+        await input.fill('Проверю к вечеру');
+        await input.press('Enter');
+
+        const pending = drawer.locator('.lh-chat__msg.is-pending');
+        await expect(pending).toContainText('Проверю к вечеру', { timeout: 2_000 });
+        await expect(input).toHaveValue('');
+        release();
+        await expect(pending).toHaveCount(0);
+        await expect(drawer.locator('.lh-chat__msg')).toHaveCount(1);
+        await expect(drawer.locator('.lh-chat__msg')).toContainText('Проверю к вечеру');
+    });
+
     test('изменения коллег приходят по сокету: доска и открытая карточка обновляются без перезагрузки', async ({ page, loginAs }) => {
         const sockets: Array<(event: Record<string, unknown>) => void> = [];
         await loginAs('partner');

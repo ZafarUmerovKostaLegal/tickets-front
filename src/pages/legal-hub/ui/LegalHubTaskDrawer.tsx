@@ -15,7 +15,7 @@ import {
     patchLegalHubCheck,
     renameLegalHubCheck,
     patchLegalHubTask,
-    uploadLegalHubFiles,
+    uploadLegalHubFilesDetailed,
     type LegalHubTaskActivity,
     type TaskActionId,
 } from './legalHubTaskApi';
@@ -75,6 +75,11 @@ const REVIEW_STAGES: TranslationKey[] = [
     'legalHub.taskStagePartner',
     'legalHub.taskStageApproved',
 ];
+
+/** «Утверждено» is the board column `done`; the `approval` flag only says a partner must sign off. */
+export function isApprovedTask(task: { boardColumn?: string; done?: boolean }): boolean {
+    return task.boardColumn === 'done' || (!task.boardColumn && task.done === true);
+}
 
 function stageIndex(status: TaskStatusId): number {
     if (status === 'partner')
@@ -204,7 +209,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     const [important, setImportant] = useState(seed.important || task.important === true);
     const [reviewerId, setReviewerId] = useState<number | null>(task.reviewerId ?? null);
     const [reviewError, setReviewError] = useState('');
-    const [approved, setApproved] = useState((task as { approval?: boolean }).approval === true);
+    const [approved, setApproved] = useState(() => isApprovedTask(task as { boardColumn?: string; done?: boolean }));
     const [title, setTitle] = useState(task.title);
     const [titleDraft, setTitleDraft] = useState<string | null>(null);
     const [savedInstructions, setSavedInstructions] = useState(stored.instructions || seed.instructions);
@@ -350,7 +355,10 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     const progress = checks.length === 0 ? 0 : Math.round((done / checks.length) * 100);
     const priorities = TASK_PRIORITIES.map((id) => ({ id, label: t(PRIORITY_LABEL[id]) }));
 
+    const initialComments = useRef(Number.POSITIVE_INFINITY);
     const applyActivity = (activity: LegalHubTaskActivity) => {
+        if (initialComments.current === Number.POSITIVE_INFINITY)
+            initialComments.current = activity.comments.length;
         setFiles(activity.files);
         setChecks(activity.checks);
         setComments(activity.comments.map((comment) => ({ ...comment, mine: comment.authorUserId === userId })));
@@ -384,7 +392,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
             setReviewOn(fresh.reviewOn ?? '');
             setInternalOn(fresh.internalOn ?? '');
             setImportant(fresh.important === true);
-            setApproved(fresh.approval === true);
+            setApproved(isApprovedTask(fresh));
             setReviewerNow(fresh.reviewerId ?? null);
             setReviewerId(fresh.reviewerId ?? null);
             setAssignee({ id: fresh.assigneeId ?? null, name: fresh.assigneeName?.trim() ?? '', code: fresh.assigneeCode?.trim() ?? '' });
@@ -471,15 +479,31 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
             return;
         setCommentDraft('');
         setCommentFiles([]);
+        const now = new Date();
+        const pad = (part: number) => String(part).padStart(2, '0');
+        const draftId = `pending-${now.getTime()}`;
+        const me = staff.find((person) => person.id === userId);
+        setComments((current) => [...current, {
+            id: draftId,
+            author: me?.name ?? '',
+            authorUserId: userId ?? undefined,
+            text,
+            when: `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`,
+            time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+            mine: true,
+            pending: true,
+            files: pending.map((file, index) => ({ id: `${draftId}-${index}`, name: file.name })),
+        }]);
+        setTab('comments');
         void addLegalHubComment(task.id, text, pending).then((activity) => {
             if (activity == null) {
+                setComments((current) => current.filter((item) => item.id !== draftId));
                 setReviewError(t('legalHub.taskSaveError'));
                 setCommentDraft(text);
                 setCommentFiles(pending);
                 return;
             }
             applyActivity(activity);
-            setTab('comments');
         });
     };
 
@@ -501,7 +525,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                 <ul className="lh-drawer__files">
                     {taskFiles.map((file) => (
                         <li key={file.id}>
-                            <span className={`lh-drawer__file-mark lh-drawer__file-mark--${file.kind}`}>{file.kind === 'pdf' ? 'PDF' : 'DOC'}</span>
+                            <span className={`lh-drawer__file-mark lh-drawer__file-mark--${fileMarkKind(file.name)}`}>{fileMarkLabel(file.name)}</span>
                             <span className="lh-drawer__file-body">
                             <button
                                 type="button"
@@ -625,6 +649,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                         if (!next)
                             return;
                         setStatus(next.status);
+                        setApproved(isApprovedTask(next));
                         setReviewerNow(next.reviewerId ?? null);
                         onReviewed?.({
                             status: next.status,
@@ -1022,8 +1047,9 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                                     return (
                                         <article
                                             key={comment.id}
-                                            className={`lh-chat__msg${mine ? ' lh-chat__msg--mine' : ''}`}
-                                            style={{ animationDelay: `${Math.min(index, 8) * 60}ms` }}
+                                            className={`lh-chat__msg${mine ? ' lh-chat__msg--mine' : ''}${comment.pending ? ' is-pending' : ''}`}
+                                            style={index >= initialComments.current ? undefined : { animationDelay: `${Math.min(index, 8) * 60}ms` }}
+                                            aria-busy={comment.pending || undefined}
                                         >
                                             {mine ? null : (
                                                 <span className="lh-chat__avatar" style={{ background: color }} aria-hidden>
@@ -1171,13 +1197,23 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                         event.target.value = '';
                         if (picked.length === 0)
                             return;
-                        void uploadLegalHubFiles(task.id, picked, mode === 'item' && targetId ? { checkId: targetId } : undefined).then((activity) => {
+                        void uploadLegalHubFilesDetailed(task.id, picked, mode === 'item' && targetId ? { checkId: targetId } : undefined).then(({ activity, error, archives }) => {
                             if (activity == null) {
-                                setReviewError(t('legalHub.taskFileError'));
+                                const message = error || t('legalHub.taskFileError');
+                                setReviewError(message);
+                                showToast({ message, variant: 'error' });
                                 return;
                             }
                             setReviewError('');
                             applyActivity(activity);
+                            for (const archive of archives) {
+                                const lines = [archive.unpacked > 0
+                                    ? t('legalHub.archiveUnpacked').replace('{name}', archive.name).replace('{count}', String(archive.unpacked))
+                                    : t('legalHub.archiveKeptWhole').replace('{name}', archive.name).replace('{reason}', archive.keptWhole)];
+                                if (archive.skipped.length > 0)
+                                    lines.push(t('legalHub.archiveSkipped').replace('{list}', archive.skipped.join('; ')));
+                                showToast({ message: lines.join('\n'), variant: archive.unpacked > 0 && archive.skipped.length === 0 ? 'success' : 'error' });
+                            }
                             if (mode === 'task')
                                 setTab('files');
                         });
@@ -1197,6 +1233,29 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
             ) : null}
         </>
     );
+}
+
+function fileExtension(name: string): string {
+    const match = /\.([a-z0-9]{1,5})$/i.exec(name);
+    return match ? match[1]!.toLowerCase() : '';
+}
+
+function fileMarkKind(name: string): string {
+    const ext = fileExtension(name);
+    if (ext === 'pdf')
+        return 'pdf';
+    if (['zip', 'rar', '7z', 'gz', 'tar'].includes(ext))
+        return 'zip';
+    if (['xls', 'xlsx', 'csv'].includes(ext))
+        return 'xls';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'heic'].includes(ext))
+        return 'img';
+    return 'docx';
+}
+
+function fileMarkLabel(name: string): string {
+    const ext = fileExtension(name);
+    return ext ? ext.slice(0, 4).toUpperCase() : 'FILE';
 }
 
 function IconPencil() {

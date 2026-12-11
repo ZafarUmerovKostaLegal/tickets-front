@@ -37,6 +37,7 @@ import { Icon } from './icons';
 import { DocList, FileBar, MailStatus, PlaceList, recentToPlaces, Section, Suggestions, Toast, TreeDoc, type FileOptions } from './panels';
 import { Brand, SettingsSheet, SignInScreen } from './screens';
 import { MailViewer } from './MailViewer';
+import { HubPanel } from './HubPanel';
 
 const ASSET_BASE = import.meta.env.BASE_URL || '/';
 
@@ -159,6 +160,7 @@ export function App({ host }: { host: Office.HostType | null }) {
   const [results, setResults] = useState<DocRow[] | 'loading' | null>(null);
   const [recentDocs, setRecentDocs] = useState<DocRow[]>([]);
   const [dropKey, setDropKey] = useState<string | null>(null);
+  const [hubRefresh, setHubRefresh] = useState(0);
 
   const itemSeq = useRef(0);
   const autoFiled = useRef(new Set<string>());
@@ -787,6 +789,7 @@ export function App({ host }: { host: Office.HostType | null }) {
             void loadFavorites();
             setFolders({});
             setDocs({});
+            setHubRefresh((value) => value + 1);
             if (isOutlook)
               refreshItem();
           }}>
@@ -940,21 +943,23 @@ export function App({ host }: { host: Office.HostType | null }) {
           </div>
         ) : null}
 
-        {tab === 'hub' ? (
-          <div className="kf-panel" role="tabpanel" aria-label="Legal Hub">
-            <div className="kf-empty kf-empty--card kf-hub-empty">
-              <Icon name="matter" size={22} />
-              <strong>Legal Hub</strong>
-              <span>Здесь скоро появятся задачи и проекты Legal Hub.</span>
-            </div>
-          </div>
-        ) : null}
+        <HubPanel
+          active={tab === 'hub'}
+          item={item}
+          profile={profile}
+          clients={clients}
+          hubOrigin={HUB_ORIGIN}
+          suggestedMatterId={target?.matterId ?? suggestions[0]?.matterId ?? null}
+          refreshSignal={hubRefresh}
+          busy={busy}
+          run={run}
+        />
 
       </main>
 
       <Toast status={status} busy={busy} onClose={() => setStatus(null)} />
 
-      {item?.mode === 'read' ? (
+      {item?.mode === 'read' && tab !== 'hub' ? (
         <FileBar
           target={target}
           item={item}

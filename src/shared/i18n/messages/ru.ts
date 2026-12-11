@@ -317,6 +317,9 @@ export const ruMessages: Messages = {
         taskChecklist: 'Чеклист',
         taskChecklistProgress: '{done} из {total}',
         taskAssign: 'Назначить',
+        taskReviewerDefaultMe: 'Вы — по умолчанию',
+        layoutToRu: 'Перевести в русскую раскладку (ghbdtn → привет). Если выделить часть текста — только её',
+        layoutToEn: 'Перевести в английскую раскладку (руддщ → hello). Если выделить часть текста — только её',
         taskDateEmpty: 'Не задан',
         taskEstimateEmpty: 'Не задана',
         taskOverdueMark: 'просрочено',
@@ -356,6 +359,9 @@ export const ruMessages: Messages = {
         taskFileToday: 'Сегодня',
         taskSaveError: 'Не удалось сохранить задачу',
         taskFileError: 'Не удалось загрузить файл',
+        archiveUnpacked: 'Из архива «{name}» добавлено файлов: {count}',
+        archiveKeptWhole: 'Архив «{name}» добавлен целиком: {reason}',
+        archiveSkipped: 'Не добавлены: {list}',
         taskFileDownload: 'Скачать',
         taskFilePreviewLoading: 'Загрузка…',
         taskFilePreviewFail: 'Не удалось открыть файл',
@@ -1723,6 +1729,9 @@ export type Messages = {
         taskChecklist: string;
         taskChecklistProgress: string;
         taskAssign: string;
+        taskReviewerDefaultMe: string;
+        layoutToRu: string;
+        layoutToEn: string;
         taskDateEmpty: string;
         taskEstimateEmpty: string;
         taskOverdueMark: string;
@@ -1762,6 +1771,9 @@ export type Messages = {
         taskFileToday: string;
         taskSaveError: string;
         taskFileError: string;
+        archiveUnpacked: string;
+        archiveKeptWhole: string;
+        archiveSkipped: string;
         taskFileDownload: string;
         taskFilePreviewLoading: string;
         taskFilePreviewFail: string;

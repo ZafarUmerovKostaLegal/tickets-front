@@ -1,0 +1,44 @@
+.app-layout-swap {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: 1.35rem;
+    padding: 0 0.45rem;
+    border: 1px solid var(--app-border);
+    border-radius: 999px;
+    background: var(--app-surface);
+    color: var(--app-muted);
+    font: inherit;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    cursor: pointer;
+    transition: color 0.12s, border-color 0.12s, background-color 0.12s;
+}
+
+.app-layout-swap:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+.app-layout-swap:focus-visible {
+    outline: 2px solid var(--app-accent-focus, var(--app-accent));
+    outline-offset: 1px;
+}
+
+@media (hover: hover) {
+    .app-layout-swap:not(:disabled):hover {
+        border-color: var(--app-accent-border);
+        background: var(--app-accent-light-bg);
+        color: var(--app-accent);
+    }
+}
+
+@media (max-width: 768px) {
+    .app-layout-swap.app-layout-swap {
+        min-height: 0;
+        height: 1.75rem;
+        padding: 0 0.6rem;
+    }
+}

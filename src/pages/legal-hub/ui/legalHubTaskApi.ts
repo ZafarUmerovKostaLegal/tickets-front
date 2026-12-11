@@ -346,7 +346,26 @@ export async function addLegalHubComment(taskId: string, message: string, attach
     }
 }
 
-export async function uploadLegalHubFiles(taskId: string, files: File[], link?: { checkId?: string; commentId?: string }): Promise<LegalHubTaskActivity | null> {
+export type LegalHubArchiveResult = { name: string; unpacked: number; keptWhole: string; skipped: string[] };
+
+export type LegalHubUpload = { activity: LegalHubTaskActivity | null; error: string; archives: LegalHubArchiveResult[] };
+
+function readArchives(raw: unknown): LegalHubArchiveResult[] {
+    return Array.isArray(raw) ? raw.flatMap((item) => {
+        const row = item as { name?: unknown; unpacked?: unknown; keptWhole?: unknown; skipped?: unknown };
+        const name = text(row.name);
+        if (!name)
+            return [];
+        return [{
+            name,
+            unpacked: Number(row.unpacked) || 0,
+            keptWhole: text(row.keptWhole),
+            skipped: Array.isArray(row.skipped) ? row.skipped.filter((line): line is string => typeof line === 'string') : [],
+        }];
+    }) : [];
+}
+
+export async function uploadLegalHubFilesDetailed(taskId: string, files: File[], link?: { checkId?: string; commentId?: string }): Promise<LegalHubUpload> {
     const body = new FormData();
     for (const file of files)
         body.append('files', file);
@@ -354,18 +373,24 @@ export async function uploadLegalHubFiles(taskId: string, files: File[], link?: 
         body.append('check_id', link.checkId);
     if (link?.commentId)
         body.append('comment_id', link.commentId);
+    body.append('unpack', 'true');
     try {
         const response = await apiFetch(`/api/v1/legal-hub/tasks/${encodeURIComponent(taskId)}/files`, {
             method: 'POST',
             body,
         });
         if (!response.ok)
-            return null;
-        return readActivity(await response.json() as ApiDetail);
+            return { activity: null, error: await readErrorDetail(response), archives: [] };
+        const data = await response.json() as ApiDetail & { archives?: unknown };
+        return { activity: readActivity(data), error: '', archives: readArchives(data.archives) };
     }
     catch {
-        return null;
+        return { activity: null, error: '', archives: [] };
     }
+}
+
+export async function uploadLegalHubFiles(taskId: string, files: File[], link?: { checkId?: string; commentId?: string }): Promise<LegalHubTaskActivity | null> {
+    return (await uploadLegalHubFilesDetailed(taskId, files, link)).activity;
 }
 
 async function writeTask(taskId: string, path: string, method: string, payload?: unknown): Promise<LegalHubTaskActivity | null> {

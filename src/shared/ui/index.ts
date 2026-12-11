@@ -11,6 +11,7 @@ export { DatePicker, type DatePickerProps } from './DatePicker';
 export { SearchableSelect, type SearchableSelectRef } from './SearchableSelect';
 export { Pagination } from './Pagination';
 export { AppBackButton, type AppBackButtonProps } from './AppBackButton';
+export { LayoutSwapButton, type LayoutSwapButtonProps } from './LayoutSwapButton';
 export { AppHomeLogo, type AppHomeLogoProps } from './AppHomeLogo';
 export { BrandWordmark } from './BrandWordmark';
 export { AppPageSettings, type AppPageSettingsProps } from './AppPageSettings';

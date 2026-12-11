@@ -127,8 +127,11 @@ export function setUnauthorizedHandler(handler: (() => Promise<boolean>) | null)
   unauthorizedHandler = handler;
 }
 
-async function send(path: string, init?: RequestInit): Promise<Response> {
-  const root = baseUrl();
+function hubBase(): string {
+  return baseUrl().replace(/\/files$/, '/legal-hub');
+}
+
+async function send(path: string, init?: RequestInit, root = baseUrl()): Promise<Response> {
   if (!root)
     throw new Error('Укажите URL API файлового менеджера');
   const go = () => fetch(`${root}${path}`, {
@@ -142,8 +145,16 @@ async function send(path: string, init?: RequestInit): Promise<Response> {
   return response;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await send(path, init);
+export function hubSend(path: string, init?: RequestInit): Promise<Response> {
+  return send(path, init, hubBase());
+}
+
+export function hubRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  return request<T>(path, init, hubBase());
+}
+
+async function request<T>(path: string, init?: RequestInit, root?: string): Promise<T> {
+  const response = await send(path, init, root);
   if (!response.ok) {
     let detail = `HTTP ${response.status}`;
     try {

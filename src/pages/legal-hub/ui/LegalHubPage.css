@@ -9761,3 +9761,18 @@ body[data-theme='dark'] .lh-page {
 }
 
 body[data-theme='dark'] .lh-tasks__pill--done { color: #86efac; }
+
+.lh-chat__msg.is-pending .lh-chat__bubble { opacity: 0.6; }
+.lh-chat__msg.is-pending { animation-duration: 0.18s; }
+
+.lh-drawer__field > .lh-drawer__label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 1.35rem;
+}
+
+.lh-drawer__file-mark--zip { background: #b45309; }
+.lh-drawer__file-mark--xls { background: #15803d; }
+.lh-drawer__file-mark--img { background: #7c3aed; }
