@@ -54,6 +54,7 @@ import {
 } from './invoiceTimeReportModel';
 import { summarizeBilledOverrideLines } from '@pages/time-tracking/lib/invoicePageShared';
 import { rateMatchingShownHours } from './invoiceTimeReportRateFix';
+import { roundTimeReportHours2 } from './invoiceTimeReportModel';
 
 function timeReportDescriptionText(raw: string | null | undefined): string {
     const { notes } = parseTimeEntryDescription(raw);
@@ -145,8 +146,10 @@ function resolveDetailHourlyRate(opts: {
     const unit = Number(opts.unitAmount);
     if (Number.isFinite(unit) && unit > 0)
         return Math.round(unit * 100) / 100;
-    if (opts.hours > 0 && Number.isFinite(opts.amount) && opts.amount !== 0)
-        return Math.round((opts.amount / opts.hours) * 100) / 100;
+    // Сумма считается по часам, округлённым до 0.01 (как в отчёте) — делим на них же, иначе ставка «плывёт».
+    const shownHours = roundTimeReportHours2(opts.hours);
+    if (shownHours > 0 && Number.isFinite(opts.amount) && opts.amount !== 0)
+        return Math.round((opts.amount / shownHours) * 100) / 100;
     return 0;
 }
 

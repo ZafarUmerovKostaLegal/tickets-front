@@ -49,7 +49,7 @@ import '@fontsource/carlito/700.css';
 import '@pages/time-tracking/ui/TimePageShell.css';
 import './InvoicePreviewPage.css';
 import './InvoicePreviewToolbar.css';
-import { repairSavedTimeReportRates } from '../lib/invoiceTimeReportRateFix';
+import { findShownHoursRateMismatches, repairSavedTimeReportRates } from '../lib/invoiceTimeReportRateFix';
 
 type BarIconName = 'chevron' | 'sliders' | 'more' | 'edit' | 'check' | 'download';
 
@@ -590,7 +590,8 @@ export function InvoicePreviewPage() {
     const persistPreviewEdits = useCallback(async (opts?: { silent?: boolean }) => {
         if (!session || !coverModel || !docLoaded)
             return false;
-        const pack = timeReportPack ?? pendingDocOverridesRef.current?.timeReport ?? null;
+        const rawPack = timeReportPack ?? pendingDocOverridesRef.current?.timeReport ?? null;
+        const pack = rawPack ? repairSavedTimeReportRates(rawPack) : null;
         let included: Iterable<InvoicePreviewPageKey> | null = includedPageKeys;
         if (pack) {
             const trChunks = splitDetailRowsForPagedTimeReport(pack.detailSlots);
@@ -733,6 +734,26 @@ export function InvoicePreviewPage() {
         [displayModel],
     );
     const resolvedTimeReportPack = ensureMehnatSeparatedPack(timeReportPack ?? timeReportFallback);
+    const rateWarningShownRef = useRef('');
+    useEffect(() => {
+        if (!timeReportPack)
+            return;
+        const bad = findShownHoursRateMismatches(timeReportPack);
+        const signature = bad.map((r) => `${r.where}|${r.date}|${r.initials}|${r.hours}|${r.rate}|${r.amount}`).join(';');
+        if (!signature || signature === rateWarningShownRef.current)
+            return;
+        rateWarningShownRef.current = signature;
+        const money = (n: number) => n.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const lines = bad.slice(0, 5).map((r) => (
+            `${r.where === 'summary' ? 'Summary' : r.date} ${r.initials}: ${money(r.hours)} ч × ${money(r.rate)} = ${money(r.expected)}, а в отчёте ${money(r.amount)}`
+        ));
+        if (bad.length > 5)
+            lines.push(`…и ещё ${bad.length - 5}`);
+        pushToast({
+            variant: 'warning',
+            message: ['В отчёте по времени часы × ставка не равны сумме:', ...lines, 'Проверьте ставки перед отправкой клиенту.'].join('\n'),
+        });
+    }, [timeReportPack, pushToast]);
     const reportBill = useMemo(
         () => (timeReportPack ? billedAmountsFromTimeReport(resolvedTimeReportPack) : null),
         [timeReportPack, resolvedTimeReportPack],

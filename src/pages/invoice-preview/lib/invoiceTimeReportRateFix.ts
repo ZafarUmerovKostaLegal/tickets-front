@@ -28,11 +28,15 @@ export function rateMatchingShownHours(d: RateFixDetail): number {
     if (d.rowKind !== 'time' || !(d.hoursNum > 0) || !(d.amtNum > 0))
         return d.rateNum;
     const shown = roundTimeReportHours2(d.hoursNum);
-    if (!(shown > 0) || reproducesAmount(d.rateNum, shown, d.amtNum))
+    if (!(shown > 0))
         return d.rateNum;
+    // Ставка из карточки — первой: на коротких записях сумму воспроизводят несколько ставок
+    // (0,05 ч: 95,50 и 95,60 дают 4,78), правильная из них — карточная.
     const card = d.cardRate != null && d.cardRate > 0 ? round2(d.cardRate) : 0;
     if (reproducesAmount(card, shown, d.amtNum))
         return card;
+    if (reproducesAmount(d.rateNum, shown, d.amtNum))
+        return d.rateNum;
     const derivedFromRawHours = d.rateNum > 0 && Math.abs(d.rateNum - round2(d.amtNum / d.hoursNum)) <= 0.011;
     if (derivedFromRawHours) {
         const byShown = round2(d.amtNum / shown);
@@ -44,11 +48,6 @@ export function rateMatchingShownHours(d: RateFixDetail): number {
 
 const isBlankCell = (s: string) => !String(s ?? '').trim() || String(s).trim() === '—';
 
-/**
- * Для сохранённой копии отчёта (там только текст ячеек): ставка, у которой «часы × ставка ≠ сумма»,
- * но «сумма / ставка» округляется до показанных часов (то есть ставку делили на неокруглённые часы),
- * заменяется на «сумма / показанные часы». Возвращает null, если менять нечего.
- */
 function repairedRateText(hours: string, rateText: string, amountText: string, currency: string): string | null {
     const shown = parseTimeReportHoursDisplay(hours);
     const rate = parseTimeReportAmountDisplay(rateText);
@@ -63,7 +62,7 @@ function repairedRateText(hours: string, rateText: string, amountText: string, c
     return formatTimeReportAmount(fixed, currency);
 }
 
-/** Чинит ставки в сохранённой копии отчёта; Summary of services собирает по одной строке на человека и ставку. Суммы и часы не меняются. */
+
 export function repairSavedTimeReportRates(pack: InvoiceTimeReportPack): InvoiceTimeReportPack {
     const currency = pack.currency;
     let changed = false;
@@ -74,12 +73,44 @@ export function repairSavedTimeReportRates(pack: InvoiceTimeReportPack): Invoice
         changed = true;
         return { ...row, hourlyRate: next };
     });
+    // Карточек в сохранённой копии нет. На коротких записях «кривую» ставку не отличить по сумме
+    // (0,05 ч × 95,60 = 4,78 = 0,05 ч × 95,50). Берём основную ставку человека (по часам), если она
+    // тоже даёт сумму этой строки.
+    const mainRate = new Map<string, number>();
+    {
+        const hoursByRate = new Map<string, Map<number, number>>();
+        for (const row of detailSlots) {
+            const who = row.initials.trim().toUpperCase();
+            const rate = round2(parseTimeReportAmountDisplay(row.hourlyRate));
+            const hours = parseTimeReportHoursDisplay(row.hours);
+            if (!who || isBlankCell(who) || !(rate > 0) || !(hours > 0))
+                continue;
+            const m = hoursByRate.get(who) ?? new Map<number, number>();
+            m.set(rate, (m.get(rate) ?? 0) + hours);
+            hoursByRate.set(who, m);
+        }
+        for (const [who, m] of hoursByRate)
+            mainRate.set(who, [...m.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0]);
+    }
+    const toMainRate = <R extends { initials: string; hours: string; hourlyRate: string }>(row: R, amountText: string): R => {
+        const main = mainRate.get(row.initials.trim().toUpperCase());
+        const rate = round2(parseTimeReportAmountDisplay(row.hourlyRate));
+        const hours = parseTimeReportHoursDisplay(row.hours);
+        const amount = parseTimeReportAmountDisplay(amountText);
+        if (main == null || main === rate || !(hours > 0) || !(amount > 0)
+            || !reproducesAmount(rate, hours, amount) || !reproducesAmount(main, hours, amount))
+            return row;
+        changed = true;
+        return { ...row, hourlyRate: formatTimeReportAmount(main, currency) };
+    };
+    for (let i = 0; i < detailSlots.length; i++)
+        detailSlots[i] = toMainRate(detailSlots[i]!, detailSlots[i]!.amount);
     const repairedSummary = (pack.summarySlots ?? []).map((row) => {
         const next = repairedRateText(row.hours, row.hourlyRate, row.totalPrice, currency);
         if (next == null)
-            return row;
+            return toMainRate(row, row.totalPrice);
         changed = true;
-        return { ...row, hourlyRate: next };
+        return toMainRate({ ...row, hourlyRate: next }, row.totalPrice);
     });
     if (!changed)
         return pack;
@@ -108,4 +139,39 @@ export function repairSavedTimeReportRates(pack: InvoiceTimeReportPack): Invoice
             prev.row.title = row.title;
     }
     return { ...pack, detailSlots, summarySlots: orderTimeReportSummarySlots(merged) };
+}
+
+export type ShownHoursRateMismatch = {
+    where: 'detail' | 'summary';
+    date: string;
+    initials: string;
+    hours: number;
+    rate: number;
+    amount: number;
+    expected: number;
+};
+
+/**
+ * Строгая проверка отчёта: показанные часы × ставка = сумма (до копейки в строках, до 1 единицы валюты
+ * в Summary, где складываются уже округлённые суммы строк). Старая проверка перед отправкой допускает 0,5%
+ * от ставки и пропускает ставки, посчитанные на неокруглённых часах.
+ */
+export function findShownHoursRateMismatches(pack: Pick<InvoiceTimeReportPack, 'detailSlots' | 'summarySlots'>): ShownHoursRateMismatch[] {
+    const out: ShownHoursRateMismatch[] = [];
+    const check = (where: ShownHoursRateMismatch['where'], date: string, initials: string, hoursText: string, rateText: string, amountText: string) => {
+        const hours = parseTimeReportHoursDisplay(hoursText);
+        const rate = parseTimeReportAmountDisplay(rateText);
+        const amount = parseTimeReportAmountDisplay(amountText);
+        if (!(hours > 0) || !(rate > 0) || !(amount > 0))
+            return;
+        const expected = round2(hours * rate);
+        const tolerance = where === 'detail' ? 0.011 : 1;
+        if (Math.abs(expected - round2(amount)) > tolerance)
+            out.push({ where, date, initials, hours, rate, amount, expected });
+    };
+    for (const r of pack.detailSlots ?? [])
+        check('detail', r.date, r.initials, r.hours, r.hourlyRate, r.amount);
+    for (const r of pack.summarySlots ?? [])
+        check('summary', '', r.initials, r.hours, r.hourlyRate, r.totalPrice);
+    return out;
 }

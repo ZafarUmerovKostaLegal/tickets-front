@@ -364,6 +364,7 @@ export async function buildExistingInvoicePdfFile(invoiceId: string, opts?: { ve
   const { buildInvoicePreviewExportBasename } = await import('@pages/invoice-preview/lib/invoicePreviewDownload');
   const fresh = await getInvoice(id, false);
   const { applyCoverDocumentOverrides, parseInvoiceDocumentOverrides, scrubStaleBillingPeriodDocumentOverrides } = await import('@pages/invoice-preview/lib/invoiceDocumentOverrides');
+  const { repairSavedTimeReportRates } = await import('@pages/invoice-preview/lib/invoiceTimeReportRateFix');
   const client = await getTimeManagerClient(fresh.clientId);
   const clientLabel = (client.name || fresh.clientId).trim();
   const meta = await invoicePreviewMetaForExisting(fresh, clientLabel);
@@ -392,7 +393,7 @@ export async function buildExistingInvoicePdfFile(invoiceId: string, opts?: { ve
     contactName: client.contact_name ?? null,
     totalAmount: displayMoney.totalAmount,
     currency: fresh.currency,
-  }), doc?.cover);
+  }), doc?.cover, { trusted: doc?.manual === true });
   if (doc?.legal?.invoiceNumber?.trim())
     meta.invoiceNumber = doc.legal.invoiceNumber.trim();
   const savedLegal = { ...(doc?.legal ?? {}) };
@@ -421,7 +422,7 @@ export async function buildExistingInvoicePdfFile(invoiceId: string, opts?: { ve
   const blob = await buildInvoicePreviewPdfBlob({
     model,
     session,
-    timeReportPack: doc?.timeReport ?? undefined,
+    timeReportPack: doc?.timeReport ? repairSavedTimeReportRates(doc.timeReport) : undefined,
     legalOverrides,
     combinedReport: doc?.combinedReport,
     selectedPageNumbers: pageNumbersForIncludedKeys(doc?.includedPageKeys, trChunks),

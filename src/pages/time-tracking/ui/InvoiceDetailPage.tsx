@@ -454,6 +454,7 @@ export function InvoiceDetailPage() {
     try {
       const fresh = inv.documentOverrides != null ? inv : await getInvoice(inv.id, false);
       const { applyCoverDocumentOverrides, parseInvoiceDocumentOverrides, scrubStaleBillingPeriodDocumentOverrides } = await import('@pages/invoice-preview/lib/invoiceDocumentOverrides');
+      const { repairSavedTimeReportRates } = await import('@pages/invoice-preview/lib/invoiceTimeReportRateFix');
       const clientLabel = (clientNameById.get(fresh.clientId) ?? fresh.clientId).trim();
       const meta = await invoicePreviewMetaForExisting(fresh, clientLabel);
       const periodIso = meta.billingPeriodTo || meta.billingPeriodFrom || null;
@@ -485,7 +486,7 @@ export function InvoiceDetailPage() {
         contactName: client.contact_name ?? null,
         totalAmount: displayTotal,
         currency: fresh.currency,
-      }), doc?.cover);
+      }), doc?.cover, { trusted: doc?.manual === true });
       if (doc?.legal?.invoiceNumber?.trim())
         meta.invoiceNumber = doc.legal.invoiceNumber.trim();
       const previewSession = {
@@ -507,7 +508,7 @@ export function InvoiceDetailPage() {
       const blob = await buildInvoicePreviewPdfBlob({
         model,
         session: previewSession,
-        timeReportPack: doc?.timeReport ?? undefined,
+        timeReportPack: doc?.timeReport ? repairSavedTimeReportRates(doc.timeReport) : undefined,
         legalOverrides: doc?.legal ?? undefined,
         combinedReport: doc?.combinedReport,
         selectedPageNumbers: pageNumbersForIncludedKeys(doc?.includedPageKeys, trChunks),
@@ -532,6 +533,7 @@ export function InvoiceDetailPage() {
     try {
       const fresh = inv.documentOverrides != null ? inv : await getInvoice(inv.id, false);
       const { applyCoverDocumentOverrides, parseInvoiceDocumentOverrides, scrubStaleBillingPeriodDocumentOverrides } = await import('@pages/invoice-preview/lib/invoiceDocumentOverrides');
+      const { repairSavedTimeReportRates } = await import('@pages/invoice-preview/lib/invoiceTimeReportRateFix');
       const clientLabel = (clientNameById.get(fresh.clientId) ?? fresh.clientId).trim();
       const meta = await invoicePreviewMetaForExisting(fresh, clientLabel);
       const periodIso = meta.billingPeriodTo || meta.billingPeriodFrom || null;
@@ -563,7 +565,7 @@ export function InvoiceDetailPage() {
         contactName: client.contact_name ?? null,
         totalAmount: displayTotal,
         currency: fresh.currency,
-      }), doc?.cover);
+      }), doc?.cover, { trusted: doc?.manual === true });
       if (doc?.legal?.invoiceNumber?.trim())
         meta.invoiceNumber = doc.legal.invoiceNumber.trim();
       const previewSession = {
@@ -585,7 +587,7 @@ export function InvoiceDetailPage() {
       const blob = await buildInvoicePreviewDocxBlob({
         model,
         session: previewSession,
-        timeReportPack: doc?.timeReport ?? undefined,
+        timeReportPack: doc?.timeReport ? repairSavedTimeReportRates(doc.timeReport) : undefined,
         legalOverrides: doc?.legal ?? undefined,
         combinedReport: doc?.combinedReport,
         selectedPageNumbers: pageNumbersForIncludedKeys(doc?.includedPageKeys, trChunks),
