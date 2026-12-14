@@ -6,7 +6,7 @@ export type ExpenseGroup = 'clients' | 'projects' | 'categories' | 'team';
 export type GroupByV2 = TimeGroup | ExpenseGroup;
 export type PeriodGranularity = 'week' | 'month' | 'quarter' | 'year' | 'all';
 
-export type ReportsSection = 'build' | 'weekly' | 'monthly' | 'partner-confirmed' | 'monthly-archive' | 'for-review';
+export type ReportsSection = 'build' | 'weekly' | 'monthly' | 'partner-confirmed' | 'monthly-archive' | 'for-review' | 'partner-report';
 
 export type PartnerConfirmedSubview = 'list' | 'archive';
 
@@ -111,7 +111,8 @@ export function isReportsSection(x: unknown): x is ReportsSection {
         || x === 'monthly'
         || x === 'partner-confirmed'
         || x === 'monthly-archive'
-        || x === 'for-review';
+        || x === 'for-review'
+        || x === 'partner-report';
 }
 
 export function coerceGroupByForType(rt: ReportTypeV2, gb: unknown): GroupByV2 {

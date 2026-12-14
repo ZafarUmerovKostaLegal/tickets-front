@@ -868,6 +868,7 @@ export const timeTrackingPageExtraMessages = {
             partnerConfirmed: 'Подтверждённые партнёром',
             monthlyArchive: 'Архив по месяцам',
             forReview: 'Сформированные для проверки',
+            partnerReport: 'Отчёт для партнёров',
         },
         partnerScope: {
             aria: 'Область отчётов',

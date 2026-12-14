@@ -870,6 +870,7 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
             partnerConfirmed: 'Partner confirmed',
             monthlyArchive: 'Monthly archive',
             forReview: 'Generated for review',
+            partnerReport: 'Report for partners',
         },
         partnerScope: {
             aria: 'Report scope',

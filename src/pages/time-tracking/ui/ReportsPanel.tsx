@@ -10,6 +10,8 @@ import { budgetReportHoursMetrics, budgetReportMoneyMetrics } from '@entities/ti
 import { ReportsSkeleton } from './ReportsSkeleton';
 import { ConfirmedPartnerReportsPanel } from './ConfirmedPartnerReportsPanel';
 import { ForReviewReportsPanel } from './ForReviewReportsPanel';
+import { PartnerReportPanel } from './PartnerReportPanel';
+import { hasPartnerAccess } from '@shared/lib/orgRoles';
 import { DatePicker } from '@shared/ui/DatePicker';
 import { AttentionBanner, useAppDialog } from '@shared/ui';
 import { useI18n, ttReportGroupLabel, ttReportPeriodLabel, ttReportTypeLabel } from '@shared/i18n';
@@ -140,6 +142,8 @@ export function ReportsPanel() {
   const reportsDateRangeId = useId();
   const { user } = useCurrentUser();
   const invoiceAccess = canManageInvoices(user);
+  /** «Отчёт для партнёров» видят только главный администратор и партнёры. */
+  const partnerReportAccess = hasPartnerAccess(user?.role, user?.position);
   const { showAlert, showConfirm } = useAppDialog();
   const { badge: forReviewBadge, count: forReviewCount } = usePartnerForReviewBadge(Boolean(user));
   const savedPrefs = useMemo(() => readReportsPrefsFromStorage(), []);
@@ -179,6 +183,10 @@ export function ReportsPanel() {
     next.delete('partnerView');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
+  useEffect(() => {
+    if (reportsSection === 'partner-report' && user && !partnerReportAccess)
+      setReportsSection('build');
+  }, [reportsSection, user, partnerReportAccess]);
   const partnerScopeSectionActive = reportsSection === 'weekly' || reportsSection === 'monthly';
   const partnerConfirmedOnlyFilter = partnerScopeSectionActive && partnerReportScope === 'confirmed';
   const [onlyMyProjects, setOnlyMyProjects] = useState(() => savedPrefs?.onlyMyProjects === true);
@@ -1200,6 +1208,9 @@ export function ReportsPanel() {
             {forReviewBadge ? (<span className="tt-reports__type-tab-badge" aria-hidden>{forReviewBadge}</span>) : null}
           </span>
         </button>
+        {partnerReportAccess ? (<button type="button" role="tab" aria-selected={reportsSection === 'partner-report'} className={`tt-reports__type-tab${reportsSection === 'partner-report' ? ' tt-reports__type-tab--active' : ''}`} onClick={() => selectReportsSection('partner-report')}>
+          {t('timeTrackingPage.reports.section.partnerReport')}
+        </button>) : null}
       </nav>
     </div>);
   const forReviewAttention = forReviewCount > 0 && reportsSection !== 'for-review' ? (
@@ -1210,6 +1221,12 @@ export function ReportsPanel() {
       onAction={() => selectReportsSection('for-review')}
     />
   ) : null;
+  if (reportsSection === 'partner-report') {
+    return (<div className="tt-reports tt-reports--fluid">
+        {reportsSectionSwitcher}
+        {partnerReportAccess ? <PartnerReportPanel /> : null}
+      </div>);
+  }
   if (reportsSection === 'for-review') {
     return (<div className="tt-reports tt-reports--fluid">
         {reportsSectionSwitcher}
