@@ -49,6 +49,7 @@ import '@fontsource/carlito/700.css';
 import '@pages/time-tracking/ui/TimePageShell.css';
 import './InvoicePreviewPage.css';
 import './InvoicePreviewToolbar.css';
+import { repairSavedTimeReportRates } from '../lib/invoiceTimeReportRateFix';
 
 type BarIconName = 'chevron' | 'sliders' | 'more' | 'edit' | 'check' | 'download';
 
@@ -1079,7 +1080,7 @@ export function InvoicePreviewPage() {
         const edited = packEditedRef.current ? timeReportPackRef.current : null;
         const savedPack = edited ?? pendingDocOverridesRef.current?.timeReport;
         if (savedPack && timeReportPackHasContent(savedPack) && (edited != null || pendingDocOverridesRef.current?.manual === true)) {
-            setTimeReportPack(ensureMehnatSeparatedPack(savedPack));
+            setTimeReportPack(ensureMehnatSeparatedPack(repairSavedTimeReportRates(savedPack)));
             if (session.mode !== 'existing')
                 return;
             let stop = false;
