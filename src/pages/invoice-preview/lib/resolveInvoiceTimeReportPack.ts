@@ -53,6 +53,7 @@ import {
     type InvoiceTimeReportSummaryRow,
 } from './invoiceTimeReportModel';
 import { summarizeBilledOverrideLines } from '@pages/time-tracking/lib/invoicePageShared';
+import { rateMatchingShownHours } from './invoiceTimeReportRateFix';
 
 function timeReportDescriptionText(raw: string | null | undefined): string {
     const { notes } = parseTimeEntryDescription(raw);
@@ -286,6 +287,17 @@ type BuildingDetail = InvoiceTimeReportDetailRow & {
     cardRate?: number;
     cardFrom?: string;
 };
+
+/** Ставка в строке должна давать сумму на показанных часах; иначе — ставка из карточки (см. rateMatchingShownHours). */
+function alignRatesWithShownHours(details: BuildingDetail[], currency: string): void {
+    for (const detail of details) {
+        const rate = rateMatchingShownHours(detail);
+        if (rate === detail.rateNum)
+            continue;
+        detail.rateNum = rate;
+        detail.hourlyRate = formatDetailHourlyRate(rate, currency);
+    }
+}
 
 function applyCardRatesWhereAmountMissing(details: BuildingDetail[], currency: string): void {
     for (const detail of details) {
@@ -717,6 +729,7 @@ export async function resolveInvoiceTimeReportPack(
 
             await stampOfficialBillableRates(details, pid, currency);
             applyCardRatesWhereAmountMissing(details, currency);
+            alignRatesWithShownHours(details, currency);
             return overlayExpenseAmountsFromRegistry(
                 packFromDetails(details, users, currency, initialsByAuthId),
                 pid,
@@ -951,6 +964,7 @@ export async function resolveInvoiceTimeReportPack(
 
         await stampOfficialBillableRates(details, inv.projectId ?? '', currency);
         applyCardRatesWhereAmountMissing(details, currency);
+        alignRatesWithShownHours(details, currency);
         return overlayExpenseAmountsFromRegistry(
             packFromDetails(details, users, currency, initialsByAuthId),
             inv.projectId,
