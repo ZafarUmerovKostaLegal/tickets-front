@@ -882,6 +882,11 @@ export const timeTrackingPageExtraMessages = {
             comments: 'Комментарии',
             empty: 'Нет записей',
             emptyFiltered: 'Нет записей по фильтрам',
+            month: {
+                prev: 'Предыдущий месяц',
+                next: 'Следующий месяц',
+                current: 'Текущий месяц',
+            },
             filters: {
                 section: 'Раздел отчёта',
                 allSections: 'Все разделы',

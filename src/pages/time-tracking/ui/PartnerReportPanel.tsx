@@ -7,10 +7,14 @@ import {
   EMPTY_PARTNER_REPORT_FILTERS,
   PARTNER_REPORT_GROUPS,
   filterPartnerReportRows,
+  formatPartnerReportMonth,
   groupPartnerReportRows,
   isPartnerReportFiltered,
   partnerReportChoices,
+  partnerReportMonthOf,
+  partnerReportRowsForMonth,
   partnerReportTotals,
+  shiftPartnerReportMonth,
   type PartnerReportChoiceKey,
   type PartnerReportFilters,
   type PartnerReportRow,
@@ -33,16 +37,26 @@ const COLUMNS: readonly PartnerReportColumn[] = [
 ];
 
 const T = 'timeTrackingPage.reports.partnerReportTable';
+
+const IcoChevLeft = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+  <path d="M15 18l-6-6 6-6" />
+</svg>);
+const IcoChevRight = () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+  <path d="M9 18l6-6-6-6" />
+</svg>);
 type ChoiceItem = { value: string; label: string };
 
-/** «Отчёт для партнёров»: раздел для главного администратора и партнёров. Данных пока нет — строки придут из API. */
+/** «Отчёт для партнёров»: раздел для главного администратора и партнёров. Отчёт помесячный; данных пока нет — строки придут из API. */
 export function PartnerReportPanel({ rows = [] }: { rows?: readonly PartnerReportRow[] }) {
   const { t, locale } = useI18n();
   const tag = localeTag(locale);
+  const currentMonth = partnerReportMonthOf(new Date());
+  const [month, setMonth] = useState(currentMonth);
   const [filters, setFilters] = useState<PartnerReportFilters>(EMPTY_PARTNER_REPORT_FILTERS);
   const set = <K extends keyof PartnerReportFilters>(k: K, v: PartnerReportFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
 
-  const filtered = useMemo(() => filterPartnerReportRows(rows, filters), [rows, filters]);
+  const monthRows = useMemo(() => partnerReportRowsForMonth(rows, month), [rows, month]);
+  const filtered = useMemo(() => filterPartnerReportRows(monthRows, filters), [monthRows, filters]);
   const byGroup = useMemo(() => groupPartnerReportRows(filtered), [filtered]);
   const filteredActive = isPartnerReportFiltered(filters);
   const visibleGroups = filters.group ? [filters.group] : PARTNER_REPORT_GROUPS;
@@ -55,7 +69,7 @@ export function PartnerReportPanel({ rows = [] }: { rows?: readonly PartnerRepor
 
   const choiceItems = (key: PartnerReportChoiceKey): ChoiceItem[] => {
     const all = t(`${T}.filters.all`);
-    return [{ value: '', label: all }, ...partnerReportChoices(rows, key, tag).map((v) => ({ value: v, label: v }))];
+    return [{ value: '', label: all }, ...partnerReportChoices(monthRows, key, tag).map((v) => ({ value: v, label: v }))];
   };
   const choiceFilter = (key: PartnerReportChoiceKey) => (<div className="tt-partner-confirmed__filter-group tt-partner-report__filter-choice">
     <label className="tt-partner-confirmed__filter-label" htmlFor={`tt-partner-report-${key}`}>{t(`${T}.${key}`)}</label>
@@ -63,6 +77,23 @@ export function PartnerReportPanel({ rows = [] }: { rows?: readonly PartnerRepor
   </div>);
 
   return (<section className="tt-partner-report" aria-label={t('timeTrackingPage.reports.section.partnerReport')}>
+    <div className="tt-reports__header tt-partner-report__month">
+      <div className="tt-reports__header-left">
+        <button type="button" className="tt-reports__nav-btn" onClick={() => setMonth((m) => shiftPartnerReportMonth(m, -1))} aria-label={t(`${T}.month.prev`)}>
+          <IcoChevLeft />
+        </button>
+        <h2 className="tt-reports__period-title" aria-live="polite">{formatPartnerReportMonth(month, tag)}</h2>
+        <button type="button" className="tt-reports__nav-btn" onClick={() => setMonth((m) => shiftPartnerReportMonth(m, 1))} aria-label={t(`${T}.month.next`)}>
+          <IcoChevRight />
+        </button>
+      </div>
+      {month !== currentMonth ? (<div className="tt-reports__header-right">
+        <button type="button" className="tt-reports__btn tt-reports__btn--outline" onClick={() => setMonth(currentMonth)}>
+          {t(`${T}.month.current`)}
+        </button>
+      </div>) : null}
+    </div>
+
     <div className="tt-reports__type-block tt-partner-report__groups-filter" role="group" aria-label={t(`${T}.filters.section`)}>
       <div className="tt-reports__type-nav">
         {(['', ...PARTNER_REPORT_GROUPS] as const).map((g) => (<button key={g || 'all'} type="button" className={`tt-reports__type-tab${filters.group === g ? ' tt-reports__type-tab--active' : ''}`} aria-pressed={filters.group === g} onClick={() => set('group', g)}>
@@ -97,7 +128,7 @@ export function PartnerReportPanel({ rows = [] }: { rows?: readonly PartnerRepor
     <div className="tt-partner-confirmed__toolbar">
       <input type="search" className="tt-reports__table-search-input tt-partner-confirmed__search" value={filters.query} onChange={(e) => set('query', e.target.value)} placeholder={t(`${T}.filters.searchPlaceholder`)} aria-label={t(`${T}.filters.searchPlaceholder`)} spellCheck={false} autoComplete="off" />
       <span className="tt-partner-confirmed__count" role="status">
-        {t(`${T}.filters.count`).replace('{shown}', String(filtered.length)).replace('{total}', String(rows.length))}
+        {t(`${T}.filters.count`).replace('{shown}', String(filtered.length)).replace('{total}', String(monthRows.length))}
       </span>
       {filteredActive ? (<button type="button" className="tt-reports__btn tt-reports__btn--outline" onClick={() => setFilters(EMPTY_PARTNER_REPORT_FILTERS)}>
         {t(`${T}.filters.reset`)}

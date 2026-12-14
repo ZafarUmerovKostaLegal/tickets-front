@@ -5,6 +5,8 @@ export type PartnerReportGroup = (typeof PARTNER_REPORT_GROUPS)[number];
 
 export type PartnerReportRow = {
     id: string;
+    /** Отчётный месяц, YYYY-MM: отчёт обновляется каждый месяц. */
+    month: string;
     group: PartnerReportGroup;
     companyName: string;
     currency: string;
@@ -125,4 +127,26 @@ export function partnerReportTotals(rows: readonly PartnerReportRow[]): PartnerR
     return [...sums.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([currency, amount]) => ({ currency, amount: Math.round(amount * 100) / 100 }));
+}
+
+/** YYYY-MM для даты (по местному времени). */
+export function partnerReportMonthOf(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** Сдвиг месяца YYYY-MM на delta месяцев. */
+export function shiftPartnerReportMonth(ym: string, delta: number): string {
+    const [y, m] = ym.split('-').map(Number);
+    return partnerReportMonthOf(new Date(y, m - 1 + delta, 1));
+}
+
+/** «Декабрь 2026» / «December 2026». */
+export function formatPartnerReportMonth(ym: string, locale?: string): string {
+    const [y, m] = ym.split('-').map(Number);
+    const s = new Date(y, m - 1, 1).toLocaleDateString(locale, { month: 'long', year: 'numeric' }).replace(/\s*г\.?$/, '');
+    return s.charAt(0).toLocaleUpperCase(locale) + s.slice(1);
+}
+
+export function partnerReportRowsForMonth(rows: readonly PartnerReportRow[], ym: string): PartnerReportRow[] {
+    return rows.filter((r) => r.month === ym);
 }

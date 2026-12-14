@@ -884,6 +884,11 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
             comments: 'Comments',
             empty: 'No entries',
             emptyFiltered: 'No entries match the filters',
+            month: {
+                prev: 'Previous month',
+                next: 'Next month',
+                current: 'Current month',
+            },
             filters: {
                 section: 'Report section',
                 allSections: 'All sections',

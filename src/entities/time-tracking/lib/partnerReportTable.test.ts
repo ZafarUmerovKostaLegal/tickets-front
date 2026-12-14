@@ -4,14 +4,18 @@ import {
     filterPartnerReportRows,
     groupPartnerReportRows,
     isPartnerReportFiltered,
+    formatPartnerReportMonth,
     partnerReportChoices,
+    partnerReportMonthOf,
+    partnerReportRowsForMonth,
     partnerReportTotals,
+    shiftPartnerReportMonth,
     type PartnerReportRow,
 } from './partnerReportTable';
 
 function row(p: Partial<PartnerReportRow> & { id: string }): PartnerReportRow {
     return {
-        group: 'rfpSent', companyName: '', currency: '', amount: null, paymentType: '',
+        month: '2026-11', group: 'rfpSent', companyName: '', currency: '', amount: null, paymentType: '',
         briefDescription: '', responsible: '', submissionDate: '', comments: '', ...p,
     };
 }
@@ -72,5 +76,23 @@ describe('partnerReportTotals', () => {
             { currency: 'USD', amount: 1000.3 },
         ]);
         expect(partnerReportTotals([])).toEqual([]);
+    });
+});
+
+describe('месяцы', () => {
+    it('ключ месяца и сдвиг через границу года', () => {
+        expect(partnerReportMonthOf(new Date(2026, 0, 31))).toBe('2026-01');
+        expect(shiftPartnerReportMonth('2026-01', -1)).toBe('2025-12');
+        expect(shiftPartnerReportMonth('2026-12', 1)).toBe('2027-01');
+        expect(shiftPartnerReportMonth('2026-11', 0)).toBe('2026-11');
+    });
+    it('название месяца с заглавной буквы, без «г.»', () => {
+        expect(formatPartnerReportMonth('2026-12', 'ru-RU')).toBe('Декабрь 2026');
+        expect(formatPartnerReportMonth('2026-12', 'en-US')).toBe('December 2026');
+    });
+    it('строки только выбранного месяца', () => {
+        const all = [...rows, row({ id: 'z', month: '2026-12' })];
+        expect(partnerReportRowsForMonth(all, '2026-12').map((r) => r.id)).toEqual(['z']);
+        expect(partnerReportRowsForMonth(all, '2026-11')).toHaveLength(3);
     });
 });
