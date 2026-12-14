@@ -3580,3 +3580,25 @@ body[data-theme='dark'] .tt-partner-confirmed__table--for-review tbody tr:hover 
     text-decoration: underline;
   }
 }
+
+/* «Отчёт для партнёров» */
+.tt-partner-report .rp-table .tt-partner-report__group-row th {
+  padding: 0.55rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--app-accent, #4f46e5);
+  background: color-mix(in srgb, var(--app-accent, #4f46e5) 7%, var(--app-surface, #fff));
+  border-top: 1px solid var(--app-border, #e5e7eb);
+}
+.tt-partner-report .rp-table td.tt-partner-report__empty {
+  padding: 0.75rem 0.85rem;
+  color: var(--app-muted, #94a3b8);
+  font-size: 0.8125rem;
+}
+.tt-partner-report .rp-table tbody tr:hover td.tt-partner-report__empty {
+  background: transparent;
+}
+/* у .rp-table у последней строки tbody нет границы — между разделами она нужна */
+.tt-partner-report .rp-table tbody.tt-partner-report__group:not(:last-child) tr:last-child td {
+  border-bottom: 1px solid var(--app-border, #e5e7eb);
+}

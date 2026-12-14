@@ -38,7 +38,7 @@ async function throwIfNotOk(res: Response): Promise<Response> {
         if (typeof j.detail === 'string' && j.detail)
             msg = j.detail;
     }
-    catch {}
+    catch { }
     throw new Error(msg);
 }
 
