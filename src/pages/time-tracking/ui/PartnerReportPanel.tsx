@@ -1,4 +1,20 @@
+import { useMemo, useState } from 'react';
 import { useI18n } from '@shared/i18n';
+import { localeTag } from '@shared/i18n/ticketUi';
+import { DatePicker } from '@shared/ui/DatePicker';
+import { SearchableSelect } from '@shared/ui/SearchableSelect';
+import {
+  EMPTY_PARTNER_REPORT_FILTERS,
+  PARTNER_REPORT_GROUPS,
+  filterPartnerReportRows,
+  groupPartnerReportRows,
+  isPartnerReportFiltered,
+  partnerReportChoices,
+  partnerReportTotals,
+  type PartnerReportChoiceKey,
+  type PartnerReportFilters,
+  type PartnerReportRow,
+} from '@entities/time-tracking/lib/partnerReportTable';
 
 type PartnerReportColumn = {
   key: 'companyName' | 'currency' | 'amount' | 'paymentType' | 'briefDescription' | 'responsible' | 'submissionDate' | 'comments';
@@ -16,34 +32,113 @@ const COLUMNS: readonly PartnerReportColumn[] = [
   { key: 'comments' },
 ];
 
-/** Разделы таблицы, в порядке как в исходном Excel. */
-const GROUPS = ['rfpSent', 'doingServices', 'invoices', 'outstanding'] as const;
+const T = 'timeTrackingPage.reports.partnerReportTable';
+type ChoiceItem = { value: string; label: string };
 
-/** «Отчёт для партнёров»: раздел для главного администратора и партнёров. Пока только шапка и разделы таблицы. */
-export function PartnerReportPanel() {
-  const { t } = useI18n();
+/** «Отчёт для партнёров»: раздел для главного администратора и партнёров. Данных пока нет — строки придут из API. */
+export function PartnerReportPanel({ rows = [] }: { rows?: readonly PartnerReportRow[] }) {
+  const { t, locale } = useI18n();
+  const tag = localeTag(locale);
+  const [filters, setFilters] = useState<PartnerReportFilters>(EMPTY_PARTNER_REPORT_FILTERS);
+  const set = <K extends keyof PartnerReportFilters>(k: K, v: PartnerReportFilters[K]) => setFilters((f) => ({ ...f, [k]: v }));
+
+  const filtered = useMemo(() => filterPartnerReportRows(rows, filters), [rows, filters]);
+  const byGroup = useMemo(() => groupPartnerReportRows(filtered), [filtered]);
+  const filteredActive = isPartnerReportFiltered(filters);
+  const visibleGroups = filters.group ? [filters.group] : PARTNER_REPORT_GROUPS;
+
+  const money = useMemo(() => new Intl.NumberFormat(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 }), [tag]);
+  const fmtDate = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return y && m && d ? new Date(y, m - 1, d).toLocaleDateString(tag) : iso;
+  };
+
+  const choiceItems = (key: PartnerReportChoiceKey): ChoiceItem[] => {
+    const all = t(`${T}.filters.all`);
+    return [{ value: '', label: all }, ...partnerReportChoices(rows, key, tag).map((v) => ({ value: v, label: v }))];
+  };
+  const choiceFilter = (key: PartnerReportChoiceKey) => (<div className="tt-partner-confirmed__filter-group tt-partner-report__filter-choice">
+    <label className="tt-partner-confirmed__filter-label" htmlFor={`tt-partner-report-${key}`}>{t(`${T}.${key}`)}</label>
+    <SearchableSelect<ChoiceItem> className="tsp-srch" buttonClassName="tsp-srch__btn" buttonId={`tt-partner-report-${key}`} portalDropdown portalZIndex={10050} portalMinWidth={200} placeholder={t(`${T}.filters.all`)} emptyListText={t(`${T}.filters.all`)} noMatchText={t('timeTrackingPage.common.notFound')} value={filters[key]} items={choiceItems(key)} getOptionValue={(o) => o.value} getOptionLabel={(o) => o.label} getSearchText={(o) => o.label} onSelect={(o) => set(key, o.value)} />
+  </div>);
+
   return (<section className="tt-partner-report" aria-label={t('timeTrackingPage.reports.section.partnerReport')}>
+    <div className="tt-reports__type-block tt-partner-report__groups-filter" role="group" aria-label={t(`${T}.filters.section`)}>
+      <div className="tt-reports__type-nav">
+        {(['', ...PARTNER_REPORT_GROUPS] as const).map((g) => (<button key={g || 'all'} type="button" className={`tt-reports__type-tab${filters.group === g ? ' tt-reports__type-tab--active' : ''}`} aria-pressed={filters.group === g} onClick={() => set('group', g)}>
+          {g ? <span className={`tt-partner-report__dot tt-partner-report__dot--${g}`} aria-hidden /> : null}
+          {g ? t(`${T}.groups.${g}`) : t(`${T}.filters.allSections`)}
+        </button>))}
+      </div>
+    </div>
+
+    <div className="tt-partner-confirmed__filters">
+      {choiceFilter('currency')}
+      {choiceFilter('paymentType')}
+      {choiceFilter('responsible')}
+      <div className="tt-partner-confirmed__filter-group">
+        <span className="tt-partner-confirmed__filter-label">{t(`${T}.submissionDate`)}</span>
+        <div className="tt-partner-confirmed__filter-dates-row">
+          <DatePicker value={filters.dateFrom} max={filters.dateTo || undefined} onChange={(v) => set('dateFrom', v)} emptyLabel={t(`${T}.filters.dateFrom`)} portal portalZIndex={10050} buttonClassName="tt-reports__date-picker-btn" title={t(`${T}.filters.dateFrom`)} showChevron />
+          <span className="tt-partner-confirmed__filter-date-sep" aria-hidden>—</span>
+          <DatePicker value={filters.dateTo} min={filters.dateFrom || undefined} onChange={(v) => set('dateTo', v)} emptyLabel={t(`${T}.filters.dateTo`)} portal portalZIndex={10050} buttonClassName="tt-reports__date-picker-btn" title={t(`${T}.filters.dateTo`)} showChevron />
+        </div>
+      </div>
+      <div className="tt-partner-confirmed__filter-group">
+        <span className="tt-partner-confirmed__filter-label">{t(`${T}.amount`)}</span>
+        <div className="tt-partner-confirmed__filter-dates-row">
+          <input type="text" inputMode="decimal" className="tt-reports__table-search-input tt-partner-report__amount" value={filters.amountMin} onChange={(e) => set('amountMin', e.target.value)} placeholder={t(`${T}.filters.amountFrom`)} aria-label={t(`${T}.filters.amountFrom`)} />
+          <span className="tt-partner-confirmed__filter-date-sep" aria-hidden>—</span>
+          <input type="text" inputMode="decimal" className="tt-reports__table-search-input tt-partner-report__amount" value={filters.amountMax} onChange={(e) => set('amountMax', e.target.value)} placeholder={t(`${T}.filters.amountTo`)} aria-label={t(`${T}.filters.amountTo`)} />
+        </div>
+      </div>
+    </div>
+
+    <div className="tt-partner-confirmed__toolbar">
+      <input type="search" className="tt-reports__table-search-input tt-partner-confirmed__search" value={filters.query} onChange={(e) => set('query', e.target.value)} placeholder={t(`${T}.filters.searchPlaceholder`)} aria-label={t(`${T}.filters.searchPlaceholder`)} spellCheck={false} autoComplete="off" />
+      <span className="tt-partner-confirmed__count" role="status">
+        {t(`${T}.filters.count`).replace('{shown}', String(filtered.length)).replace('{total}', String(rows.length))}
+      </span>
+      {filteredActive ? (<button type="button" className="tt-reports__btn tt-reports__btn--outline" onClick={() => setFilters(EMPTY_PARTNER_REPORT_FILTERS)}>
+        {t(`${T}.filters.reset`)}
+      </button>) : null}
+    </div>
+
     <div className="tt-reports__table-wrap tt-reports__table-wrap--scroll-x">
-      <table className="tt-reports__table rp-table" aria-label={t('timeTrackingPage.reports.partnerReportTable.tableAria')}>
+      <table className="tt-reports__table rp-table tt-partner-report__table" aria-label={t(`${T}.tableAria`)}>
         <thead>
           <tr>
             {COLUMNS.map((c) => (<th key={c.key} scope="col" className={c.numeric ? 'rp-table__num' : undefined}>
-              {t(`timeTrackingPage.reports.partnerReportTable.${c.key}`)}
+              {t(`${T}.${c.key}`)}
             </th>))}
           </tr>
         </thead>
-        {GROUPS.map((g) => (<tbody key={g} className="tt-partner-report__group">
-          <tr className="tt-partner-report__group-row">
-            <th colSpan={COLUMNS.length} scope="rowgroup">
-              {t(`timeTrackingPage.reports.partnerReportTable.groups.${g}`)}
-            </th>
-          </tr>
-          <tr>
-            <td colSpan={COLUMNS.length} className="tt-partner-report__empty">
-              {t('timeTrackingPage.reports.partnerReportTable.empty')}
-            </td>
-          </tr>
-        </tbody>))}
+        {visibleGroups.map((g) => {
+          const groupRows = byGroup[g];
+          const totals = partnerReportTotals(groupRows);
+          return (<tbody key={g} className={`tt-partner-report__group tt-partner-report__group--${g}`}>
+            <tr className="tt-partner-report__group-row">
+              <th scope="rowgroup">{t(`${T}.groups.${g}`)}</th>
+              <td>{totals.map((x) => <div key={x.currency}>{x.currency || '—'}</div>)}</td>
+              <td className="rp-table__num">{totals.map((x) => <div key={x.currency}>{money.format(x.amount)}</div>)}</td>
+              <td colSpan={COLUMNS.length - 3} />
+            </tr>
+            {groupRows.length === 0 ? (<tr>
+              <td colSpan={COLUMNS.length} className="tt-partner-report__empty">
+                {t(filteredActive ? `${T}.emptyFiltered` : `${T}.empty`)}
+              </td>
+            </tr>) : groupRows.map((r) => (<tr key={r.id} className="tt-partner-report__row">
+                <td className="rp-table__name-cell">{r.companyName}</td>
+                <td>{r.currency}</td>
+                <td className="rp-table__num">{r.amount == null ? '' : money.format(r.amount)}</td>
+                <td>{r.paymentType}</td>
+                <td className="tt-partner-report__wrap">{r.briefDescription}</td>
+                <td>{r.responsible}</td>
+                <td>{r.submissionDate ? fmtDate(r.submissionDate) : ''}</td>
+                <td className="tt-partner-report__wrap">{r.comments}</td>
+              </tr>))}
+          </tbody>);
+        })}
       </table>
     </div>
   </section>);

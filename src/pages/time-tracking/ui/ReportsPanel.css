@@ -3581,22 +3581,107 @@ body[data-theme='dark'] .tt-partner-confirmed__table--for-review tbody tr:hover 
   }
 }
 
-/* «Отчёт для партнёров» */
-.tt-partner-report .rp-table .tt-partner-report__group-row th {
+/* «Отчёт для партнёров»: цвета разделов как в исходном Excel, приглушённые под тему приложения */
+.tt-partner-report {
+  --pr-yellow: #facc15;
+  --pr-cream: #fde68a;
+  --pr-blue: #60a5fa;
+  --pr-green: #4ade80;
+}
+.tt-partner-report__groups-filter {
+  margin-bottom: 0.75rem;
+}
+.tt-partner-report__dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.4rem;
+  border-radius: 3px;
+  vertical-align: middle;
+  border: 1px solid color-mix(in srgb, var(--app-text, #1e293b) 18%, transparent);
+}
+.tt-partner-report__dot--rfpSent { background: color-mix(in srgb, var(--pr-yellow) 55%, #fff); }
+.tt-partner-report__dot--doingServices { background: color-mix(in srgb, var(--pr-cream) 45%, #fff); }
+.tt-partner-report__dot--invoices { background: color-mix(in srgb, var(--pr-blue) 40%, #fff); }
+.tt-partner-report__dot--outstanding { background: color-mix(in srgb, var(--pr-green) 45%, #fff); }
+
+.tt-partner-report__filter-choice {
+  flex: 0 1 200px;
+  min-width: 160px;
+}
+.tt-partner-report__filter-choice .tsp-srch__btn {
+  width: 100%;
+}
+.tt-partner-report__amount {
+  width: 7.5rem;
+}
+
+.tt-partner-report__table .tt-partner-report__wrap {
+  white-space: normal;
+  min-width: 14rem;
+  max-width: 28rem;
+  line-height: 1.35;
+}
+
+/* строка-заголовок раздела */
+.tt-partner-report .rp-table .tt-partner-report__group-row th,
+.tt-partner-report .rp-table .tt-partner-report__group-row td {
   padding: 0.55rem 0.85rem;
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--app-accent, #4f46e5);
-  background: color-mix(in srgb, var(--app-accent, #4f46e5) 7%, var(--app-surface, #fff));
+  color: var(--app-text, #1e293b);
+  background: var(--pr-head-bg);
   border-top: 1px solid var(--app-border, #e5e7eb);
 }
+.tt-partner-report .rp-table .tt-partner-report__group-row th {
+  box-shadow: inset 3px 0 0 var(--pr-accent);
+}
+.tt-partner-report .rp-table tbody tr.tt-partner-report__group-row:hover td {
+  background: var(--pr-head-bg);
+}
+.tt-partner-report .rp-table tbody tr.tt-partner-report__row td {
+  background: var(--pr-row-bg);
+}
+.tt-partner-report .rp-table tbody tr.tt-partner-report__row:hover td {
+  background: color-mix(in srgb, var(--pr-accent) 24%, var(--app-surface, #fff));
+}
+
+.tt-partner-report__group--rfpSent {
+  --pr-accent: var(--pr-yellow);
+  --pr-head-bg: color-mix(in srgb, var(--pr-yellow) 30%, var(--app-surface, #fff));
+  --pr-row-bg: color-mix(in srgb, var(--pr-yellow) 12%, var(--app-surface, #fff));
+}
+.tt-partner-report__group--doingServices {
+  --pr-accent: var(--pr-cream);
+  --pr-head-bg: color-mix(in srgb, var(--pr-cream) 26%, var(--app-surface, #fff));
+  --pr-row-bg: color-mix(in srgb, var(--pr-cream) 10%, var(--app-surface, #fff));
+}
+.tt-partner-report .rp-table .tt-partner-report__group--doingServices .tt-partner-report__group-row th {
+  font-style: italic;
+}
+.tt-partner-report__group--invoices {
+  --pr-accent: var(--pr-blue);
+  --pr-head-bg: color-mix(in srgb, var(--pr-blue) 16%, var(--app-surface, #fff));
+  --pr-row-bg: color-mix(in srgb, var(--pr-blue) 28%, var(--app-surface, #fff));
+}
+/* инвойсы — два оттенка синего, чередуются */
+.tt-partner-report .rp-table .tt-partner-report__group--invoices tr.tt-partner-report__row:nth-child(odd) td {
+  background: color-mix(in srgb, var(--pr-blue) 12%, var(--app-surface, #fff));
+}
+.tt-partner-report__group--outstanding {
+  --pr-accent: var(--pr-blue);
+  --pr-head-bg: color-mix(in srgb, var(--pr-blue) 30%, var(--app-surface, #fff));
+  --pr-row-bg: color-mix(in srgb, var(--pr-green) 16%, var(--app-surface, #fff));
+}
+
 .tt-partner-report .rp-table td.tt-partner-report__empty {
   padding: 0.75rem 0.85rem;
   color: var(--app-muted, #94a3b8);
   font-size: 0.8125rem;
+  background: var(--app-surface, #fff);
 }
 .tt-partner-report .rp-table tbody tr:hover td.tt-partner-report__empty {
-  background: transparent;
+  background: var(--app-surface, #fff);
 }
 /* у .rp-table у последней строки tbody нет границы — между разделами она нужна */
 .tt-partner-report .rp-table tbody.tt-partner-report__group:not(:last-child) tr:last-child td {

@@ -125,3 +125,4 @@ export async function postCashAction(
     }));
     return res.json() as Promise<{ balance: string; message: string; movement: CashMovement }>;
 }
+
