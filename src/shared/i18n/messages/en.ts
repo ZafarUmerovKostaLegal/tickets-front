@@ -360,6 +360,8 @@ export const enMessages = {
         taskSaveError: 'Could not save the task',
         taskFileError: 'Could not upload the file',
         archiveUnpacked: 'Added {count} files from «{name}»',
+        archiveEmpty: 'The archive has no files',
+        archiveLocked: 'password',
         archiveKeptWhole: 'Archive «{name}» attached as is: {reason}',
         archiveSkipped: 'Not added: {list}',
         taskFileDownload: 'Download',

@@ -5,7 +5,7 @@ import {
     fetchChatPins,
     pinChatMessage,
     unpinChatMessage,
-    parseChatPins,
+    readChatPins,
     CHAT_MESSAGES_MAX_LIMIT,
     fetchChatRooms,
     invalidateChatRoomsCache,
@@ -31,6 +31,8 @@ import {
     connectChatWs,
     subscribeChatWs,
     parseChatMessageFromWsPayload,
+    openMessage,
+    subscribeE2e,
     mergeMessagesSorted,
     roomToPreview,
     apiMessageToDaily,
@@ -60,6 +62,8 @@ export function useKostaDailyChat(
     const [roomsLoading, setRoomsLoading] = useState(true);
     const [roomsError, setRoomsError] = useState<string | null>(null);
     const [activeRoomId, setActiveRoomId] = useState<number | null>(null);
+    const activeRoomIdRef = useRef(activeRoomId);
+    activeRoomIdRef.current = activeRoomId;
     const [messagesByRoom, setMessagesByRoom] = useState<Record<number, ChatMessage[]>>({});
     const [pinsByRoom, setPinsByRoom] = useState<Record<number, ChatPinnedMessage[]>>({});
     const [canPinByRoom, setCanPinByRoom] = useState<Record<number, boolean>>({});
@@ -187,7 +191,7 @@ export function useKostaDailyChat(
             const last = r.last_message;
             if (last && new Date(msg.created_at).getTime() < new Date(last.created_at).getTime())
                 return r;
-            return { ...r, last_message: msg };
+            return { ...r, last_message: msg, encrypted: r.encrypted || Boolean(msg.cipher) };
         }));
     }, []);
 
@@ -205,21 +209,24 @@ export function useKostaDailyChat(
         });
     }, []);
 
+    // Opening an encrypted message takes time: the queue keeps events in the order they arrived.
+    const wsQueueRef = useRef<Promise<void>>(Promise.resolve());
+
     useEffect(() => {
+        const openInOrder = (raw: Record<string, unknown> | undefined, apply: (msg: ChatMessage) => void) => {
+            const parsed = raw && typeof raw === 'object' ? parseChatMessageFromWsPayload(raw) : null;
+            if (parsed)
+                wsQueueRef.current = wsQueueRef.current.then(() => openMessage(parsed)).then(apply).catch(() => undefined);
+        };
         return subscribeChatWs((event) => {
             if (event.type === 'poll_vote' || event.type === 'poll_closed') {
-                const raw = event.payload?.message;
-                if (!raw || typeof raw !== 'object')
-                    return;
-                const msg = parseChatMessageFromWsPayload(raw);
-                if (!msg)
-                    return;
-                upsertRoomMessage(event.room_id, msg);
+                openInOrder(event.payload?.message, (msg) => upsertRoomMessage(event.room_id, msg));
                 return;
             }
             if (event.type === 'pins_updated') {
-                const items = parseChatPins(event.payload).items;
-                setPinsByRoom((prev) => ({ ...prev, [event.room_id]: items }));
+                void readChatPins(event.room_id, event.payload)
+                    .then(({ items }) => setPinsByRoom((prev) => ({ ...prev, [event.room_id]: items })))
+                    .catch(() => undefined);
                 return;
             }
             if (event.type === 'room_created' || event.type === 'room_updated' || event.type === 'members_removed') {
@@ -248,20 +255,17 @@ export function useKostaDailyChat(
                 return;
             }
             if (event.type === 'message' || event.type === 'message_edited' || event.type === 'message_deleted') {
-                const raw = event.payload?.message;
-                if (!raw || typeof raw !== 'object')
-                    return;
-                const msg = parseChatMessageFromWsPayload(raw);
-                if (!msg)
-                    return;
-                upsertRoomMessage(event.room_id, msg);
-                if (event.type === 'message')
+                openInOrder(event.payload?.message, (msg) => {
+                    upsertRoomMessage(event.room_id, msg);
+                    if (event.type !== 'message')
+                        return;
                     patchRoomInList(event.room_id, msg);
-                if (event.room_id !== activeRoomId && event.type === 'message') {
-                    setRooms((prev) => prev.map((r) => r.id === event.room_id
-                        ? { ...r, unread_count: r.unread_count + 1, last_message: msg }
-                        : r));
-                }
+                    if (event.room_id !== activeRoomIdRef.current) {
+                        setRooms((prev) => prev.map((r) => r.id === event.room_id
+                            ? { ...r, unread_count: r.unread_count + 1, last_message: msg }
+                            : r));
+                    }
+                });
                 return;
             }
             if (event.type === 'reaction') {
@@ -273,10 +277,7 @@ export function useKostaDailyChat(
                 void refreshRooms();
             }
         });
-    }, [activeRoomId, upsertRoomMessage, patchRoomInList, patchMessageReactions, refreshRooms]);
-
-    const activeRoomIdRef = useRef(activeRoomId);
-    activeRoomIdRef.current = activeRoomId;
+    }, [upsertRoomMessage, patchRoomInList, patchMessageReactions, refreshRooms]);
 
     const markRoomReadUpToLatest = useCallback(async (roomId: number, messages: ChatMessage[]) => {
         if (activeRoomIdRef.current !== roomId)
@@ -382,6 +383,14 @@ export function useKostaDailyChat(
             return;
         void loadMessages(activeRoomId);
     }, [activeRoomId, loadMessages]);
+
+    useEffect(() => subscribeE2e(() => {
+        invalidateChatRoomsCache();
+        prefetchedRoomsRef.current.clear();
+        void refreshRooms().catch(() => undefined);
+        if (activeRoomIdRef.current != null)
+            void loadMessages(activeRoomIdRef.current);
+    }), [loadMessages, refreshRooms]);
 
     const activeRoom = useMemo(
         () => (activeRoomId != null ? rooms.find((r) => r.id === activeRoomId) ?? null : null),
@@ -503,10 +512,10 @@ export function useKostaDailyChat(
 
     const sendMessage = useCallback(async (body: string, replyToMessageId?: number) => {
         if (activeRoomId == null)
-            return;
+            return false;
         const text = body.trim();
         if (!text)
-            return;
+            return false;
         setSending(true);
         setSendError(null);
         try {
@@ -517,9 +526,11 @@ export function useKostaDailyChat(
             setRooms((prev) => prev.map((r) => r.id === activeRoomId
                 ? { ...r, unread_count: 0, last_message: msg }
                 : r));
+            return true;
         }
         catch (e: unknown) {
             setSendError(e instanceof Error ? e.message : 'Не удалось отправить сообщение');
+            return false;
         }
         finally {
             setSending(false);
@@ -528,7 +539,7 @@ export function useKostaDailyChat(
 
     const sendFile = useCallback(async (file: File, caption?: string, replyToMessageId?: number) => {
         if (activeRoomId == null)
-            return;
+            return false;
         setSending(true);
         setSendError(null);
         try {
@@ -542,9 +553,11 @@ export function useKostaDailyChat(
             setRooms((prev) => prev.map((r) => r.id === activeRoomId
                 ? { ...r, unread_count: 0, last_message: msg }
                 : r));
+            return true;
         }
         catch (e: unknown) {
             setSendError(e instanceof Error ? e.message : 'Не удалось отправить файл');
+            return false;
         }
         finally {
             setSending(false);
@@ -627,8 +640,9 @@ export function useKostaDailyChat(
     }, [applyChecklistMessage]);
 
     const appendChecklistTask = useCallback(async (checklistId: number, text: string) => {
-        applyChecklistMessage(await appendChatChecklistTask(checklistId, text));
-    }, [applyChecklistMessage]);
+        if (activeRoomId != null)
+            applyChecklistMessage(await appendChatChecklistTask(activeRoomId, checklistId, text));
+    }, [activeRoomId, applyChecklistMessage]);
 
     const removeChecklistTask = useCallback(async (checklistId: number, itemId: number) => {
         try {

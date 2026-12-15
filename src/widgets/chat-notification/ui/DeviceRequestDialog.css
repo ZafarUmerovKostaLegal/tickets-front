@@ -1,0 +1,29 @@
+.device-request__number {
+  display: block;
+  width: 100%;
+  margin: 0.75rem 0 1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 8px;
+  background: var(--app-bg, #f8fafc);
+  color: inherit;
+  font: 600 1.6rem ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.25em;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.device-request__number:focus-visible {
+  outline: 2px solid var(--app-accent, #4f46e5);
+  outline-offset: 1px;
+}
+
+.device-request__error {
+  margin: -0.35rem 0 1rem;
+  font-size: 0.875rem;
+  color: #b91c1c;
+}
+
+body[data-theme='dark'] .device-request__error {
+  color: #fca5a5;
+}

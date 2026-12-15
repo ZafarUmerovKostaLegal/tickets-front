@@ -441,9 +441,9 @@ export async function deleteLegalHubFile(taskId: string, fileId: string): Promis
     }
 }
 
-export async function fetchLegalHubFileBlob(taskId: string, fileId: string): Promise<Blob | null> {
+async function fetchBlob(path: string): Promise<Blob | null> {
     try {
-        const response = await apiFetch(`/api/v1/legal-hub/tasks/${encodeURIComponent(taskId)}/files/${encodeURIComponent(fileId)}`);
+        const response = await apiFetch(`/api/v1/legal-hub/tasks/${path}`);
         if (!response.ok)
             return null;
         return await response.blob();
@@ -451,6 +451,52 @@ export async function fetchLegalHubFileBlob(taskId: string, fileId: string): Pro
     catch {
         return null;
     }
+}
+
+export function fetchLegalHubFileBlob(taskId: string, fileId: string): Promise<Blob | null> {
+    return fetchBlob(`${encodeURIComponent(taskId)}/files/${encodeURIComponent(fileId)}`);
+}
+
+export type LegalHubArchiveEntry = { index: number; name: string; folder: string; size: number; locked: boolean };
+
+export type LegalHubArchiveListing = { entries: LegalHubArchiveEntry[]; problem: string };
+
+export function readArchiveListing(raw: unknown): LegalHubArchiveListing {
+    const data = raw as { supported?: unknown; reason?: unknown; entries?: unknown };
+    if (data.supported !== true)
+        return { entries: [], problem: text(data.reason) || ARCHIVE_FAILED };
+    const entries = (Array.isArray(data.entries) ? data.entries : []).flatMap((item) => {
+        const row = item as { index?: unknown; path?: unknown; dir?: unknown; size?: unknown; encrypted?: unknown };
+        const path = text(row.path);
+        if (row.dir === true || !path || path.startsWith('__MACOSX/'))
+            return [];
+        const cut = path.lastIndexOf('/');
+        return [{
+            index: Number(row.index),
+            name: path.slice(cut + 1),
+            folder: cut > 0 ? path.slice(0, cut) : '',
+            size: Number(row.size) || 0,
+            locked: row.encrypted === true,
+        }];
+    });
+    const byPath = (entry: LegalHubArchiveEntry) => `${entry.folder}/${entry.name}`;
+    return { entries: entries.sort((a, b) => byPath(a).localeCompare(byPath(b), 'ru', { numeric: true })), problem: '' };
+}
+
+const ARCHIVE_FAILED = 'Не удалось открыть архив. Скачайте его.';
+
+export async function fetchLegalHubArchive(taskId: string, fileId: string): Promise<LegalHubArchiveListing> {
+    try {
+        const response = await apiFetch(`/api/v1/legal-hub/tasks/${encodeURIComponent(taskId)}/files/${encodeURIComponent(fileId)}/archive`);
+        return response.ok ? readArchiveListing(await response.json()) : { entries: [], problem: ARCHIVE_FAILED };
+    }
+    catch {
+        return { entries: [], problem: ARCHIVE_FAILED };
+    }
+}
+
+export async function fetchLegalHubArchiveFile(taskId: string, fileId: string, index: number): Promise<Blob | null> {
+    return fetchBlob(`${encodeURIComponent(taskId)}/files/${encodeURIComponent(fileId)}/archive/${index}`);
 }
 
 export async function downloadLegalHubFile(taskId: string, fileId: string, name: string): Promise<void> {

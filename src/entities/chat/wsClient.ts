@@ -30,6 +30,8 @@ export type ChatWsEvent =
     | { type: 'room_updated'; room_id: number; payload: ChatWsPayload['payload'] }
     | { type: 'room_deleted'; room_id: number; payload: ChatWsPayload['payload'] }
     | { type: 'pins_updated'; room_id: number; payload: ChatWsPayload['payload'] }
+    | { type: 'e2e_updated'; room_id: number; payload: ChatWsPayload['payload'] }
+    | { type: 'e2e_device'; room_id: number; payload: ChatWsPayload['payload'] }
     | { type: 'pong' }
     | { type: 'error'; error?: string };
 
@@ -142,7 +144,7 @@ function parseEvent(data: Record<string, unknown>): ChatWsEvent | null {
         const reactions = parseChatReactions(Array.isArray(p?.reactions) ? p.reactions : []);
         return { type: 'reaction', room_id, messageId, reactions };
     }
-    if (type === 'poll_vote' || type === 'poll_closed' || type === 'room_created' || type === 'room_updated' || type === 'room_deleted' || type === 'pins_updated') {
+    if (type === 'poll_vote' || type === 'poll_closed' || type === 'room_created' || type === 'room_updated' || type === 'room_deleted' || type === 'pins_updated' || type === 'e2e_updated' || type === 'e2e_device') {
         return { type, room_id, payload } as ChatWsEvent;
     }
     return null;

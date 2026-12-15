@@ -9,6 +9,7 @@ export type ChatReplyTo = {
     message_id: number;
     author_user_id: number;
     body: string;
+    cipher?: string | null;
     is_deleted: boolean;
 };
 
@@ -42,6 +43,7 @@ export type ChatPoll = {
 export type ChatChecklistTask = {
     id: number;
     text: string;
+    cipher?: string | null;
     completed_by_user_id: number | null;
     completed_by_me: boolean;
 };
@@ -68,6 +70,7 @@ export type CreateChecklistInput = {
 export type ChatPinnedMessage = {
     message_id: number;
     preview: string;
+    cipher?: string | null;
     message_kind: string;
     author_user_id: number;
     pinned_at: string;
@@ -84,6 +87,8 @@ export type ChatMessage = {
     author_user_id: number;
     message_kind: string;
     body: string;
+    /** Ciphertext of an end-to-end encrypted message; `body` is then the opened text. */
+    cipher?: string | null;
     created_at: string;
     edited_at: string | null;
     is_deleted: boolean;
@@ -106,6 +111,7 @@ export type ChatRoom = {
     is_company_channel: boolean;
     is_channel: boolean;
     can_post: boolean;
+    encrypted?: boolean;
 };
 
 export type CreatePollInput = {

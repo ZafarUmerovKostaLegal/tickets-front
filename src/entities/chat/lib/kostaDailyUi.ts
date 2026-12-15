@@ -53,6 +53,7 @@ export type ChatPreview = {
     canPost?: boolean;
     roomType: string;
     mutedUntil?: string | null;
+    encrypted?: boolean;
 };
 
 export function isChatMuted(mutedUntil: string | null | undefined, now = Date.now()): boolean {
@@ -225,6 +226,7 @@ export function roomToPreview(
         canPost: room.can_post,
         roomType: room.room_type,
         mutedUntil: isChatMuted(room.muted_until) ? room.muted_until : null,
+        encrypted: room.encrypted,
     };
 }
 

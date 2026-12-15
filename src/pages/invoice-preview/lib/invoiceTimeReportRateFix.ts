@@ -30,8 +30,6 @@ export function rateMatchingShownHours(d: RateFixDetail): number {
     const shown = roundTimeReportHours2(d.hoursNum);
     if (!(shown > 0))
         return d.rateNum;
-    // Ставка из карточки — первой: на коротких записях сумму воспроизводят несколько ставок
-    // (0,05 ч: 95,50 и 95,60 дают 4,78), правильная из них — карточная.
     const card = d.cardRate != null && d.cardRate > 0 ? round2(d.cardRate) : 0;
     if (reproducesAmount(card, shown, d.amtNum))
         return card;
@@ -73,9 +71,7 @@ export function repairSavedTimeReportRates(pack: InvoiceTimeReportPack): Invoice
         changed = true;
         return { ...row, hourlyRate: next };
     });
-    // Карточек в сохранённой копии нет. На коротких записях «кривую» ставку не отличить по сумме
-    // (0,05 ч × 95,60 = 4,78 = 0,05 ч × 95,50). Берём основную ставку человека (по часам), если она
-    // тоже даёт сумму этой строки.
+
     const mainRate = new Map<string, number>();
     {
         const hoursByRate = new Map<string, Map<number, number>>();
@@ -151,11 +147,6 @@ export type ShownHoursRateMismatch = {
     expected: number;
 };
 
-/**
- * Строгая проверка отчёта: показанные часы × ставка = сумма (до копейки в строках, до 1 единицы валюты
- * в Summary, где складываются уже округлённые суммы строк). Старая проверка перед отправкой допускает 0,5%
- * от ставки и пропускает ставки, посчитанные на неокруглённых часах.
- */
 export function findShownHoursRateMismatches(pack: Pick<InvoiceTimeReportPack, 'detailSlots' | 'summarySlots'>): ShownHoursRateMismatch[] {
     const out: ShownHoursRateMismatch[] = [];
     const check = (where: ShownHoursRateMismatch['where'], date: string, initials: string, hoursText: string, rateText: string, amountText: string) => {

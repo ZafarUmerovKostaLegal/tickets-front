@@ -7,7 +7,7 @@ import { useCurrentUser, useDebouncedValue, useMediaQuery } from '@shared/hooks'
 import { isHiddenSystemUser } from '@shared/lib';
 import { listContactsColleagues } from '@entities/contacts';
 import type { TimeTrackingUserRow } from '@entities/time-tracking';
-import { chatMuteLabel, formatReplyPreview, setChatNotificationContext, type ChatPreview, type DailyMessage, type RenderBlock } from '@entities/chat';
+import { chatMuteLabel, formatReplyPreview, setChatNotificationContext, useChatE2e, type ChatPreview, type DailyMessage, type E2ePhase, type RenderBlock } from '@entities/chat';
 import { useI18n } from '@shared/i18n';
 import { useKostaDailyChat } from '../model/useKostaDailyChat';
 import {
@@ -21,6 +21,7 @@ import { KostaDailyCreateRoomModal, type CreateRoomKind } from './KostaDailyCrea
 import { KostaDailyPollComposerModal } from './KostaDailyPollComposerModal';
 import { KostaDailyChecklistComposerModal } from './KostaDailyChecklistComposerModal';
 import { KostaDailyRoomMembersModal } from './KostaDailyRoomMembersModal';
+import { KostaDailyEncryptionModal } from './KostaDailyEncryptionModal';
 import { KostaDailyVirtualFeed, type KostaDailyVirtualFeedHandle } from './KostaDailyVirtualFeed';
 import { KostaDailyVirtualChatList, type KostaDailyChatListItem } from './KostaDailyVirtualChatList';
 import { KostaDailyVirtualEmployeesList, type KostaDailyEmployeeListItem } from './KostaDailyVirtualEmployeesList';
@@ -106,6 +107,19 @@ const MUTE_OPTIONS: ReadonlyArray<{ minutes: number; label: string }> = [
   { minutes: 0, label: 'Навсегда' },
 ];
 
+function IconLock({ open }: { open?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="11" width="16" height="10" rx="2" />
+      <path d={open ? 'M8 11V7a4 4 0 0 1 7.5-2' : 'M8 11V7a4 4 0 0 1 8 0v4'} />
+    </svg>
+  );
+}
+
+const E2E_BANNERS: Partial<Record<E2ePhase, { text: string; action: string }>> = {
+  locked: { text: 'Подтвердите это устройство, чтобы читать зашифрованные чаты', action: 'Подтвердить' },
+};
+
 function IconMenu() {
   return (
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden>
@@ -180,6 +194,8 @@ export function KostaDailyPage() {
   const [pollModalOpen, setPollModalOpen] = useState(false);
   const [checklistModalOpen, setChecklistModalOpen] = useState(false);
   const [roomMembersOpen, setRoomMembersOpen] = useState(false);
+  const { session: e2e } = useChatE2e();
+  const [encryptionOpen, setEncryptionOpen] = useState(false);
   const [muteMenu, setMuteMenu] = useState<{ right: number; top: number } | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{
     msg: DailyMessage;
@@ -631,6 +647,7 @@ export function KostaDailyPage() {
                 <IconBell off />
               </span>
             ) : null}
+            {chat.encrypted ? <span className="kd-e2e__lock" title="Сквозное шифрование" aria-label="Зашифрован"><IconLock /></span> : null}
             <time className="kd-tg__chat-time">{chat.time}</time>
           </span>
           <span className="kd-tg__chat-row">
@@ -835,7 +852,9 @@ export function KostaDailyPage() {
       return;
     const replyId = replyTo?.messageId;
     pinnedToBottomRef.current = true;
-    void sendMessage(text, replyId).then(() => {
+    void sendMessage(text, replyId).then((sent) => {
+      if (!sent)
+        return;
       setDraft('');
       setReplyTo(null);
     });
@@ -844,8 +863,8 @@ export function KostaDailyPage() {
   const handleSendBody = useCallback(async (body: string) => {
     const replyId = replyTo?.messageId;
     pinnedToBottomRef.current = true;
-    await sendMessage(body, replyId);
-    setReplyTo(null);
+    if (await sendMessage(body, replyId))
+      setReplyTo(null);
     setPickerOpen(false);
   }, [sendMessage, replyTo]);
 
@@ -853,7 +872,9 @@ export function KostaDailyPage() {
     const caption = draft.trim();
     const replyId = replyTo?.messageId;
     pinnedToBottomRef.current = true;
-    void sendFile(file, caption, replyId).then(() => {
+    void sendFile(file, caption, replyId).then((sent) => {
+      if (!sent)
+        return;
       setDraft('');
       setReplyTo(null);
     });
@@ -919,6 +940,13 @@ export function KostaDailyPage() {
     handleBubbleTouchStart,
     cancelLongPress,
   ]);
+
+  const e2eBanner = e2e == null
+    ? null
+    : E2E_BANNERS[e2e.phase] ?? (e2e.phase === 'off' && e2e.canManage
+      ? { text: 'Включите сквозное шифрование личных чатов и групп', action: 'Включить' }
+      : null);
+  const canEncryptActiveRoom = activeRoom?.room_type === 'dm' || activeRoom?.room_type === 'group';
 
   const showSidebarToggle = isMobile ? mobileShowChat : sidebarCollapsed;
 
@@ -1019,6 +1047,15 @@ export function KostaDailyPage() {
               ) : null}
             </button>
           </div>
+
+          {e2eBanner ? (
+            <div className="kd-e2e__banner" role="status">
+              <span>{e2eBanner.text}</span>
+              <button type="button" onClick={() => setEncryptionOpen(true)}>
+                {e2eBanner.action}
+              </button>
+            </div>
+          ) : null}
 
           {sidebarView === 'members' && unreadTotal > 0 ? (
             <AttentionBanner
@@ -1166,6 +1203,7 @@ export function KostaDailyPage() {
                       <span className="kd-tg__chat-head-title">{activeChat.title}</span>
                       <span className="kd-tg__chat-head-status">
                         {memberCountLabel}
+                        {activeRoom?.encrypted ? ' · зашифрован' : null}
                         {activeChat.mutedUntil ? <span className="kd-tg__chat-head-muted"> · без уведомлений {chatMuteLabel(activeChat.mutedUntil)}</span> : null}
                       </span>
                     </span>
@@ -1180,6 +1218,17 @@ export function KostaDailyPage() {
                     >
                       <IconSearch />
                     </button>
+                    {canEncryptActiveRoom && e2e != null && e2e.phase !== 'off' ? (
+                      <button
+                        type="button"
+                        className="kd-tg__icon-btn"
+                        title="Сквозное шифрование"
+                        aria-label="Сквозное шифрование чата"
+                        onClick={() => setEncryptionOpen(true)}
+                      >
+                        <IconLock open={!activeRoom?.encrypted} />
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       className={`kd-tg__icon-btn${activeChat.mutedUntil ? ' kd-tg__icon-btn--muted' : ''}`}
@@ -1504,6 +1553,17 @@ export function KostaDailyPage() {
         onClose={() => setChecklistModalOpen(false)}
         onSubmit={createChecklist}
       />
+
+      {e2e ? (
+        <KostaDailyEncryptionModal
+          open={encryptionOpen}
+          session={e2e}
+          roomId={canEncryptActiveRoom ? activeRoomId : null}
+          roomTitle={activeChat.title}
+          labelByUserId={labelByUserId}
+          onClose={() => setEncryptionOpen(false)}
+        />
+      ) : null}
 
       <KostaDailyRoomMembersModal
         open={roomMembersOpen}

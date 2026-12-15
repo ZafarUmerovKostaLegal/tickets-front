@@ -360,6 +360,8 @@ export const ruMessages: Messages = {
         taskSaveError: 'Не удалось сохранить задачу',
         taskFileError: 'Не удалось загрузить файл',
         archiveUnpacked: 'Из архива «{name}» добавлено файлов: {count}',
+        archiveEmpty: 'В архиве нет файлов',
+        archiveLocked: 'под паролем',
         archiveKeptWhole: 'Архив «{name}» добавлен целиком: {reason}',
         archiveSkipped: 'Не добавлены: {list}',
         taskFileDownload: 'Скачать',
@@ -1772,6 +1774,8 @@ export type Messages = {
         taskSaveError: string;
         taskFileError: string;
         archiveUnpacked: string;
+        archiveEmpty: string;
+        archiveLocked: string;
         archiveKeptWhole: string;
         archiveSkipped: string;
         taskFileDownload: string;

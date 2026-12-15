@@ -4255,6 +4255,57 @@ body[data-theme='dark'] .lh-tasks__route { color: #c4b5fd; }
   text-align: center;
 }
 
+.lh-preview__archive {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lh-preview__archive button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 0.85rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lh-preview__archive button:hover:not(:disabled) {
+  border-color: var(--app-accent);
+}
+
+.lh-preview__archive button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.lh-preview__archive span {
+  display: grid;
+  min-width: 0;
+}
+
+.lh-preview__archive strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lh-preview__archive small {
+  flex-shrink: 0;
+  color: var(--app-muted);
+  overflow-wrap: anywhere;
+}
+
 .lh-preview__sheet,
 .lh-preview__body .docx-editor,
 .lh-preview__body [class*='docx'] {

@@ -1,8 +1,8 @@
-import { Component, lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '@shared/i18n';
 import { loadExcelJS } from '@shared/lib/exceljsLoader';
-import { fetchLegalHubFileBlob } from './legalHubTaskApi';
+import { fetchLegalHubArchive, fetchLegalHubArchiveFile, fetchLegalHubFileBlob, type LegalHubArchiveListing } from './legalHubTaskApi';
 
 class PreviewBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
     state = { failed: false };
@@ -21,11 +21,12 @@ const LegalHubDocxPreview = lazy(async () => {
     return { default: module.LegalHubDocxPreview };
 });
 
-type PreviewKind = 'image' | 'pdf' | 'text' | 'docx' | 'sheet' | 'none';
+type PreviewKind = 'image' | 'pdf' | 'text' | 'docx' | 'sheet' | 'archive' | 'none';
 
 const IMAGE_EXT = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg', 'heic', 'heif']);
 const TEXT_EXT = new Set(['txt', 'csv', 'json', 'xml', 'md', 'log', 'html', 'htm']);
 const SHEET_EXT = new Set(['xlsx', 'xls']);
+const ARCHIVE_EXT = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'tgz']);
 
 function extensionOf(name: string): string {
     const dot = name.lastIndexOf('.');
@@ -35,6 +36,8 @@ function extensionOf(name: string): string {
 function previewKind(name: string, type: string): PreviewKind {
     const ext = extensionOf(name);
     const contentType = type.toLowerCase();
+    if (ARCHIVE_EXT.has(ext))
+        return 'archive';
     if (contentType.startsWith('image/') || IMAGE_EXT.has(ext))
         return 'image';
     if (contentType === 'application/pdf' || ext === 'pdf')
@@ -60,6 +63,12 @@ function typedBlob(blob: Blob, name: string): Blob {
                 ? 'text/plain'
                 : '';
     return type ? new Blob([blob], { type }) : blob;
+}
+
+function formatSize(bytes: number): string {
+    return bytes < 1024 * 1024
+        ? `${Math.ceil(bytes / 1024)} KB`
+        : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 function cellText(value: unknown): string {
@@ -139,6 +148,49 @@ function SheetPreview({ bytes, loadingLabel, onFail }: { bytes: ArrayBuffer; loa
     );
 }
 
+type OpenedFile = { name: string; loadBlob: () => Promise<Blob | null> };
+
+function ArchivePreview({ taskId, fileId, onOpen }: { taskId: string; fileId: string; onOpen: (file: OpenedFile) => void }) {
+    const { t } = useI18n();
+    const [listing, setListing] = useState<LegalHubArchiveListing | null>(null);
+    useEffect(() => {
+        let cancelled = false;
+        setListing(null);
+        void fetchLegalHubArchive(taskId, fileId).then((next) => {
+            if (!cancelled)
+                setListing(next);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [taskId, fileId]);
+    if (listing == null)
+        return <p>{t('legalHub.taskFilePreviewLoading')}</p>;
+    if (listing.problem !== '')
+        return <p>{listing.problem}</p>;
+    if (listing.entries.length === 0)
+        return <p>{t('legalHub.archiveEmpty')}</p>;
+    return (
+        <ul className="lh-preview__archive">
+            {listing.entries.map((entry) => (
+                <li key={entry.index}>
+                    <button
+                        type="button"
+                        disabled={entry.locked}
+                        onClick={() => onOpen({ name: entry.name, loadBlob: () => fetchLegalHubArchiveFile(taskId, fileId, entry.index) })}
+                    >
+                        <span>
+                            <strong>{entry.name}</strong>
+                            {entry.folder ? <small>{entry.folder}</small> : null}
+                        </span>
+                        <small>{entry.locked ? t('legalHub.archiveLocked') : formatSize(entry.size)}</small>
+                    </button>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
 export function LegalHubFilePreview({ taskId = '', fileId = '', name, onClose, loadBlob }: {
     taskId?: string;
     fileId?: string;
@@ -153,6 +205,7 @@ export function LegalHubFilePreview({ taskId = '', fileId = '', name, onClose, l
     const [docx, setDocx] = useState<Uint8Array | null>(null);
     const [sheet, setSheet] = useState<ArrayBuffer | null>(null);
     const [failed, setFailed] = useState(false);
+    const [opened, setOpened] = useState<OpenedFile | null>(null);
     const kind = useMemo(() => previewKind(name, blob?.type ?? ''), [name, blob]);
 
     useEffect(() => {
@@ -164,6 +217,7 @@ export function LegalHubFilePreview({ taskId = '', fileId = '', name, onClose, l
         setText('');
         setDocx(null);
         setSheet(null);
+        setOpened(null);
         void (loadBlob ?? (() => fetchLegalHubFileBlob(taskId, fileId)))().then(async (loaded) => {
             if (cancelled)
                 return;
@@ -186,6 +240,8 @@ export function LegalHubFilePreview({ taskId = '', fileId = '', name, onClose, l
                 setSheet(await typed.arrayBuffer());
                 return;
             }
+            if (nextKind === 'archive')
+                return;
             objectUrl = URL.createObjectURL(typed);
             setUrl(objectUrl);
         }).catch(() => {
@@ -199,7 +255,11 @@ export function LegalHubFilePreview({ taskId = '', fileId = '', name, onClose, l
         };
     }, [taskId, fileId, name, loadBlob]);
 
+    const closeOpened = useCallback(() => setOpened(null), []);
+
     useEffect(() => {
+        if (opened)
+            return;
         const onKey = (event: KeyboardEvent) => {
             if (event.key !== 'Escape')
                 return;
@@ -208,7 +268,7 @@ export function LegalHubFilePreview({ taskId = '', fileId = '', name, onClose, l
         };
         document.addEventListener('keydown', onKey, true);
         return () => document.removeEventListener('keydown', onKey, true);
-    }, [onClose]);
+    }, [onClose, opened]);
 
     const download = () => {
         if (blob == null)
@@ -221,7 +281,12 @@ export function LegalHubFilePreview({ taskId = '', fileId = '', name, onClose, l
         window.setTimeout(() => URL.revokeObjectURL(objectUrl), 30_000);
     };
     const ready = kind === 'text' ? text !== '' || blob != null : kind === 'docx' ? docx != null : kind === 'sheet' ? sheet != null : url != null;
-    const unsupported = blob != null && kind === 'none';
+    // An archive inside an archive is only offered for download.
+    const archive = kind === 'archive' && fileId !== '';
+    const unsupported = blob != null && (kind === 'none' || (kind === 'archive' && !archive));
+
+    if (opened)
+        return <LegalHubFilePreview name={opened.name} loadBlob={opened.loadBlob} onClose={closeOpened} />;
 
     return createPortal(
         <div className="lh-preview" role="dialog" aria-modal="true" aria-label={name} onMouseDown={onClose}>
@@ -234,9 +299,10 @@ export function LegalHubFilePreview({ taskId = '', fileId = '', name, onClose, l
                     </div>
                 </header>
                 <div className={`lh-preview__body${kind === 'pdf' ? ' is-pdf' : ''}`}>
-                    {failed ? <p>{t('legalHub.taskFilePreviewFail')}</p> : null}
-                    {!failed && !ready && !unsupported ? <p>{t('legalHub.taskFilePreviewLoading')}</p> : null}
+                    {failed && !archive ? <p>{t('legalHub.taskFilePreviewFail')}</p> : null}
+                    {!failed && !ready && !unsupported && !archive ? <p>{t('legalHub.taskFilePreviewLoading')}</p> : null}
                     {!failed && unsupported ? <p>{t('legalHub.taskFilePreviewNone')}</p> : null}
+                    {archive ? <ArchivePreview taskId={taskId} fileId={fileId} onOpen={setOpened} /> : null}
                     {!failed && kind === 'image' && url ? <img src={url} alt={name} /> : null}
                     {!failed && kind === 'pdf' && url ? <iframe src={url} title={name} /> : null}
                     {!failed && kind === 'text' && blob ? <pre>{text}</pre> : null}

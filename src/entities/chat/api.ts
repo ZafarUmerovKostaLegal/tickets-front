@@ -1,5 +1,18 @@
 import { apiFetch } from '@shared/api';
 import { createQueryCache } from '@shared/lib/queryCache';
+import {
+    openAttachmentBlob,
+    openMessage,
+    openMessages,
+    openPins,
+    sealChecklist,
+    sealFile,
+    sealMessageText,
+    sealPoll,
+    sealTask,
+} from './e2e/messages';
+import { withRoomKey } from './e2e/session';
+import { CHAT_API as CHAT, parseHttpError, readJson } from './http';
 import { mergeMessagesSorted } from './lib/kostaDailyUi';
 import type {
     ChatAttachment,
@@ -16,7 +29,9 @@ import type {
     CreatePollInput,
 } from './types';
 
-const CHAT = '/api/v1/kosta-daily';
+const MAX_TEXT_LENGTH = 4000;
+const MAX_TASK_LENGTH = 200;
+const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const chatRoomsCache = createQueryCache<ChatRoom[]>({
     ttlMs: 15_000,
     staleWhileRevalidateMs: 45_000,
@@ -104,6 +119,7 @@ function parseReplyTo(raw: unknown): ChatReplyTo | null {
         message_id: messageId,
         author_user_id: numField(o, 'author_user_id', 'authorUserId', 0),
         body: strField(o, 'body', 'body') ?? '',
+        cipher: strField(o, 'cipher', 'cipher'),
         is_deleted: boolField(o, 'is_deleted', 'isDeleted'),
     };
 }
@@ -154,6 +170,7 @@ function parsePoll(raw: unknown): ChatPoll | null {
     };
 }
 
+/** As sent by the server: the text of an encrypted message is still a stub, see openMessage. */
 export function parseChatMessageFromWsPayload(raw: Record<string, unknown>): ChatMessage | null {
     const id = raw.id;
     if (id == null)
@@ -168,6 +185,7 @@ function parseMessage(raw: Record<string, unknown>): ChatMessage {
         author_user_id: numField(raw, 'author_user_id', 'authorUserId', 0),
         message_kind: strField(raw, 'message_kind', 'messageKind') ?? 'text',
         body: strField(raw, 'body', 'body') ?? '',
+        cipher: strField(raw, 'cipher', 'cipher'),
         created_at: strField(raw, 'created_at', 'createdAt') ?? '',
         edited_at: strField(raw, 'edited_at', 'editedAt'),
         is_deleted: boolField(raw, 'is_deleted', 'isDeleted'),
@@ -195,6 +213,7 @@ function parseChecklist(raw: unknown): ChatChecklist | null {
             return {
                 id: numField(row, 'id', 'id', 0),
                 text: strField(row, 'text', 'text') ?? '',
+                cipher: strField(row, 'cipher', 'cipher'),
                 completed_by_user_id: Number.isFinite(completedBy) ? completedBy : null,
                 completed_by_me: boolField(row, 'completed_by_me', 'completedByMe'),
             };
@@ -233,45 +252,27 @@ function parseRoom(raw: Record<string, unknown>): ChatRoom {
         can_post: raw.can_post !== undefined || raw.canPost !== undefined
             ? boolField(raw, 'can_post', 'canPost')
             : true,
+        encrypted: boolField(raw, 'encrypted', 'encrypted'),
     };
 }
 
-function localizeChatServiceError(detail: string, hint?: string): string {
-    const d = detail.trim();
-    if (/chat service unavailable|chat unreachable from gateway|CHAT_SERVICE_URL not configured/i.test(d)) {
-        return hint?.trim()
-            || 'Сервис чата временно недоступен. Попробуйте обновить список через минуту.';
-    }
-    return d;
+async function openRoom(room: ChatRoom): Promise<ChatRoom> {
+    return room.last_message ? { ...room, last_message: await openMessage(room.last_message) } : room;
 }
 
-async function parseHttpError(status: number, text: string): Promise<Error> {
-    let msg = `Ошибка ${status}`;
-    if (text) {
-        try {
-            const j = JSON.parse(text) as { detail?: string; hint?: string };
-            if (typeof j.detail === 'string')
-                msg = localizeChatServiceError(j.detail, typeof j.hint === 'string' ? j.hint : undefined);
-        }
-        catch {
-            msg = text.slice(0, 500);
-        }
-    }
-    return new Error(msg);
+async function readMessage(res: Response): Promise<ChatMessage> {
+    return openMessage(parseMessage(await readJson(res)));
 }
 
-async function readJson(res: Response): Promise<Record<string, unknown>> {
-    const text = await res.text();
-    if (!res.ok)
-        throw await parseHttpError(res.status, text);
-    return text.trim() ? (JSON.parse(text) as Record<string, unknown>) : {};
+async function readRoom(res: Response): Promise<ChatRoom> {
+    return openRoom(parseRoom(await readJson(res)));
 }
 
 async function fetchChatRoomsFromApi(signal?: AbortSignal): Promise<ChatRoom[]> {
     const res = await apiFetch(`${CHAT}/rooms`, { signal, getReuseWindowMs: 10_000 });
     const raw = await readJson(res);
     const items = Array.isArray(raw.items) ? raw.items : [];
-    return items.map((x) => parseRoom(x as Record<string, unknown>));
+    return Promise.all(items.map((x) => openRoom(parseRoom(x as Record<string, unknown>))));
 }
 
 export async function fetchChatRooms(signal?: AbortSignal): Promise<ChatRoom[]> {
@@ -285,7 +286,7 @@ export async function fetchChatRoom(roomId: number, signal?: AbortSignal): Promi
             signal: sharedSignal,
             getReuseWindowMs: 5_000,
         });
-        return parseRoom(await readJson(res));
+        return readRoom(res);
     }, { signal });
 }
 
@@ -312,7 +313,7 @@ export async function fetchChatMessages(
     const raw = await readJson(res);
     const itemsRaw = Array.isArray(raw.items) ? raw.items : [];
     return {
-        items: itemsRaw.map((x) => parseMessage(x as Record<string, unknown>)),
+        items: await openMessages(itemsRaw.map((x) => parseMessage(x as Record<string, unknown>))),
         has_more: boolField(raw, 'has_more', 'hasMore'),
     };
 }
@@ -349,15 +350,18 @@ export async function postChatMessage(
     body: string,
     replyToMessageId?: number,
 ): Promise<ChatMessage> {
-    const payload: Record<string, unknown> = { body };
-    if (replyToMessageId != null)
-        payload.replyToMessageId = replyToMessageId;
-    const res = await apiFetch(`${CHAT}/rooms/${roomId}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+    if (body.length > MAX_TEXT_LENGTH)
+        throw new Error(`Сообщение длиннее ${MAX_TEXT_LENGTH} символов`);
+    const message = await withRoomKey(roomId, async (active) => {
+        const payload: Record<string, unknown> = { body: active ? await sealMessageText(active, roomId, body) : body };
+        if (replyToMessageId != null)
+            payload.replyToMessageId = replyToMessageId;
+        return readMessage(await apiFetch(`${CHAT}/rooms/${roomId}/messages`, {
+            method: 'POST',
+            headers: JSON_HEADERS,
+            body: JSON.stringify(payload),
+        }));
     });
-    const message = parseMessage(await readJson(res));
     invalidateChatRoomsCache();
     return message;
 }
@@ -367,18 +371,22 @@ export async function uploadChatFile(
     file: File,
     options?: { body?: string; replyToMessageId?: number },
 ): Promise<ChatMessage> {
-    const form = new FormData();
-    form.append('file', file, file.name);
-    const caption = options?.body?.trim();
-    if (caption)
-        form.append('body', caption);
-    if (options?.replyToMessageId != null)
-        form.append('replyToMessageId', String(options.replyToMessageId));
-    const res = await apiFetch(`${CHAT}/rooms/${roomId}/messages/upload`, {
-        method: 'POST',
-        body: form,
+    const caption = options?.body?.trim() ?? '';
+    if (caption.length > MAX_TEXT_LENGTH)
+        throw new Error(`Сообщение длиннее ${MAX_TEXT_LENGTH} символов`);
+    const message = await withRoomKey(roomId, async (active) => {
+        const sealed = active ? await sealFile(active, roomId, file, caption) : { file, cipher: caption };
+        const form = new FormData();
+        form.append('file', sealed.file, sealed.file.name);
+        if (sealed.cipher)
+            form.append('body', sealed.cipher);
+        if (options?.replyToMessageId != null)
+            form.append('replyToMessageId', String(options.replyToMessageId));
+        return readMessage(await apiFetch(`${CHAT}/rooms/${roomId}/messages/upload`, {
+            method: 'POST',
+            body: form,
+        }));
     });
-    const message = parseMessage(await readJson(res));
     invalidateChatRoomsCache();
     return message;
 }
@@ -386,8 +394,8 @@ export async function uploadChatFile(
 export async function fetchChatAttachmentBlob(attachmentId: number): Promise<Blob> {
     const res = await apiFetch(`${CHAT}/attachments/${attachmentId}/file`);
     if (!res.ok)
-        throw await parseHttpError(res.status, await res.text());
-    return res.blob();
+        throw parseHttpError(res.status, await res.text());
+    return openAttachmentBlob(attachmentId, await res.blob());
 }
 
 /** minutes: null — turn notifications back on, 0 — mute forever. */
@@ -418,7 +426,7 @@ export async function createChatGroupRoom(title: string, memberUserIds: number[]
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, memberUserIds }),
     });
-    const room = parseRoom(await readJson(res));
+    const room = await readRoom(res);
     invalidateChatRoomsCache();
     return room;
 }
@@ -429,7 +437,7 @@ export async function createChatChannelRoom(title: string, memberUserIds: number
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title, memberUserIds }),
     });
-    const room = parseRoom(await readJson(res));
+    const room = await readRoom(res);
     invalidateChatRoomsCache();
     return room;
 }
@@ -448,12 +456,16 @@ export async function createChatPoll(roomId: number, input: CreatePollInput): Pr
         payload.explanation = input.explanation;
     if (input.replyToMessageId != null)
         payload.replyToMessageId = input.replyToMessageId;
-    const res = await apiFetch(`${CHAT}/rooms/${roomId}/polls`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+    return withRoomKey(roomId, async (active) => {
+        const body = active
+            ? { ...payload, question: '-', explanation: undefined, options: input.options.map((_, i) => String(i + 1)), cipher: await sealPoll(active, roomId, input) }
+            : payload;
+        return readMessage(await apiFetch(`${CHAT}/rooms/${roomId}/polls`, {
+            method: 'POST',
+            headers: JSON_HEADERS,
+            body: JSON.stringify(body),
+        }));
     });
-    return parseMessage(await readJson(res));
 }
 
 function parsePinnedMessage(raw: unknown): ChatPinnedMessage | null {
@@ -466,6 +478,7 @@ function parsePinnedMessage(raw: unknown): ChatPinnedMessage | null {
     return {
         message_id: id,
         preview: strField(row, 'preview', 'preview') ?? '',
+        cipher: strField(row, 'cipher', 'cipher'),
         message_kind: strField(row, 'message_kind', 'messageKind') ?? 'text',
         author_user_id: numField(row, 'author_user_id', 'authorUserId', 0),
         pinned_at: strField(row, 'pinned_at', 'pinnedAt') ?? '',
@@ -481,9 +494,13 @@ export function parseChatPins(raw: unknown): ChatPins {
     };
 }
 
+export function readChatPins(roomId: number, raw: unknown): Promise<ChatPins> {
+    return openPins(roomId, parseChatPins(raw));
+}
+
 export async function fetchChatPins(roomId: number): Promise<ChatPins> {
     const res = await apiFetch(`${CHAT}/rooms/${roomId}/pins`);
-    return parseChatPins(await readJson(res));
+    return readChatPins(roomId, await readJson(res));
 }
 
 export async function pinChatMessage(roomId: number, messageId: number): Promise<ChatPins> {
@@ -492,45 +509,49 @@ export async function pinChatMessage(roomId: number, messageId: number): Promise
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ messageId }),
     });
-    return parseChatPins(await readJson(res));
+    return readChatPins(roomId, await readJson(res));
 }
 
 export async function unpinChatMessage(roomId: number, messageId: number): Promise<ChatPins> {
     const res = await apiFetch(`${CHAT}/rooms/${roomId}/pins/${messageId}`, { method: 'DELETE' });
-    return parseChatPins(await readJson(res));
+    return readChatPins(roomId, await readJson(res));
 }
 
 export async function createChatChecklist(roomId: number, input: CreateChecklistInput): Promise<ChatMessage> {
-    const res = await apiFetch(`${CHAT}/rooms/${roomId}/checklists`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            title: input.title,
-            tasks: input.tasks,
-            othersCanComplete: input.othersCanComplete,
-            othersCanAppend: input.othersCanAppend,
-        }),
+    return withRoomKey(roomId, async (active) => {
+        const content = active
+            ? { title: '-', ...await sealChecklist(active, roomId, input) }
+            : { title: input.title, tasks: input.tasks };
+        return readMessage(await apiFetch(`${CHAT}/rooms/${roomId}/checklists`, {
+            method: 'POST',
+            headers: JSON_HEADERS,
+            body: JSON.stringify({
+                ...content,
+                othersCanComplete: input.othersCanComplete,
+                othersCanAppend: input.othersCanAppend,
+            }),
+        }));
     });
-    return parseMessage(await readJson(res));
 }
 
 export async function toggleChatChecklistItem(checklistId: number, itemId: number): Promise<ChatMessage> {
     const res = await apiFetch(`${CHAT}/checklists/${checklistId}/items/${itemId}/toggle`, { method: 'POST' });
-    return parseMessage(await readJson(res));
+    return readMessage(res);
 }
 
-export async function appendChatChecklistTask(checklistId: number, text: string): Promise<ChatMessage> {
-    const res = await apiFetch(`${CHAT}/checklists/${checklistId}/tasks`, {
+export async function appendChatChecklistTask(roomId: number, checklistId: number, text: string): Promise<ChatMessage> {
+    if (text.length > MAX_TASK_LENGTH)
+        throw new Error(`Задача длиннее ${MAX_TASK_LENGTH} символов`);
+    return withRoomKey(roomId, async (active) => readMessage(await apiFetch(`${CHAT}/checklists/${checklistId}/tasks`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text }),
-    });
-    return parseMessage(await readJson(res));
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ text: active ? await sealTask(active, roomId, text) : text }),
+    })));
 }
 
 export async function removeChatChecklistTask(checklistId: number, itemId: number): Promise<ChatMessage> {
     const res = await apiFetch(`${CHAT}/checklists/${checklistId}/items/${itemId}`, { method: 'DELETE' });
-    return parseMessage(await readJson(res));
+    return readMessage(res);
 }
 
 export async function voteChatPoll(pollId: number, optionIndex: number): Promise<ChatMessage> {
@@ -539,12 +560,12 @@ export async function voteChatPoll(pollId: number, optionIndex: number): Promise
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ optionIndex }),
     });
-    return parseMessage(await readJson(res));
+    return readMessage(res);
 }
 
 export async function closeChatPoll(pollId: number): Promise<ChatMessage> {
     const res = await apiFetch(`${CHAT}/polls/${pollId}/close`, { method: 'POST' });
-    return parseMessage(await readJson(res));
+    return readMessage(res);
 }
 
 export async function createOrGetChatDmRoom(otherUserId: number): Promise<ChatRoom> {
@@ -553,7 +574,7 @@ export async function createOrGetChatDmRoom(otherUserId: number): Promise<ChatRo
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ otherUserId }),
     });
-    const room = parseRoom(await readJson(res));
+    const room = await readRoom(res);
     invalidateChatRoomsCache();
     return room;
 }
@@ -582,7 +603,7 @@ export async function patchChatGroupRoom(roomId: number, title: string): Promise
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ title }),
     });
-    const room = parseRoom(await readJson(res));
+    const room = await readRoom(res);
     invalidateChatRoomsCache();
     return room;
 }
@@ -611,18 +632,9 @@ export async function addChatRoomMembers(roomId: number, userIds: number[]): Pro
     return members;
 }
 
-export async function patchChatMessage(messageId: number, body: string): Promise<ChatMessage> {
-    const res = await apiFetch(`${CHAT}/messages/${messageId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body }),
-    });
-    return parseMessage(await readJson(res));
-}
-
 export async function deleteChatMessage(messageId: number): Promise<ChatMessage> {
     const res = await apiFetch(`${CHAT}/messages/${messageId}`, { method: 'DELETE' });
-    return parseMessage(await readJson(res));
+    return readMessage(res);
 }
 
 export async function toggleChatReaction(

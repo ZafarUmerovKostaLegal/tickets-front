@@ -11,15 +11,18 @@ import {
     showChatOsNotification,
     fetchChatRoom,
     fetchChatRooms,
+    neutralForNotification,
     rememberChatMutes,
     parseChatMessageFromWsPayload,
     shouldShowChatMessageNotification,
+    startE2eRealtime,
     subscribeChatWs,
     type ChatRoom,
 } from '@entities/chat';
 import { routes } from '@shared/config';
 import { useCurrentUser } from '@shared/hooks';
 import { isAuthenticated } from '@shared/lib/auth';
+import { DeviceRequestDialog } from './DeviceRequestDialog';
 import './ChatNotificationHost.css';
 
 type ChatNotificationItem = {
@@ -128,6 +131,7 @@ export function ChatNotificationHost() {
             if (!cancelled)
                 rememberChatMutes(list);
         }).catch(() => undefined);
+        const stopE2e = startE2eRealtime();
         const disconnect = connectChatWs();
         const unsub = subscribeChatWs((event) => {
             if (event.type !== 'message')
@@ -135,9 +139,10 @@ export function ChatNotificationHost() {
             const raw = event.payload?.message;
             if (!raw || typeof raw !== 'object')
                 return;
-            const msg = parseChatMessageFromWsPayload(raw);
-            if (!msg)
+            const parsed = parseChatMessageFromWsPayload(raw);
+            if (!parsed)
                 return;
+            const msg = neutralForNotification(parsed);
             const roomId = event.room_id;
             if (!shouldShowChatMessageNotification(msg, roomId, meId))
                 return;
@@ -167,6 +172,7 @@ export function ChatNotificationHost() {
         return () => {
             cancelled = true;
             unsub();
+            stopE2e();
             disconnect();
         };
     }, [ensureLabels, meId, labelByUserId, upsertNotification]);
@@ -213,10 +219,7 @@ export function ChatNotificationHost() {
         void router.navigate(`${routes.kostaDaily}?room=${roomId}`);
     }, [removeItem]);
 
-    if (items.length === 0)
-        return null;
-
-    return createPortal(
+    const notifications = items.length === 0 ? null : createPortal(
         <div className="chat-notif-host" aria-live="polite" aria-relevant="additions">
             {items.map((item) => (
                 <div key={item.id} className="chat-notif" role="status">
@@ -252,5 +255,11 @@ export function ChatNotificationHost() {
             ))}
         </div>,
         document.body,
+    );
+    return (
+        <>
+            <DeviceRequestDialog />
+            {notifications}
+        </>
     );
 }

@@ -1,6 +1,12 @@
 export * from './api';
 export * from './types';
 export * from './wsClient';
+export { openMessage, neutralForNotification } from './e2e/messages';
+export * from './e2e/session';
+export * from './e2e/devices';
+export * from './e2e/realtime';
+export * from './e2e/useChatE2e';
+export { companyKeyFile, formatRecoveryCode, isRecoveryCode, keyFingerprint, readCompanyKeyFile } from './e2e/crypto';
 export * from './lib/kostaDailyUi';
 export * from './lib/chatRichContent';
 export * from './lib/chatMediaCatalog';
