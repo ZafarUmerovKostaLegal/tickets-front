@@ -425,7 +425,7 @@ export type CameraCsvImportResult = {
 
 async function cameraIngestError(res: Response, fallback: string): Promise<Error> {
     if (res.status === 403)
-        return new Error('Загружать данные камер могут администраторы, IT и офис-менеджеры.');
+        return new Error('Загружать данные камер могут администраторы, партнёры и IT.');
     const text = await res.text().catch(() => '');
     const reason = upstreamReason(text);
     return new Error(reason ? `${fallback}: ${reason}` : `${fallback} (${res.status})`);

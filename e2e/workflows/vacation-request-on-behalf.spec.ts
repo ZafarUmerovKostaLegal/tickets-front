@@ -15,10 +15,10 @@ async function pickDay(page: Page, title: string, day: RegExp) {
 test.describe('@e2e Отпуска: заявка за сотрудника без учётной записи', () => {
     test.setTimeout(150_000);
     for (const width of [1440, 390]) {
-        test(`офис-менеджер подаёт заявку за водителя (${width}px)`, async ({ page }) => {
+        test(`бухгалтер подаёт заявку за водителя (${width}px)`, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
             await page.clock.setFixedTime(new Date('2026-12-03T10:00:00'));
-            await loginAsUser(page, { user: { ...USERS.admin, role: 'Офис-менеджер', position: 'Офис-менеджер' } });
+            await loginAsUser(page, { user: { ...USERS.admin, role: 'Сотрудник', position: 'Accountant', permissions: { v: 1, vacation_can_manage_schedule: true } } });
             const posted: Array<Record<string, unknown>> = [];
             await page.route('**/api/v1/vacations/partners**', (route) => json(route, [
                 { user_id: 7, display_name: 'Partner P', email: 'p@kostalegal.com', picture: null, position: 'Partner' },

@@ -159,7 +159,7 @@ const router = createBrowserRouter([
                     { index: true, element: <Suspense fallback={<LazyFallback />}><ExpensesPage /></Suspense> },
                     {
                         path: 'requests',
-                        element: (<ExpensesMgmtRoute>
+                        element: (<ExpensesMgmtRoute section="queue">
                 <Suspense fallback={<LazyFallback />}><ExpensesRequestsPage /></Suspense>
               </ExpensesMgmtRoute>),
                     },
@@ -175,7 +175,9 @@ const router = createBrowserRouter([
                     },
                     {
                         path: 'partners',
-                        element: <Suspense fallback={<LazyFallback />}><PartnerExpensesPage /></Suspense>,
+                        element: (<ExpensesMgmtRoute section="shared">
+                <Suspense fallback={<LazyFallback />}><PartnerExpensesPage /></Suspense>
+              </ExpensesMgmtRoute>),
                     },
                     {
                         path: 'cash',
@@ -183,7 +185,9 @@ const router = createBrowserRouter([
                     },
                     {
                         path: 'corporate-card',
-                        element: <Suspense fallback={<LazyFallback />}><CorporateCardExpensesPage /></Suspense>,
+                        element: (<ExpensesMgmtRoute section="shared">
+                <Suspense fallback={<LazyFallback />}><CorporateCardExpensesPage /></Suspense>
+              </ExpensesMgmtRoute>),
                     },
                     {
                         path: 'partners/report',

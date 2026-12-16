@@ -26,7 +26,7 @@ export function InventoryPageView() {
               </div>
             </div>
             <div className="app-page-header-end">
-              <button type="button" className="inv__icon-btn" onClick={loadItems} disabled={loadingItems} title="Обновить">
+              <button type="button" className="inv__icon-btn" onClick={() => void loadItems()} disabled={loadingItems} title="Обновить">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M21 2v6h-6"/>
                   <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>

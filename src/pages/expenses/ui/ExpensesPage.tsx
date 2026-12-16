@@ -42,7 +42,7 @@ import { listColleaguesAsUsers } from '@entities/contacts';
 import type { User } from '@entities/user/model/types';
 import { isHiddenSystemUser } from '@shared/lib';
 import { formatExpenseApprovedByLabel, formatExpenseAuthorLabel, mergeExpenseAuthorFromCache, needsAuthorEnrichment, formatPartnerUserLabel, } from '@entities/expenses/model/expenseAuthor';
-import { canViewExpensesRequestsAndReport } from '@entities/expenses/model/expenseModeration';
+import { canViewExpensesRequestsAndReport, canViewSharedExpensePages } from '@entities/expenses/model/expenseModeration';
 import { hasPartnerAccess } from '@shared/lib/orgRoles';
 import { useExpenseAttentionBadge } from '@entities/expenses/model/useExpensePaymentConfirmationBadge';
 import {
@@ -50,7 +50,7 @@ import {
     formatExpenseStatusCount,
     type ExpenseStatusCountMap,
 } from '@entities/expenses/model/fetchExpenseStatusCounts';
-import { isModerationBlockedForOwnExpense, isReceiptUploadAllowedForExpenseStatus, showOwnPendingModerationBlockedHint, resolveExpensePanelMode, showPayExpenseAction, showPendingApprovalModeration, showDeleteExpenseAction, } from '@entities/expenses/model/expenseStatusPolicy';
+import { isModerationBlockedForOwnExpense, isReceiptUploadAllowedForExpenseStatus, showOwnPendingModerationBlockedHint, resolveExpensePanelModeFor, showPayExpenseAction, showPendingApprovalModeration, showDeleteExpenseAction, } from '@entities/expenses/model/expenseStatusPolicy';
 import { expensePayActionLabel, expenseStatusBadgeClass, expenseStatusLabel, expenseUiStatusFilterLabel, EXPENSE_STATUS_FILTER_OPTIONS, AWAITING_REIMBURSEMENT_STATUS_FILTER, isExpensesUiStatusFilter, type ExpensesUiStatusFilter } from '@entities/expenses/model/expenseStatusLabels';
 import { isExpensePaymentConfirmer } from '@entities/expenses/model/expensePaymentConfirmer';
 import { ExpensesPageBoundary } from './ExpensesPageBoundary';
@@ -157,7 +157,7 @@ function ExpenseTableRow({ req, onOpen, canModerate, isPaymentConfirmer, current
     const showPay = showPayExpenseAction(req, blockedOwn, { isPaymentConfirmer, canModerate });
     const showDelete = showDeleteExpenseAction(req, currentUserId, currentUserRole, currentUserPosition);
     const busy = moderationBusyId === req.id;
-    const canEditFromList = resolveExpensePanelMode(req.status) === 'edit';
+    const canEditFromList = resolveExpensePanelModeFor(req, currentUserId, canModerate) === 'edit';
     const actionsModeration = showMod;
     const triggerRef = useRef<HTMLButtonElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
@@ -557,6 +557,7 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
     const [searchParams] = useSearchParams();
     const { user, loading: currentUserLoading } = useCurrentUser();
     const canModerate = canViewExpensesRequestsAndReport(user?.role, user?.position);
+    const canSeeSharedPages = canViewSharedExpensePages(user?.role, user?.position);
     const canSeeCash = hasPartnerAccess(user?.role, user?.position);
     const isPaymentConfirmer = isExpensePaymentConfirmer(user?.email, { displayName: user?.display_name });
     const { moderationCount, payCount } = useExpenseAttentionBadge(
@@ -1073,7 +1074,7 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
     const handleOpenReq = useCallback((req: ExpenseRequest, opts?: { mode?: 'view' | 'edit' }) => {
         setExpenseTableMenuForId(null);
         setHighlightedRequestId(req.id);
-        const auto = resolveExpensePanelMode(req.status) === 'edit' ? 'edit' : 'view';
+        const auto = resolveExpensePanelModeFor(req, user?.id, canModerate);
         const mode = opts?.mode ?? auto;
         const gen = ++panelDataGenRef.current;
         if (mode === 'edit' && req.reimbursementCardNumber === undefined) {
@@ -1106,7 +1107,7 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
                 })
                 .catch(() => { });
         }
-    }, []);
+    }, [user?.id, canModerate]);
     useEffect(() => {
         if (!pathExpenseId) {
             openedExpensePathRef.current = null;
@@ -1678,7 +1679,7 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
                             </h1>
                             <div className="exp-header-queue-wrap">
                                 {!isPartnerScope && (<>
-                                    {!isCorporateCardScope && (
+                                    {canSeeSharedPages && !isCorporateCardScope && (
                                     <NavLink to={routes.expensesCorporateCard} className="exp-queue-nav">
                                         Корпоративная карта
                                     </NavLink>
@@ -1693,9 +1694,11 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
                                         Аналитика
                                     </NavLink>
                                     )}
+                                    {canSeeSharedPages && (
                                     <NavLink to={routes.expensesPartners} className="exp-queue-nav">
                                         Расходы партнёров
                                     </NavLink>
+                                    )}
                                     {canSeeCash && (
                                     <NavLink to={routes.expensesCash} className="exp-queue-nav">
                                         Касса

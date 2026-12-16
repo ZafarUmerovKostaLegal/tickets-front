@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ExpenseRequest } from './types';
 import {
+    resolveExpensePanelModeFor,
     showDeleteExpenseAction,
     showPayExpenseAction,
     showUnapproveExpenseAction,
     showUnpayExpenseAction,
+    showWithdrawExpenseAction,
 } from './expenseStatusPolicy';
 import { expensePayActionLabel, expenseStatusBadgeClass, expenseStatusLabel } from './expenseStatusLabels';
 
@@ -24,6 +26,27 @@ function expense(overrides: Partial<ExpenseRequest> = {}): ExpenseRequest {
         ...overrides,
     } as ExpenseRequest;
 }
+
+describe('офис-менеджер только смотрит и добавляет', () => {
+    const role = 'Офис менеджер';
+
+    it('не отзывает и не удаляет отправленные заявки, даже свои', () => {
+        for (const status of ['revision_required', 'pending_approval', 'approved', 'paid', 'rejected', 'withdrawn'] as const) {
+            expect(showDeleteExpenseAction(expense({ status }), 42, role)).toBe(false);
+            expect(showWithdrawExpenseAction(expense({ status }), 42, role)).toBe(false);
+        }
+        expect(showDeleteExpenseAction(expense({ status: 'draft' }), 42, role)).toBe(true);
+        expect(showDeleteExpenseAction(expense({ status: 'draft' }), 99, role)).toBe(false);
+        expect(showWithdrawExpenseAction(expense({ status: 'pending_approval' }), 42, 'Сотрудник')).toBe(true);
+    });
+
+    it('правит только свой черновик, чужой открывается на просмотр', () => {
+        expect(resolveExpensePanelModeFor(expense({ status: 'draft' }), 42, false)).toBe('edit');
+        expect(resolveExpensePanelModeFor(expense({ status: 'draft' }), 99, false)).toBe('view');
+        expect(resolveExpensePanelModeFor(expense({ status: 'draft' }), 99, true)).toBe('edit');
+        expect(resolveExpensePanelModeFor(expense({ status: 'pending_approval' }), 42, false)).toBe('view');
+    });
+});
 
 describe('showDeleteExpenseAction', () => {
     it('allows author to delete draft, revision, pending, withdrawn, rejected', () => {

@@ -54,15 +54,13 @@ export function canAccessAdminOnlyModules(role: string | null | undefined): bool
 
 export function canAccessAttendance(role: string | null | undefined, position?: string | null): boolean {
     const k = normalizeOrgRoleKey(role);
-    if (k.includes('администратор'))
+    if (k.includes('администратор') || isOfficeManagerRole(role))
         return true;
     return isPartnerOrgRole(role, position);
 }
 export function hasFullTicketAccessRole(role: string | null | undefined, position?: string | null): boolean {
     const k = normalizeOrgRoleKey(role);
     if (isPartnerOrgRole(role, position))
-        return true;
-    if (isOfficeManagerRole(role))
         return true;
     if (k.includes('it'))
         return true;

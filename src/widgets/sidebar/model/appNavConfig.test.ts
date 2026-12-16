@@ -36,6 +36,8 @@ describe('getVisibleAppNavItems', () => {
         expect(ids).toContain('legalHub');
         expect(ids).not.toContain('admin');
         expect(ids).not.toContain('hr');
+        expect(ids).toContain('expenses');
+        expect(ids).not.toContain('expensesPartners');
         expect(ids).not.toContain('inventory');
         expect(ids).not.toContain('attendance');
     });
@@ -51,6 +53,13 @@ describe('getVisibleAppNavItems', () => {
         expect(ids).toContain('attendance');
         expect(ids).not.toContain('accounting');
         expect(ids).not.toContain('hr');
+    });
+
+    it('офис-менеджер видит посещаемость, отпуска и расходы, но не закрытые разделы', () => {
+        const ids = getVisibleAppNavItems(user({ role: 'Офис менеджер' }), false).map((i) => i.id);
+        expect(ids).toEqual(expect.arrayContaining(['attendance', 'vacationSchedule', 'expenses', 'expensesPartners', 'tickets']));
+        for (const closed of ['admin', 'accounting', 'hr', 'contacts', 'legalHub'])
+            expect(ids).not.toContain(closed);
     });
 
     it('партнёр видит admin и accounting, но не contacts', () => {
@@ -77,6 +86,7 @@ describe('getVisibleAppNavItems', () => {
         expect(ids).toContain('admin');
         expect(ids).toContain('accounting');
         expect(ids).toContain('hr');
+        expect(ids).toContain('expensesPartners');
     });
 
     it('без учёта времени скрывает timeTracking', () => {

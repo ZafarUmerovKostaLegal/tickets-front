@@ -1,6 +1,6 @@
 import { isVacationManagingPartner } from '@entities/vacation';
 import type { User } from '@entities/user';
-import { hasPartnerAccess, isPartnerOrgRole, normalizeOrgRoleKey } from '@shared/lib/orgRoles';
+import { hasPartnerAccess, isOfficeManagerRole, isPartnerOrgRole, normalizeOrgRoleKey } from '@shared/lib/orgRoles';
 const VACATION_SCHEDULE_EDIT_ROLE_KEYS = new Set(['Главный администратор', 'Администратор', 'Партнер', 'Офис менеджер', 'Офис-менеджер'].map(normalizeOrgRoleKey));
 function roleCanEditVacationSchedule(user: User | null | undefined): boolean {
     const k = normalizeOrgRoleKey(user?.role);
@@ -12,10 +12,14 @@ export function canEditVacationSchedule(user: User | null | undefined): boolean 
         return fromApi;
     return roleCanEditVacationSchedule(user);
 }
-const VACATION_FILE_FOR_ANY_ROLE_KEYS = new Set(['Главный администратор', 'Администратор', 'Партнер'].map(normalizeOrgRoleKey));
-export function canFileVacationForAnyEmployee(user: User | null | undefined): boolean {
+const VACATION_ANY_LENGTH_ROLE_KEYS = new Set(['Главный администратор', 'Администратор', 'Партнер'].map(normalizeOrgRoleKey));
+/** Подаёт за других без правил дробления отпуска, на любое число дней в пределах остатка. */
+export function canFileVacationOfAnyLength(user: User | null | undefined): boolean {
     const k = normalizeOrgRoleKey(user?.role);
-    return (k.length > 0 && VACATION_FILE_FOR_ANY_ROLE_KEYS.has(k)) || isPartnerOrgRole(user?.role, user?.position);
+    return (k.length > 0 && VACATION_ANY_LENGTH_ROLE_KEYS.has(k)) || isPartnerOrgRole(user?.role, user?.position);
+}
+export function canFileVacationForAnyEmployee(user: User | null | undefined): boolean {
+    return canFileVacationOfAnyLength(user) || isOfficeManagerRole(user?.role);
 }
 export function canImportVacationSchedule(user: User | null | undefined): boolean {
     return canEditVacationSchedule(user);

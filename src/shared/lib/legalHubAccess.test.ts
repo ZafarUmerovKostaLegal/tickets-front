@@ -10,4 +10,10 @@ describe('canAccessLegalHub', () => {
         expect(canAccessLegalHub({ email: '' })).toBe(false);
         expect(canAccessLegalHub(null)).toBe(false);
     });
+
+    it('закрыт для офис-менеджера', () => {
+        expect(canAccessLegalHub({ email: 'om@kostalegal.com', role: 'Офис-менеджер' })).toBe(false);
+        expect(canAccessLegalHub({ email: 'om@kostalegal.com', role: 'Офис менеджер', position: 'Партнёр' })).toBe(true);
+        expect(canAccessLegalHub({ email: 'lawyer@kostalegal.com', role: 'Сотрудник' })).toBe(true);
+    });
 });

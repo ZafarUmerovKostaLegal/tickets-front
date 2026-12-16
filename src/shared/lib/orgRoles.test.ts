@@ -46,6 +46,7 @@ describe('canAccessAttendance', () => {
         expect(canAccessAttendance('Администратор', null)).toBe(true);
         expect(canAccessAttendance('Сотрудник', 'Партнёр')).toBe(true);
         expect(canAccessAttendance('Сотрудник', null)).toBe(false);
+        expect(canAccessAttendance('Офис-менеджер', null)).toBe(true);
     });
 });
 
@@ -55,6 +56,7 @@ describe('hasFullTicketAccessRole', () => {
         expect(hasFullTicketAccessRole('Администратор')).toBe(true);
         expect(hasFullTicketAccessRole('Партнёр')).toBe(true);
         expect(hasFullTicketAccessRole('Сотрудник')).toBe(false);
+        expect(hasFullTicketAccessRole('Офис менеджер')).toBe(false);
     });
 });
 

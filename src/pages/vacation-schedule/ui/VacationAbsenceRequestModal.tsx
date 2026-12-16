@@ -18,7 +18,7 @@ import { listTimeTrackingUsers } from '@entities/time-tracking';
 import { isManualTtAuthUserId, isWithoutAuthRegistration } from '@entities/time-tracking/model/manualUsers';
 import { useCurrentUser } from '@shared/hooks';
 import { VACATION_POLICY_FACTS, VACATION_POLICY_RU } from '@shared/config';
-import { canEditVacationSchedule, canFileVacationForAnyEmployee } from '../model/vacationScheduleAccess';
+import { canEditVacationSchedule, canFileVacationForAnyEmployee, canFileVacationOfAnyLength } from '../model/vacationScheduleAccess';
 import { DatePicker, SearchableSelect, useAppToast } from '@shared/ui';
 import {
     emptyAnnualOverlapCache,
@@ -135,7 +135,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
     const [staffLoading, setStaffLoading] = useState(false);
     const [staffId, setStaffId] = useState('');
     const selectedStaff = useMemo(() => staff.find((item) => item.id === staffId) ?? null, [staff, staffId]);
-    const anyLength = forStaff && canFileForAny;
+    const anyLength = forStaff && canFileVacationOfAnyLength(user);
     const balanceSubject = forStaff ? (selectedStaff?.userId ?? null) : null;
     const overlapCache = useRef(emptyAnnualOverlapCache());
 
@@ -509,7 +509,7 @@ export function VacationAbsenceRequestModal({ open, onClose, onSubmitted }: Prop
                                     )}
                                     <p className="vac-req-modal__tip">
                                         {canFileForAny
-                                            ? 'Заявка уйдёт партнёру от имени сотрудника, в ней будет отмечено, что подали вы. Ежегодный отпуск можно оформить на любое число дней в пределах остатка оплачиваемого отпуска. Отозвать заявку смогут сотрудник, вы и другие ответственные за график.'
+                                            ? `Заявка уйдёт партнёру от имени сотрудника, в ней будет отмечено, что подали вы.${anyLength ? ' Ежегодный отпуск можно оформить на любое число дней в пределах остатка оплачиваемого отпуска.' : ''} Отозвать заявку смогут сотрудник, вы и другие ответственные за график.`
                                             : 'Для технического персонала без входа в портал: заявка уйдёт партнёру от имени сотрудника, в ней будет отмечено, что подали вы. Отозвать или отменить её сможете вы и другие ответственные за график. Остаток дней проверяется при отправке.'}
                                         {staff.length === 0 && !staffLoading && !canFileForAny ? ' Сотрудника без учётной записи можно добавить в «Учёте времени».' : ''}
                                     </p>

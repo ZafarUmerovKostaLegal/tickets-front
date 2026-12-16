@@ -1,4 +1,4 @@
-import { hasPartnerAccess } from '@shared/lib/orgRoles';
+import { hasPartnerAccess, isOfficeManagerRole } from '@shared/lib/orgRoles';
 
 const ROLES_MODERATE_CANONICAL = ['Главный администратор', 'Администратор', 'Партнер'] as const;
 function normalizeExpenseRoleKey(role: string | null | undefined): string {
@@ -13,6 +13,18 @@ export function canModerateExpenseRequests(role: string | null | undefined, posi
 }
 export function canViewExpensesRequestsAndReport(role: string | null | undefined, position?: string | null): boolean {
     return canModerateExpenseRequests(role, position);
+}
+/** Офис-менеджер видит все заявки и создаёт новые, но не выполняет действий с отправленными. */
+export function isViewOnlyExpenseManager(role: string | null | undefined, position?: string | null): boolean {
+    return isOfficeManagerRole(role) && !canModerateExpenseRequests(role, position);
+}
+export function canViewExpenseRequestsQueue(role: string | null | undefined, position?: string | null): boolean {
+    return canModerateExpenseRequests(role, position) || isOfficeManagerRole(role);
+}
+/** «Корпоративная карта» и «Расходы партнёров»: обычному сотруднику закрыты. */
+export function canViewSharedExpensePages(role: string | null | undefined, position?: string | null): boolean {
+    const rk = normalizeExpenseRoleKey(role);
+    return canModerateExpenseRequests(role, position) || (rk !== '' && rk !== 'сотрудник');
 }
 export function canAccessExpensesSection(role: string | null | undefined): boolean {
     return Boolean(role?.trim());

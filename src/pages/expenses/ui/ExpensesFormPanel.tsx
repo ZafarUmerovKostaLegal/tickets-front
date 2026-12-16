@@ -1305,7 +1305,7 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
     const showLifecycleRow = Boolean(isView &&
         editingRequest &&
         showLifecycleModerationRow(editingRequest, Boolean(canModerate), blockedModerationOwn, payActionOpts));
-    const showWithdrawAction = Boolean(isView && editingRequest && showWithdrawExpenseAction(editingRequest, currentUserId));
+    const showWithdrawAction = Boolean(isView && editingRequest && showWithdrawExpenseAction(editingRequest, currentUserId, currentUserRole, currentUserPosition));
     const showDeleteAction = Boolean(editingRequest && showDeleteExpenseAction(editingRequest, currentUserId, currentUserRole, currentUserPosition));
     const openApproveConfirm = useCallback(() => {
         if (!editingRequest || moderationBusy || lifecycleBusy)

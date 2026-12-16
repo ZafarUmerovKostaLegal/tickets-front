@@ -73,6 +73,13 @@ export const USERS = {
         time_tracking_role: 'manager',
         permissions: { time_tracking_can_view_reports: true },
     }),
+    officeManager: makeUser({
+        id: 8,
+        role: 'Офис менеджер',
+        display_name: 'Офис Менеджер',
+        email: 'office@kostalegal.com',
+        permissions: { v: 1, vacation_can_manage_schedule: true },
+    }),
     blocked: makeUser({
         id: 5,
         role: 'Сотрудник',

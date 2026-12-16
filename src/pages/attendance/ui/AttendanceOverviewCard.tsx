@@ -27,7 +27,7 @@ import { AttendanceCameraData } from './AttendanceCameraData';
 import { EmployeeMultiSelect } from './EmployeeMultiSelect';
 
 const CAMERA_DATA_MANAGER_ROLES = new Set(
-    ['Главный администратор', 'Администратор', 'Партнер', 'Офис менеджер', 'IT отдел'].map(normalizeOrgRoleKey),
+    ['Главный администратор', 'Администратор', 'Партнер', 'IT отдел'].map(normalizeOrgRoleKey),
 );
 
 type PeriodView = 'summary' | 'days';

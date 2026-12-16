@@ -1,5 +1,5 @@
 import { canAccessAdminOnlyModules } from '@shared/lib/orgRoles';
-import { canModerateExpenseRequests } from './expenseModeration';
+import { canModerateExpenseRequests, isViewOnlyExpenseManager } from './expenseModeration';
 import { isEmployeePersonalFundsPayout } from './expensePaymentDetails';
 import type { ExpenseRequest, ExpenseStatus } from './types';
 
@@ -19,6 +19,16 @@ export function canConfirmExpensePayout(
 
 export function resolveExpensePanelMode(status: ExpenseStatus): 'edit' | 'view' {
     return status === 'draft' || status === 'revision_required' ? 'edit' : 'view';
+}
+/** Черновик и заявку на доработке правят автор и модератор, остальные их только смотрят. */
+export function resolveExpensePanelModeFor(
+    expense: ExpenseRequest,
+    currentUserId: number | null | undefined,
+    canModerate: boolean,
+): 'edit' | 'view' {
+    if (!canModerate && !isExpenseAuthor(currentUserId, expense))
+        return 'view';
+    return resolveExpensePanelMode(expense.status);
 }
 const RECEIPT_UPLOAD_ALLOWED_STATUSES: ReadonlySet<ExpenseStatus> = new Set([
     'pending_approval',
@@ -98,7 +108,9 @@ const WITHDRAW_FORBIDDEN: ReadonlySet<ExpenseStatus> = new Set([
     'rejected',
     'withdrawn',
 ]);
-export function showWithdrawExpenseAction(expense: ExpenseRequest, currentUserId: number | null | undefined): boolean {
+export function showWithdrawExpenseAction(expense: ExpenseRequest, currentUserId: number | null | undefined, role?: string | null, position?: string | null): boolean {
+    if (isViewOnlyExpenseManager(role, position))
+        return false;
     if (!isExpenseAuthor(currentUserId, expense))
         return false;
     return !WITHDRAW_FORBIDDEN.has(expense.status);
@@ -121,6 +133,8 @@ export function showDeleteExpenseAction(expense: ExpenseRequest, currentUserId: 
         return !DELETE_MODERATOR_FORBIDDEN.has(expense.status);
     if (!isExpenseAuthor(currentUserId, expense))
         return false;
+    if (isViewOnlyExpenseManager(role, position))
+        return expense.status === 'draft';
     return DELETE_AUTHOR_STATUSES.has(expense.status);
 }
 export function showLifecycleModerationRow(

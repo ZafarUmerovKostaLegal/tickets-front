@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import { routes } from '@shared/config';
 import type { User } from '@entities/user';
-import { canAccessExpensesSection } from '@entities/expenses/model/expenseModeration';
+import { canAccessExpensesSection, canViewSharedExpensePages } from '@entities/expenses/model/expenseModeration';
 import { canAccessTimeTracking } from '@entities/time-tracking/model/timeTrackingAccess';
 import { canAccessAdminOnlyModules, canAccessAdminPanel, canAccessAttendance, hasPartnerAccess } from '@shared/lib/orgRoles';
 import { isMeetingRoomAccount } from '@shared/lib/meetingRoomAccounts';
@@ -51,7 +51,6 @@ const EMPLOYEE_NAV_IDS = new Set<AppNavId>([
     'fileManager',
     'timeTracking',
     'expenses',
-    'expensesPartners',
     'todo',
     'tickets',
     'correspondence',
@@ -108,10 +107,13 @@ export function getVisibleAppNavItems(user: User | null | undefined, loading: bo
     const isPartner = !loading && hasPartnerAccess(user?.role, user?.position);
     let visible: AppNavItemDef[] = APP_NAV_DEFINITIONS;
     if (isEmployee) {
-        visible = APP_NAV_DEFINITIONS.filter((item) => EMPLOYEE_NAV_IDS.has(item.id) || (item.partnerOnly && isPartner));
+        visible = APP_NAV_DEFINITIONS.filter((item) => EMPLOYEE_NAV_IDS.has(item.id) || ((item.partnerOnly || item.id === 'expensesPartners') && isPartner));
     }
     if (!loading && !canAccessExpensesSection(user?.role)) {
         visible = visible.filter((item) => item.id !== 'expenses' && item.id !== 'expensesPartners');
+    }
+    if (!loading && !canViewSharedExpensePages(user?.role, user?.position)) {
+        visible = visible.filter((item) => item.id !== 'expensesPartners');
     }
     if (!loading && !canAccessTimeTracking(user)) {
         visible = visible.filter((item) => item.id !== 'timeTracking');

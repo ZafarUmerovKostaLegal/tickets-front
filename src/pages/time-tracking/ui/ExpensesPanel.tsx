@@ -6,7 +6,7 @@ import { asExpenseNumber } from '@entities/expenses/model/coerceExpense';
 import { saveExpenseFromForm } from '@entities/expenses/model/saveExpenseFromForm';
 import { canViewExpensesRequestsAndReport } from '@entities/expenses/model/expenseModeration';
 import { expenseStatusLabel } from '@entities/expenses/model/expenseStatusLabels';
-import { isModerationBlockedForOwnExpense, isReceiptUploadAllowedForExpenseStatus, resolveExpensePanelMode, } from '@entities/expenses/model/expenseStatusPolicy';
+import { isModerationBlockedForOwnExpense, isReceiptUploadAllowedForExpenseStatus, resolveExpensePanelModeFor, } from '@entities/expenses/model/expenseStatusPolicy';
 import { EXPENSE_STATUS_META } from '@entities/time-tracking/model/constants';
 import type { ExpenseCategory, ExpenseStatus, ExpenseRow } from '@entities/time-tracking/model/types';
 import { hasFullTimeTrackingTabs } from '@entities/time-tracking/model/timeTrackingAccess';
@@ -315,7 +315,7 @@ export function ExpensesPanel({ managedExpenseAuthorId = null }: ExpensesPanelPr
     }, []);
     const openExpense = useCallback((expense: ExpenseRequest) => {
         setActionErr(null);
-        const mode = resolveExpensePanelMode(expense.status);
+        const mode = resolveExpensePanelModeFor(expense, currentUser?.id, canModerateExpenses);
         setPanelExpense(expense);
         setPanelMode(mode);
         setPanelOpen(true);
@@ -324,7 +324,7 @@ export function ExpensesPanel({ managedExpenseAuthorId = null }: ExpensesPanelPr
                 .then((full) => setPanelExpense(full))
                 .catch(() => undefined);
         }
-    }, []);
+    }, [currentUser?.id, canModerateExpenses]);
     const closePanel = useCallback(() => {
         setPanelOpen(false);
         setPanelExpense(null);
@@ -633,6 +633,7 @@ export function ExpensesPanel({ managedExpenseAuthorId = null }: ExpensesPanelPr
           receiptUploadPending={receiptUploadPending}
           currentUserId={currentUser?.id ?? null}
           currentUserRole={currentUser?.role ?? null}
+          currentUserPosition={currentUser?.position ?? null}
           currentUserEmail={currentUser?.email ?? null}
           currentUserDisplayName={currentUser?.display_name ?? null}
           presetValues={panelPresetValues}
