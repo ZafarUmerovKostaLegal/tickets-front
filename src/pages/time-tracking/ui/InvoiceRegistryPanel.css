@@ -723,6 +723,52 @@ body[data-theme='dark'] .tt-inv-reg-status__btn:not(.tt-inv-reg-status--empty) {
   box-shadow: 0 0 0 3px var(--app-accent-focus, color-mix(in srgb, var(--app-accent, #4f46e5) 22%, transparent));
 }
 
+.tt-inv-reg-client {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.tt-inv-reg-client__input {
+  min-height: 0;
+  resize: none;
+}
+
+.tt-inv-reg-client__all {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.tt-inv-reg-client__all input {
+  margin-top: 0.2rem;
+}
+
+.tt-inv-reg-client__hint,
+.tt-inv-reg-client__error {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--app-muted, #64748b);
+}
+
+.tt-inv-reg-client__error {
+  color: #dc2626;
+}
+
+.tt-inv-reg-client__restore {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--app-accent, #4f46e5);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .tt-inv-reg-pdf {
   position: fixed;
   inset: 0;

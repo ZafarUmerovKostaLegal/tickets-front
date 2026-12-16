@@ -105,6 +105,16 @@ export async function replaceInvoiceRegistryArchiveSheet(
     await reportsThrowIfNotOk(res);
 }
 
+/** Client name for the registry only; an empty one brings back the name from the invoice. */
+export async function saveInvoiceRegistryClientName(invoiceIds: string[], name: string): Promise<void> {
+    const res = await apiFetch('/api/v1/time-tracking/invoice-registry/2026-system/client-name', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoiceIds, name }),
+    });
+    await reportsThrowIfNotOk(res);
+}
+
 export async function saveInvoiceRegistryUsd(year: InvoiceRegistryYearId, items: RegistryUsdSaveItem[]): Promise<void> {
     for (let offset = 0; offset < items.length; offset += 100) {
         const chunk = items.slice(offset, offset + 100);

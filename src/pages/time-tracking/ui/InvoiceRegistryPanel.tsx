@@ -14,6 +14,9 @@ import {
     SYSTEM_INVOICE_REGISTRY_STATUSES,
     collectRegistryStatusOptions,
     normalizeRegistryStatusLabel,
+    clientFilterAfterRename,
+    rowsOfSameClient,
+    withRegistryClientName,
     filterInvoiceRegistryRows,
     getInvoiceRegistrySheet,
     isInvoiceRegistryMoneyColumnKey,
@@ -44,6 +47,7 @@ import {
     patchInvoiceRegistryRow2026,
     replaceInvoiceRegistryArchiveSheet,
     replaceInvoiceRegistryRows2026,
+    saveInvoiceRegistryClientName,
     saveInvoiceRegistryUsd,
     type InvoiceRegistryYearMeta,
 } from '@entities/time-tracking/api/domains/invoiceRegistry';
@@ -779,6 +783,145 @@ function PartnerNoteDialog({
     );
 }
 
+function ClientNameDialog({
+    row,
+    sameCount,
+    onClose,
+    onSave,
+}: {
+    row: InvoiceRegistryRow;
+    sameCount: number;
+    onClose: () => void;
+    onSave: (name: string, everywhere: boolean) => Promise<void>;
+}) {
+    const { t } = useI18n();
+    const titleId = useId();
+    const current = String(row.billedTo ?? '');
+    const original = String(row.billedToOriginal ?? '');
+    const [draft, setDraft] = useState(current);
+    const [everywhere, setEverywhere] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState('');
+    const inputRef = useRef<HTMLInputElement | null>(null);
+    useEffect(() => {
+        inputRef.current?.select();
+    }, []);
+    useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && !saving)
+                onClose();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [onClose, saving]);
+    const save = (name: string) => {
+        setSaving(true);
+        setError('');
+        onSave(name, everywhere).then(onClose).catch((e: unknown) => {
+            setError(e instanceof Error && e.message ? e.message : t('timeTrackingPage.invoices.registry.clientNameFailed'));
+            setSaving(false);
+        });
+    };
+    const unchanged = draft.trim() === '' || draft.trim() === current.trim();
+    return createPortal(
+        <div
+            className="tt-inv-overlay tt-inv-reg-note-overlay"
+            role="presentation"
+            onClick={() => {
+                if (!saving)
+                    onClose();
+            }}
+        >
+            <div
+                className="tt-inv-dialog tt-inv-reg-note__dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                onClick={(event) => event.stopPropagation()}
+            >
+                <div className="tt-inv-dialog__head">
+                    <div className="tt-inv-dialog__head-main">
+                        <h3 id={titleId}>{t('timeTrackingPage.invoices.registry.clientNameTitle')}</h3>
+                    </div>
+                    <button type="button" className="tt-inv-dialog__x" aria-label={t('timeTrackingPage.common.close')} disabled={saving} onClick={onClose}>×</button>
+                </div>
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        if (!saving && !unchanged)
+                            save(draft);
+                    }}
+                >
+                    <div className="tt-inv-dialog__body tt-inv-reg-client">
+                        <input
+                            ref={inputRef}
+                            type="text"
+                            className="tt-inv-reg-note__area tt-inv-reg-client__input"
+                            value={draft}
+                            maxLength={300}
+                            aria-label={t('timeTrackingPage.invoices.registry.clientNameTitle')}
+                            onChange={(event) => setDraft(event.target.value)}
+                        />
+                        {sameCount > 1 ? (
+                            <label className="tt-inv-reg-client__all">
+                                <input type="checkbox" checked={everywhere} disabled={saving} onChange={(event) => setEverywhere(event.target.checked)} />
+                                <span>
+                                    {t('timeTrackingPage.invoices.registry.clientNameAll')
+                                        .replace('{count}', String(sameCount))
+                                        .replace('{name}', () => current)}
+                                </span>
+                            </label>
+                        ) : null}
+                        <p className="tt-inv-reg-client__hint">{t('timeTrackingPage.invoices.registry.clientNameHint')}</p>
+                        {original ? (
+                            <p className="tt-inv-reg-client__hint">
+                                {t('timeTrackingPage.invoices.registry.clientNameOriginal').replace('{name}', () => original)}
+                                {' '}
+                                <button type="button" className="tt-inv-reg-client__restore" disabled={saving} onClick={() => save('')}>
+                                    {t('timeTrackingPage.invoices.registry.clientNameRestore')}
+                                </button>
+                            </p>
+                        ) : null}
+                        {error ? <p className="tt-inv-reg-client__error" role="alert">{error}</p> : null}
+                    </div>
+                    <div className="tt-inv-dialog__foot">
+                        <button type="button" className="tt-reports__btn tt-reports__btn--outline" disabled={saving} onClick={onClose}>
+                            {t('timeTrackingPage.common.cancel')}
+                        </button>
+                        <button type="submit" className="tt-reports__btn tt-reports__btn--accent" disabled={saving || unchanged}>
+                            {saving ? t('timeTrackingPage.common.loading') : t('timeTrackingPage.common.save')}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>,
+        document.body,
+    );
+}
+
+function RegistryClientCell({ value, ariaLabel, onEdit }: { value: string; ariaLabel: string; onEdit: () => void }) {
+    const { t } = useI18n();
+    return (
+        <td className="tt-inv-reg__td tt-inv-reg__td--wide" title={value || undefined}>
+            <div className="tt-inv-reg-note">
+                <span className="tt-inv-reg__cell-text">{value || '\u00a0'}</span>
+                <button
+                    type="button"
+                    className="tt-inv-reg-note__edit"
+                    aria-label={ariaLabel}
+                    title={t('timeTrackingPage.invoices.registry.clientNameTitle')}
+                    onClick={onEdit}
+                >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+                    </svg>
+                </button>
+            </div>
+        </td>
+    );
+}
+
 function RegistryPartnerNoteCell({
     value,
     ariaLabel,
@@ -1321,6 +1464,8 @@ export function InvoiceRegistryPanel({
     const [loading, setLoading] = useState(true);
     const [dirty, setDirty] = useState(false);
     const [focus, setFocus] = useState<FocusCell>(null);
+    const [clientEdit, setClientEdit] = useState<InvoiceRegistryRow | null>(null);
+    const closeClientEdit = useCallback(() => setClientEdit(null), []);
     const [initialFilters] = useState(() => readInvoiceRegistryFilters(year));
     const [search, setSearch] = useState(initialFilters.search);
     const [partners, setPartners] = useState<Set<string>>(() => new Set(initialFilters.partners));
@@ -1466,6 +1611,7 @@ export function InvoiceRegistryPanel({
         let cancelled = false;
         setLoading(true);
         setFocus(null);
+        setClientEdit(null);
         if (filtersYearRef.current !== year) {
             const saved = readInvoiceRegistryFilters(year);
             setSearch(saved.search);
@@ -1913,6 +2059,18 @@ export function InvoiceRegistryPanel({
             return next;
         });
     };
+    const saveClientName = async (row: InvoiceRegistryRow, name: string, everywhere: boolean) => {
+        const targets = everywhere ? rowsOfSameClient(rows, row) : [row];
+        await saveInvoiceRegistryClientName(targets.map(systemInvoiceId).filter(Boolean), name);
+        const ids = new Set(targets.map((item) => item.id));
+        const next = rows.map((item) => (ids.has(item.id) ? withRegistryClientName(item, name) : item));
+        setRows((prev) => prev.map((item) => (ids.has(item.id) ? withRegistryClientName(item, name) : item)));
+        setClients((prev) => clientFilterAfterRename(prev, String(row.billedTo ?? ''), next, next.filter((item) => ids.has(item.id))));
+        showToast({
+            message: t('timeTrackingPage.invoices.registry.clientNameSaved').replace('{count}', String(targets.length)),
+            variant: 'success',
+        });
+    };
     const toggleMonth = (month: number) => {
         setMonths((prev) => {
             const next = new Set(prev);
@@ -2166,7 +2324,7 @@ export function InvoiceRegistryPanel({
         if (!fullscreen)
             return;
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !focus) {
+            if (e.key === 'Escape' && !focus && !clientEdit) {
                 e.preventDefault();
                 setFullscreen(false);
             }
@@ -2178,7 +2336,7 @@ export function InvoiceRegistryPanel({
             document.body.style.overflow = prevOverflow;
             window.removeEventListener('keydown', onKey);
         };
-    }, [fullscreen, focus]);
+    }, [fullscreen, focus, clientEdit]);
 
     const panel = (
         <div className={`tt-inv-reg${fullscreen ? ' tt-inv-reg--fullscreen' : ''}`} role="tabpanel" aria-label={t('timeTrackingPage.invoices.tabs.registry')}>
@@ -2499,6 +2657,16 @@ export function InvoiceRegistryPanel({
                                         const money = isInvoiceRegistryMoneyColumnKey(col.key);
                                         const systemStatus = year === '2026-system' && col.key === 'statusNote';
                                         const canEditCell = !usdColumn && (canEditYear || (systemStatus && !readOnly));
+                                        if (col.key === 'billedTo' && year === '2026-system' && !readOnly && invoiceId) {
+                                            return (
+                                                <RegistryClientCell
+                                                    key={col.key}
+                                                    value={val}
+                                                    ariaLabel={`${t('timeTrackingPage.invoices.registry.clientNameTitle')}, ${t('timeTrackingPage.invoices.registry.rowN').replace('{n}', String(idx + 1))}`}
+                                                    onEdit={() => setClientEdit(row)}
+                                                />
+                                            );
+                                        }
                                         if (col.editor === 'systemMoney') {
                                             return (
                                                 <RegistrySystemMoneyCell
@@ -2581,6 +2749,14 @@ export function InvoiceRegistryPanel({
                     </table>
                 </div>
             )}
+            {clientEdit ? (
+                <ClientNameDialog
+                    row={clientEdit}
+                    sameCount={rowsOfSameClient(rows, clientEdit).length}
+                    onClose={closeClientEdit}
+                    onSave={(name, everywhere) => saveClientName(clientEdit, name, everywhere)}
+                />
+            ) : null}
         </div>
     );
 
