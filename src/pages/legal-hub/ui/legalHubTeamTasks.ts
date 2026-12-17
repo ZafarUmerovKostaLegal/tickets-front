@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { MineTask } from './LegalHubMyTasks';
 import { listLegalHubTasks } from './legalHubTaskApi';
 import { useLegalHubLiveRefresh } from './legalHubLive';
+import { isTaskAssignee } from './legalHubTasks';
 
 export function activeTeamTasks(tasks: readonly MineTask[]): MineTask[] {
     return tasks.filter((task) => !task.done && !task.archived);
@@ -27,5 +28,5 @@ export function useTeamTasks(enabled = true): MineTask[] | null {
 }
 
 export function tasksOfMember(tasks: readonly MineTask[] | null, memberId: number): MineTask[] {
-    return (tasks ?? []).filter((task) => task.assigneeId === memberId);
+    return (tasks ?? []).filter((task) => isTaskAssignee(task, memberId));
 }

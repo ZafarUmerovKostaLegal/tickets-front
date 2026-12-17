@@ -7,6 +7,7 @@ import { DatePicker, LayoutSwapButton, SearchableSelect, showToast } from '@shar
 import { ProjectStageStrip } from './LegalHubProjectMap';
 import { runTaskAction, type ProjectStage } from './legalHubTeamApi';
 import { useSetLegalHubChrome } from './legalHubChrome';
+import { AssigneeAvatars, LegalHubAssigneesField } from './LegalHubAssignees';
 import { LegalHubTaskDrawer } from './LegalHubTaskDrawer';
 import { dueText, legalHubSectionUrl } from './legalHubShared';
 import { boardFilterScope, fetchLegalHubBoard, saveLegalHubColumns, saveLegalHubFilters } from './legalHubBoardApi';
@@ -17,12 +18,14 @@ import {
     MOCK_DONE_IDS,
     PERSON_LABEL,
     PROJECT_TITLE,
-    taskOwnerLabel,
+    taskOwnerLabels,
+    isTaskAssignee,
     taskProjectName,
     TASK_PEOPLE,
     TASK_PRIORITIES,
     TASK_PROJECTS,
     type HubTask,
+    type TaskAssignee,
     type TaskPersonId,
     type TaskPriorityId,
     type TaskProjectId,
@@ -587,7 +590,7 @@ export function LegalHubMyTasks({
     const scoped = useMemo(() => tasks.filter((task) => {
         if (scope && task.projectId && task.projectId !== scope)
             return false;
-        if (!scope && boardOwnerId != null && task.assigneeId != null && task.assigneeId !== boardOwnerId)
+        if (!scope && boardOwnerId != null && task.assigneeId != null && !isTaskAssignee(task, boardOwnerId))
             return false;
         if (project != null && task.project !== project)
             return false;
@@ -618,7 +621,7 @@ export function LegalHubMyTasks({
             return false;
         if (!needle)
             return true;
-        const owner = taskOwnerLabel(task).name;
+        const owner = taskOwnerLabels(task).map((person) => person.name).join(' ');
         const reviewer = task.reviewer && (TASK_PEOPLE as readonly string[]).includes(task.reviewer) ? PERSON_LABEL[task.reviewer].name : '';
         return `${task.title} ${taskProjectName(task)} ${task.workstream} ${owner} ${reviewer}`.toLowerCase().includes(needle);
     }), [needle, onlyLate, onlyUrgent, ownerFilter, priorityFilter, projectFilter, scoped, statusFilter, streamFilter]);
@@ -1232,7 +1235,7 @@ export function LegalHubMyTasks({
                                             ) : null}
                                             {group.tasks.map((task) => {
                                                 const column = columnOf(task);
-                                                const owner = taskOwnerLabel(task);
+                                                const owner = taskOwnerLabels(task).map((person) => person.name).join(', ');
                                                 const reviewer = task.reviewer && (TASK_PEOPLE as readonly string[]).includes(task.reviewer) ? PERSON_LABEL[task.reviewer] : null;
                                                 const stream = task.workstream && task.workstream !== '—' ? task.workstream : '';
                                                 const delta = dayDelta(task.clientOn);
@@ -1257,7 +1260,7 @@ export function LegalHubMyTasks({
                                                             {stream ? <small className="lh-mt__stream">{stream}</small> : null}
                                                         </td>
                                                         <td className="lh-mt__owner">
-                                                            <span>{owner.name}</span>
+                                                            <span title={owner}>{owner}</span>
                                                             {reviewer ? <small>→ {reviewer.name}</small> : null}
                                                         </td>
                                                         <td className="lh-mt__status">
@@ -1593,7 +1596,8 @@ const TaskCard = memo(function TaskCard({ task, showProject, draggable, lifting,
 }) {
     const { t, locale } = useI18n();
     const dragged = useRef(false);
-    const owner = taskOwnerLabel(task);
+    const owners = taskOwnerLabels(task);
+    const ownerNames = owners.map((person) => person.name).join(', ');
     const reviewer = task.reviewer && (TASK_PEOPLE as readonly string[]).includes(task.reviewer) ? PERSON_LABEL[task.reviewer] : null;
     const clientLate = !task.done && dayDelta(task.clientOn) < 0;
     const soon = !task.done && !clientLate && dayDelta(task.clientOn) <= 1;
@@ -1670,7 +1674,7 @@ const TaskCard = memo(function TaskCard({ task, showProject, draggable, lifting,
                         </span>
                     ) : null}
                 </span>
-                <span className={`lh-tasks__avatar${task.assigneeName ? '' : ` lh-tasks__avatar--${task.owner}`}`} title={reviewer ? `${owner.name} → ${reviewer.name}` : owner.name}>{owner.code}</span>
+                <AssigneeAvatars people={owners} tone={task.assigneeName ? '' : ` lh-tasks__avatar--${task.owner}`} title={reviewer ? `${ownerNames} → ${reviewer.name}` : ownerNames} />
             </span>
             <button
                 type="button"
@@ -1787,11 +1791,12 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
     const [internalOn, setInternalOn] = useState(() => plusDays(2));
     const [clientOn, setClientOn] = useState(() => plusDays(4));
     const [priority, setPriority] = useState<TaskPriorityId>('normal');
-    const [ownerId, setOwnerId] = useState(() => {
-        if (boardOwnerId != null && assignees.some((person) => person.id === boardOwnerId))
-            return boardOwnerId;
-        return assignees[0]?.id ?? me?.id ?? 0;
-    });
+    const defaultOwner = assignees.find((person) => person.id === boardOwnerId) ?? assignees[0] ?? me;
+    const [picked, setPicked] = useState<TaskAssignee[]>([]);
+    const stillHere = picked.filter((person) => assignees.some((item) => item.id === person.id));
+    const owners = stillHere.length > 0
+        ? stillHere
+        : defaultOwner ? [{ id: defaultOwner.id, name: defaultOwner.name, code: defaultOwner.code }] : [];
     const [reviewerId, setReviewerId] = useState<number | null>(null);
     const [approval, setApproval] = useState(false);
     const [instructions, setInstructions] = useState('');
@@ -1814,16 +1819,6 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
         if (next !== projectId)
             setProjectId(next);
     }, [fixedProjectId, openProjects, projectId]);
-    useEffect(() => {
-        if (assignees.some((person) => person.id === ownerId))
-            return;
-        const next = boardOwnerId != null && assignees.some((person) => person.id === boardOwnerId)
-            ? boardOwnerId
-            : assignees[0]?.id ?? me?.id ?? 0;
-        if (next !== ownerId)
-            setOwnerId(next);
-    }, [assignees, boardOwnerId, me?.id, ownerId]);
-
     const close = useCallback(() => {
         if (!savingRef.current)
             onClose();
@@ -1842,7 +1837,6 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
 
     const submit = async () => {
         const project = openProjects.find((item) => item.id === projectId) ?? null;
-        const owner = assignees.find((person) => person.id === ownerId) ?? (showOwner ? null : me);
         if (!title.trim()) {
             setError(t('legalHub.myTasksTitleRequired'));
             return;
@@ -1851,7 +1845,7 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
             setError(t('legalHub.myTasksProjectRequired'));
             return;
         }
-        if (owner == null) {
+        if (owners.length === 0) {
             setError(t('legalHub.taskFieldOwner'));
             return;
         }
@@ -1868,9 +1862,7 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
             title: title.trim(),
             projectId: project.id,
             projectLabel: project.client ? `${project.name} · ${project.client}` : project.name,
-            assigneeUserId: owner.id,
-            assigneeName: owner.name,
-            assigneeCode: owner.code,
+            assignees: owners,
             reviewerUserId: reviewerId,
             status: column && isBuiltin(column) ? statusOf(column) : 'todo',
             priority,
@@ -1957,24 +1949,10 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
                         />
                     </label>
                     {showOwner ? (
-                        <label className="lh-drawer__field">
-                            <span>{t('legalHub.taskFieldOwner')}</span>
-                            <SearchableSelect
-                                portalDropdown
-                                portalZIndex={6000}
-                                buttonClassName="lh-drawer__pick"
-                                aria-label={t('legalHub.taskFieldOwner')}
-                                placeholder={t('legalHub.taskFieldOwner')}
-                                emptyListText={t('legalHub.taskFilterAll')}
-                                noMatchText={t('legalHub.teamNoMatch')}
-                                value={String(ownerId)}
-                                items={assignees}
-                                getOptionValue={(item) => String(item.id)}
-                                getOptionLabel={(item) => item.position ? `${item.name} · ${item.position}` : item.name}
-                                getSearchText={(item) => `${item.name} ${item.position}`}
-                                onSelect={(item) => setOwnerId(item.id)}
-                            />
-                        </label>
+                        <div className="lh-drawer__field">
+                            <span>{t(owners.length > 1 ? 'legalHub.taskFieldOwners' : 'legalHub.taskFieldOwner')}</span>
+                            <LegalHubAssigneesField variant="form" value={owners} staff={assignees} onChange={setPicked} />
+                        </div>
                     ) : null}
                     <label className="lh-drawer__field">
                         <span>{t('legalHub.taskFieldReviewer')}</span>
@@ -1983,7 +1961,7 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
                             portalZIndex={6000}
                             buttonClassName="lh-drawer__pick"
                             aria-label={t('legalHub.taskFieldReviewer')}
-                            placeholder={me != null && ownerId !== me.id ? t('legalHub.taskReviewerDefaultMe') : `+ ${t('legalHub.taskAssign')}`}
+                            placeholder={me != null && owners.every((person) => person.id !== me.id) ? t('legalHub.taskReviewerDefaultMe') : `+ ${t('legalHub.taskAssign')}`}
                             emptyListText={t('legalHub.taskFilterAll')}
                             noMatchText={t('legalHub.teamNoMatch')}
                             value={reviewerId == null ? '' : String(reviewerId)}

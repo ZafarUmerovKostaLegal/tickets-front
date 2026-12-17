@@ -10,6 +10,8 @@ export type TaskPriorityId = (typeof TASK_PRIORITIES)[number];
 export const TASK_PEOPLE = ['ja1', 'ja2', 'ja3', 'a1', 'a2', 'partner'] as const;
 export type TaskPersonId = (typeof TASK_PEOPLE)[number];
 
+export type TaskAssignee = { id: number; name: string; code: string };
+
 export type HubTask = {
     id: string;
     project: TaskProjectId;
@@ -28,6 +30,7 @@ export type HubTask = {
     assigneeId?: number;
     assigneeName?: string;
     assigneeCode?: string;
+    assignees?: TaskAssignee[];
     autoRouted?: boolean;
     important?: boolean;
     waitingFor?: string;
@@ -68,6 +71,32 @@ export function taskOwnerLabel(task: Pick<HubTask, 'owner' | 'assigneeName' | 'a
     if ((TASK_PEOPLE as readonly string[]).includes(task.owner))
         return PERSON_LABEL[task.owner];
     return { name: task.owner, code: task.owner.slice(0, 2).toUpperCase() };
+}
+
+/** Everybody responsible for the task, the main person first. */
+export function taskAssignees(task: Pick<HubTask, 'assignees' | 'assigneeId' | 'assigneeName' | 'assigneeCode'>): TaskAssignee[] {
+    if (task.assignees?.length)
+        return task.assignees;
+    if (task.assigneeId == null)
+        return [];
+    return [{ id: task.assigneeId, name: task.assigneeName?.trim() ?? '', code: task.assigneeCode?.trim() ?? '' }];
+}
+
+export function isTaskAssignee(task: Parameters<typeof taskAssignees>[0], userId: number): boolean {
+    return taskAssignees(task).some((person) => person.id === userId);
+}
+
+/** The same list in the shape of the old single-assignee fields, so the main person never drifts apart. */
+export function assigneesPatch(people: TaskAssignee[]): Pick<HubTask, 'assignees' | 'assigneeId' | 'assigneeName' | 'assigneeCode'> {
+    return { assignees: people, assigneeId: people[0]?.id, assigneeName: people[0]?.name, assigneeCode: people[0]?.code };
+}
+
+export function taskOwnerLabels(task: Pick<HubTask, 'owner' | 'assignees' | 'assigneeId' | 'assigneeName' | 'assigneeCode'>): { name: string; code: string }[] {
+    const [, ...others] = taskAssignees(task);
+    return [taskOwnerLabel(task), ...others.map((person) => {
+        const name = person.name || `#${person.id}`;
+        return { name, code: person.code || name.slice(0, 2).toUpperCase() };
+    })];
 }
 
 export function isTaskProjectId(value: string | null | undefined): value is TaskProjectId {

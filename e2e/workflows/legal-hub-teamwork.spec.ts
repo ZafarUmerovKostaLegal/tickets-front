@@ -184,6 +184,67 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(falcon.getByText('Share purchase agreement — review')).toBeVisible();
     });
 
+    test('у задачи может быть несколько ответственных', async ({ page, loginAs }) => {
+        await page.addInitScript(() => {
+            try {
+                localStorage.setItem('lh-board-view', 'board');
+            }
+            catch {
+            }
+        });
+        await loginAs('partner');
+        await page.route('**/api/v1/time-tracking/projects?**', (route) => route.fulfill({ json: [{ id: 'p1', name: 'Project Falcon', client_id: 'c1', partner_auth_user_ids: [ME], participant_auth_user_ids: [11] }] }));
+        const hub = await openHub(page);
+        const card = page.locator('.lh-my__card', { hasText: 'SPA review' });
+        await card.click({ timeout: 60_000 });
+        const drawer = page.getByRole('dialog');
+        const owners = drawer.locator('.lh-owners');
+        await expect(drawer.getByRole('button', { name: 'Убрать из ответственных' })).toHaveCount(0);
+
+        for (const name of ['Анна Юрист', 'Иван Младший']) {
+            await owners.getByRole('button', { name: '+ Добавить ответственного' }).click();
+            await page.getByRole('option', { name }).click();
+            await expect(owners).toContainText(name);
+        }
+        await expect(drawer.getByText('Ответственные', { exact: true })).toBeVisible();
+        await expect.poll(() => hub.patches.map((row) => (row.body.assignees as { userId: number }[]).map((person) => person.userId)))
+            .toEqual([[ME, 11], [ME, 11, 12]]);
+        await owners.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: 'test-results/lh-owners-drawer.png' });
+
+        await drawer.getByRole('button', { name: 'Передать' }).click();
+        await expect(drawer.getByText(/остальные ответственные останутся/)).toBeVisible();
+        await drawer.getByRole('button', { name: 'Отмена' }).click();
+
+        await owners.getByRole('button', { name: 'Убрать из ответственных: Анна Юрист' }).click();
+        await expect(owners).not.toContainText('Анна Юрист');
+        await expect.poll(() => hub.patches.at(-1)?.body).toMatchObject({ assigneeUserId: ME, assignees: [{ userId: ME }, { userId: 12 }] });
+        await page.keyboard.press('Escape');
+        await expect(card.locator('.lh-tasks__avatar')).toHaveCount(2);
+        await expect(drawer).toBeHidden();
+        await page.screenshot({ path: 'test-results/lh-owners-board.png' });
+        await page.getByRole('button', { name: 'Список', exact: true }).click();
+        await expect(page.locator('.lh-mt__row', { hasText: 'SPA review' }).locator('.lh-mt__owner')).toContainText(', Иван Младший');
+        await page.screenshot({ path: 'test-results/lh-owners-list.png' });
+
+        let sent: Record<string, unknown> = {};
+        await page.route('**/api/v1/legal-hub/tasks', async (route) => {
+            if (route.request().method() !== 'POST')
+                return route.fallback();
+            sent = route.request().postDataJSON() as Record<string, unknown>;
+            return route.fulfill({ status: 201, json: { ...sent, id: 't9', reviewerUserId: null, createdAt: NOW, updatedAt: NOW } });
+        });
+        await page.getByRole('button', { name: /Новая задача/ }).first().click();
+        const dialog = page.getByRole('dialog', { name: 'Новая задача' });
+        await dialog.getByPlaceholder(/./).first().fill('Due diligence memo');
+        await dialog.getByRole('button', { name: '+ Добавить ответственного' }).click();
+        await page.getByRole('option', { name: 'Анна Юрист' }).click();
+        await page.screenshot({ path: 'test-results/lh-owners-create.png' });
+        await dialog.getByRole('button', { name: 'Создать задачу' }).click();
+        await expect(dialog).toBeHidden();
+        expect((sent.assignees as { userId: number }[]).map((person) => person.userId)).toHaveLength(2);
+    });
+
     test('карточку можно перетащить в «Утверждено» — это «Принять работу»', async ({ page, loginAs }) => {
         await page.addInitScript(() => {
             try {

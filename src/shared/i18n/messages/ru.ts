@@ -304,6 +304,9 @@ export const ruMessages: Messages = {
         taskTabFiles: 'Файлы',
         taskTabComments: 'Комментарии',
         taskTabHistory: 'История',
+        taskFieldOwners: 'Ответственные',
+        taskOwnerAdd: 'Добавить ответственного',
+        taskOwnerRemove: 'Убрать из ответственных',
         taskFieldOwner: 'Ответственный',
         taskFieldReviewer: 'Проверяющий',
         taskFieldInternal: 'Внутренний срок',
@@ -390,6 +393,7 @@ export const ruMessages: Messages = {
         actApprove: 'Принять работу',
         actReassign: 'Передать',
         actReviewer: 'Проверяющий',
+        actReassignOne: 'Заменится только {name}, остальные ответственные останутся.',
         actAssignee: 'Новый исполнитель',
         actPickPerson: 'Выберите сотрудника из команды',
         actReturnPh: 'Что нужно доработать',
@@ -1718,6 +1722,9 @@ export type Messages = {
         taskTabFiles: string;
         taskTabComments: string;
         taskTabHistory: string;
+        taskFieldOwners: string;
+        taskOwnerAdd: string;
+        taskOwnerRemove: string;
         taskFieldOwner: string;
         taskFieldReviewer: string;
         taskFieldInternal: string;
@@ -1804,6 +1811,7 @@ export type Messages = {
         actApprove: string;
         actReassign: string;
         actReviewer: string;
+        actReassignOne: string;
         actAssignee: string;
         actPickPerson: string;
         actReturnPh: string;

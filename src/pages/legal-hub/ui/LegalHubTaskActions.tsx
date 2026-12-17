@@ -3,6 +3,7 @@ import { useI18n, type TranslationKey } from '@shared/i18n';
 import { SearchableSelect } from '@shared/ui';
 import type { MineTask } from './LegalHubMyTasks';
 import type { LegalHubTaskActivity, TaskActionId } from './legalHubTaskApi';
+import type { TaskAssignee } from './legalHubTasks';
 import { fetchHubTeams, runTaskAction, teammates, type TeamPerson } from './legalHubTeamApi';
 
 const LABEL: Record<TaskActionId, TranslationKey> = {
@@ -17,11 +18,12 @@ function needsForm(action: TaskActionId, hasReviewer: boolean): boolean {
     return action === 'return' || action === 'reassign' || action === 'approve' || (action === 'submit' && !hasReviewer);
 }
 
-export function LegalHubTaskActions({ taskId, actions, reviewerId, assigneeId, onDone }: {
+export function LegalHubTaskActions({ taskId, actions, reviewerId, assignees, viewerId, onDone }: {
     taskId: string;
     actions: TaskActionId[];
     reviewerId?: number | null;
-    assigneeId?: number | null;
+    assignees: TaskAssignee[];
+    viewerId?: number | null;
     onDone: (result: { task: MineTask | null; activity: LegalHubTaskActivity }) => void;
 }) {
     const { t } = useI18n();
@@ -82,7 +84,8 @@ export function LegalHubTaskActions({ taskId, actions, reviewerId, assigneeId, o
     };
 
     const pickPerson = open === 'reassign' || (open === 'submit' && !reviewerId);
-    const choices = people.filter((person) => person.id !== assigneeId);
+    const leaving = assignees.find((person) => person.id === viewerId) ?? assignees[0];
+    const choices = people.filter((person) => person.id !== leaving?.id);
     const commentRequired = open === 'return';
     const canConfirm = !busy && (!pickPerson || personId != null) && (!commentRequired || comment.trim().length > 0);
 
@@ -123,6 +126,11 @@ export function LegalHubTaskActions({ taskId, actions, reviewerId, assigneeId, o
                                 onSelect={(person) => setPersonId(person.id)}
                             />
                             <small>{t('legalHub.actOnlyTeam')}</small>
+                            {open === 'reassign' && leaving && assignees.length > 1 ? (
+                                <small>
+                                    {t('legalHub.actReassignOne').replace('{name}', leaving.name || people.find((person) => person.id === leaving.id)?.name || `#${leaving.id}`)}
+                                </small>
+                            ) : null}
                         </label>
                     ) : null}
                     <textarea

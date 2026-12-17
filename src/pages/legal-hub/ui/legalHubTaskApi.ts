@@ -1,6 +1,6 @@
 import { apiFetch } from '@shared/api';
 import type { MineTask } from './LegalHubMyTasks';
-import type { TaskCheck, TaskComment, TaskFile, TaskHistory, TaskHistoryKind, TaskPriorityId, TaskStatusId } from './legalHubTasks';
+import type { TaskAssignee, TaskCheck, TaskComment, TaskFile, TaskHistory, TaskHistoryKind, TaskPriorityId, TaskStatusId } from './legalHubTasks';
 
 type ApiTask = {
     commentCount?: unknown;
@@ -14,6 +14,7 @@ type ApiTask = {
     reviewerUserId?: unknown;
     assigneeName?: unknown;
     assigneeCode?: unknown;
+    assignees?: unknown;
     projectId?: unknown;
     projectLabel?: unknown;
     priority?: unknown;
@@ -49,6 +50,24 @@ function stamp(value: unknown): { when: string; time: string } {
     };
 }
 
+function readAssignees(value: unknown): TaskAssignee[] | undefined {
+    if (!Array.isArray(value))
+        return undefined;
+    return value.flatMap((item) => {
+        const row = item as { userId?: unknown; name?: unknown; code?: unknown } | null;
+        return typeof row?.userId === 'number' ? [{ id: row.userId, name: text(row.name).trim(), code: text(row.code).trim() }] : [];
+    });
+}
+
+function assigneesBody(people: TaskAssignee[]) {
+    return {
+        assignees: people.map((person) => ({ userId: person.id, name: person.name, code: person.code })),
+        assigneeUserId: people[0]?.id,
+        assigneeName: people[0]?.name,
+        assigneeCode: people[0]?.code,
+    };
+}
+
 export function mineTaskFromApi(row: ApiTask): MineTask | null {
     const id = text(row.id);
     const title = text(row.title).trim();
@@ -68,6 +87,7 @@ export function mineTaskFromApi(row: ApiTask): MineTask | null {
         assigneeId: typeof row.assigneeUserId === 'number' ? row.assigneeUserId : undefined,
         assigneeName: text(row.assigneeName),
         assigneeCode: text(row.assigneeCode),
+        assignees: readAssignees(row.assignees),
         reviewer: row.approval === true ? 'partner' : null,
         reviewerId: typeof row.reviewerUserId === 'number' ? row.reviewerUserId : undefined,
         status: (STATUSES.has(status) ? status : 'todo') as TaskStatusId,
@@ -116,9 +136,7 @@ export async function createLegalHubTask(input: {
     title: string;
     projectId: string;
     projectLabel: string;
-    assigneeUserId: number;
-    assigneeName: string;
-    assigneeCode: string;
+    assignees: TaskAssignee[];
     reviewerUserId?: number | null;
     status: string;
     priority: string;
@@ -136,9 +154,7 @@ export async function createLegalHubTask(input: {
                 title: input.title,
                 description: input.instructions,
                 status: input.status,
-                assigneeUserId: input.assigneeUserId,
-                assigneeName: input.assigneeName,
-                assigneeCode: input.assigneeCode,
+                ...assigneesBody(input.assignees),
                 reviewerUserId: input.reviewerUserId ?? null,
                 projectId: input.projectId,
                 projectLabel: input.projectLabel,
@@ -294,9 +310,7 @@ export async function patchLegalHubTask(taskId: string, patch: {
     important?: boolean;
     projectId?: string;
     projectLabel?: string;
-    assigneeUserId?: number;
-    assigneeName?: string;
-    assigneeCode?: string;
+    assignees?: TaskAssignee[];
     status?: string;
     boardColumn?: string;
     reviewerUserId?: number | null;
@@ -315,7 +329,7 @@ export async function patchLegalHubTask(taskId: string, patch: {
         const response = await apiFetch(`/api/v1/legal-hub/tasks/${encodeURIComponent(taskId)}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(patch),
+            body: JSON.stringify(patch.assignees ? { ...patch, ...assigneesBody(patch.assignees) } : patch),
         });
         return response.ok;
     }

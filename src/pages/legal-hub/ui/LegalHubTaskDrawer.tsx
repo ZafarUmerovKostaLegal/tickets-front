@@ -20,14 +20,18 @@ import {
     type TaskActionId,
 } from './legalHubTaskApi';
 import { LegalHubFilePreview } from './LegalHubFilePreview';
+import { LegalHubAssigneesField } from './LegalHubAssignees';
 import { LegalHubTaskActions } from './LegalHubTaskActions';
 import { useLegalHubLive } from './legalHubLive';
 import {
-    PERSON_LABEL,
     PROJECT_LABEL,
     TASK_PRIORITIES,
+    assigneesPatch,
+    taskAssignees,
     taskDrawerDetail,
+    taskOwnerLabel,
     type HubTask,
+    type TaskAssignee,
     type TaskCheck,
     type TaskComment,
     type TaskFile,
@@ -61,7 +65,7 @@ const HISTORY_LABEL: Record<TaskHistory['kind'], TranslationKey> = {
     edited: 'legalHub.taskHistEdited',
 };
 
-export type TaskEdit = Partial<Pick<HubTask, 'title' | 'priority' | 'important' | 'projectId' | 'projectName' | 'assigneeId' | 'assigneeName' | 'assigneeCode'>> & { instructions?: string };
+export type TaskEdit = Partial<Pick<HubTask, 'title' | 'priority' | 'important' | 'projectId' | 'projectName' | 'assigneeId' | 'assigneeName' | 'assigneeCode' | 'assignees'>> & { instructions?: string };
 
 const PRIORITY_LABEL: Record<TaskPriorityId, TranslationKey> = {
     high: 'legalHub.taskPriorityHigh',
@@ -163,7 +167,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     task: HubTask;
     owner: { code: string; name: string } | null;
     onClose: () => void;
-    onReviewed?: (patch: { status?: TaskStatusId; boardColumn: string; reviewerId?: number; done?: boolean; approval?: boolean; assigneeId?: number }) => void;
+    onReviewed?: (patch: { status?: TaskStatusId; boardColumn: string; reviewerId?: number; done?: boolean; approval?: boolean } & Partial<ReturnType<typeof assigneesPatch>>) => void;
     onEdited?: (patch: TaskEdit) => void;
 }) {
     const { t, locale } = useI18n();
@@ -214,17 +218,8 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     const [titleDraft, setTitleDraft] = useState<string | null>(null);
     const [savedInstructions, setSavedInstructions] = useState(stored.instructions || seed.instructions);
     const [project, setProject] = useState({ id: task.projectId ?? '', name: task.projectName?.trim() || PROJECT_LABEL[task.project] });
-    const [assignee, setAssignee] = useState<{ id: number | null; name: string; code: string }>({
-        id: task.assigneeId ?? null,
-        name: task.assigneeName?.trim() ?? '',
-        code: task.assigneeCode?.trim() ?? '',
-    });
-    const assigneePerson = assignee.id != null ? staff.find((person) => person.id === assignee.id) : undefined;
-    const ownerPerson = assignee.id !== (task.assigneeId ?? null) && assignee.name
-        ? { name: assignee.name, code: assignee.code || assignee.name.slice(0, 2).toUpperCase() }
-        : owner ?? (task.assigneeName?.trim()
-            ? { name: task.assigneeName.trim(), code: task.assigneeCode?.trim() || task.assigneeName.trim().slice(0, 2).toUpperCase() }
-            : PERSON_LABEL[task.owner]);
+    const [assignees, setAssignees] = useState<TaskAssignee[]>(() => taskAssignees(task));
+    const ownerPerson = owner ?? taskOwnerLabel(task);
     const projectItems = projects.some((item) => item.id === project.id) || !project.id
         ? projects
         : [{ id: project.id, name: project.name, client: '', accessIds: [] }, ...projects];
@@ -395,7 +390,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
             setApproved(isApprovedTask(fresh));
             setReviewerNow(fresh.reviewerId ?? null);
             setReviewerId(fresh.reviewerId ?? null);
-            setAssignee({ id: fresh.assigneeId ?? null, name: fresh.assigneeName?.trim() ?? '', code: fresh.assigneeCode?.trim() ?? '' });
+            setAssignees(taskAssignees(fresh));
             if (fresh.projectId)
                 setProject({ id: fresh.projectId, name: fresh.projectName?.trim() || project.name });
             if (titleDraft == null)
@@ -643,7 +638,8 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                     taskId={task.id}
                     actions={actions}
                     reviewerId={reviewerNow}
-                    assigneeId={task.assigneeId ?? null}
+                    assignees={assignees}
+                    viewerId={userId}
                     onDone={({ task: next, activity }) => {
                         applyActivity(activity);
                         if (!next)
@@ -651,12 +647,13 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                         setStatus(next.status);
                         setApproved(isApprovedTask(next));
                         setReviewerNow(next.reviewerId ?? null);
+                        setAssignees(taskAssignees(next));
                         onReviewed?.({
                             status: next.status,
                             boardColumn: next.boardColumn ?? next.status,
                             reviewerId: next.reviewerId,
                             done: next.done,
-                            assigneeId: next.assigneeId,
+                            ...assigneesPatch(taskAssignees(next)),
                         });
                     }}
                 />
@@ -708,38 +705,17 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                                 </div>
                                 {staff.length > 0 ? (
                                     <div className="lh-drawer__row">
-                                        <span>{t('legalHub.taskFieldOwner')}</span>
-                                        <SearchableSelect
-                                            portalDropdown
-                                            portalZIndex={6000}
-                                            className="lh-drawer__assign"
-                                            buttonClassName="lh-drawer__assign-btn"
-                                            aria-label={t('legalHub.taskFieldOwner')}
-                                            placeholder={ownerPerson.name}
-                                            emptyListText={t('legalHub.taskFilterAll')}
-                                            noMatchText={t('legalHub.teamNoMatch')}
-                                            value={assigneePerson ? String(assigneePerson.id) : ''}
-                                            items={staff}
-                                            getOptionValue={(item) => String(item.id)}
-                                            getOptionLabel={(item) => `${item.name} · ${item.position}`}
-                                            getSearchText={(item) => `${item.name} ${item.position} ${item.code}`}
-                                            onSelect={(item) => {
-                                                if (item.id === assignee.id)
-                                                    return;
-                                                const before = assignee;
-                                                setAssignee({ id: item.id, name: item.name, code: item.code });
-                                                save(
-                                                    { assigneeUserId: item.id, assigneeName: item.name, assigneeCode: item.code },
-                                                    { assigneeId: item.id, assigneeName: item.name, assigneeCode: item.code },
-                                                    () => setAssignee(before),
-                                                );
+                                        <span>{t(assignees.length > 1 ? 'legalHub.taskFieldOwners' : 'legalHub.taskFieldOwner')}</span>
+                                        <LegalHubAssigneesField
+                                            variant="drawer"
+                                            value={assignees}
+                                            staff={staff}
+                                            fallback={assignees.length < 2 ? ownerPerson : undefined}
+                                            onChange={(next) => {
+                                                const before = assignees;
+                                                setAssignees(next);
+                                                save({ assignees: next }, assigneesPatch(next), () => setAssignees(before));
                                             }}
-                                            renderButtonContent={() => (
-                                                <span className="lh-drawer__person">
-                                                    <span className={`lh-tasks__avatar lh-tasks__avatar--${assigneePerson ? 'member' : ownerTone}`} aria-hidden>{assigneePerson?.code ?? ownerPerson.code}</span>
-                                                    {assigneePerson?.name ?? ownerPerson.name}
-                                                </span>
-                                            )}
                                         />
                                     </div>
                                 ) : (
