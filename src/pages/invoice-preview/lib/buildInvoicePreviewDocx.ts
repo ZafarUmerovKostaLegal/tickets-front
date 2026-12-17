@@ -39,7 +39,7 @@ import {
 } from './invoicePreviewPackShared';
 import { getInvoice } from '@entities/time-tracking';
 import { ensureMehnatSeparatedPack, fixedFeeScopeText, mergeTimeReportPackPreferLiveExpenses, timeReportPackHasContent, trimTrailingEmptyDetailSlots, type InvoiceTimeReportDetailRow, type InvoiceTimeReportPack } from './invoiceTimeReportModel';
-import { splitDetailRowsForPagedTimeReport } from './invoiceTimeReportChunking';
+import { timeReportChunksForExport } from './invoiceTimeReportChunking';
 import { rasterizeInvoiceLogoSvg } from './invoiceCoverLogoRaster';
 import { loadCoverSignaturePng } from './invoiceCoverSignature';
 import { withIssuedInvoiceTotals } from './issuedInvoiceTotals';
@@ -357,6 +357,8 @@ function timeReportDocxSectionChildren(
     const SW = pctWidths([22, 18, 18, 10, 16, 16]);
 
     const detailHeader = new TableRow({
+        tableHeader: true,
+        cantSplit: true,
         children: [
             trHeadCell(labels.date, DW[0] ?? 12),
             trHeadCell(labels.initials, DW[1] ?? 10),
@@ -369,6 +371,7 @@ function timeReportDocxSectionChildren(
         ],
     });
     const detailBodyRows: TableRow[] = detailChunk.map((r) => new TableRow({
+        cantSplit: true,
         children: detailCells(r),
     }));
 
@@ -491,6 +494,8 @@ function timeReportDocxSectionChildren(
                 ];
             };
             const mehnatHeader = new TableRow({
+                tableHeader: true,
+                cantSplit: true,
                 children: [
                     trHeadCell(labels.date, MW[0] ?? 13),
                     trHeadCell(labels.initials, MW[1] ?? 8),
@@ -503,6 +508,7 @@ function timeReportDocxSectionChildren(
                 ],
             });
             const mehnatBodyRows: TableRow[] = mehnatRows.map((r) => new TableRow({
+                cantSplit: true,
                 children: mehnatCells(r),
             }));
             mehnatBodyRows.push(new TableRow({
@@ -536,6 +542,8 @@ function timeReportDocxSectionChildren(
         if (fixedFeeRows.length > 0) {
             const FW = pctWidths([46, 24, 30]);
             const fixedFeeHeader = new TableRow({
+                tableHeader: true,
+                cantSplit: true,
                 children: [
                     trHeadCell(labels.fixedFeeScope, FW[0] ?? 46),
                     trHeadCell(labels.fixedFeeCol, FW[1] ?? 24),
@@ -543,6 +551,7 @@ function timeReportDocxSectionChildren(
                 ],
             });
             const fixedFeeBodyRows: TableRow[] = fixedFeeRows.map((r) => new TableRow({
+                cantSplit: true,
                 children: [
                     trBodyTextCell(fixedFeeScopeText(r), FW[0]!, AlignmentType.LEFT),
                     trBodyTextCell(labels.fixedFeeCol, FW[1]!, AlignmentType.LEFT),
@@ -575,6 +584,8 @@ function timeReportDocxSectionChildren(
         }
 
         const summaryHeader = new TableRow({
+            tableHeader: true,
+            cantSplit: true,
             children: [
                 trHeadCell(labels.initials, SW[0] ?? 9),
                 trHeadCell(labels.name, SW[1] ?? 26),
@@ -585,6 +596,7 @@ function timeReportDocxSectionChildren(
             ],
         });
         const summaryDataRows: TableRow[] = pack.summarySlots.map((r) => new TableRow({
+            cantSplit: true,
             children: [
                 trBodyTextCell(r.initials, SW[0]!, AlignmentType.LEFT),
                 trBodyTextCell(r.name, SW[1]!, AlignmentType.LEFT),
@@ -630,6 +642,8 @@ function timeReportDocxSectionChildren(
         if (expenseRows.length > 0) {
             const EW = pctWidths([18, 52, 30]);
             const expenseHeader = new TableRow({
+                tableHeader: true,
+                cantSplit: true,
                 children: [
                     trHeadCell(labels.date, EW[0] ?? 18),
                     trHeadCell(labels.description, EW[1] ?? 52),
@@ -637,6 +651,7 @@ function timeReportDocxSectionChildren(
                 ],
             });
             const expenseDataRows: TableRow[] = expenseRows.map((r) => new TableRow({
+                cantSplit: true,
                 children: [
                     trBodyTextCell(r.date, EW[0]!, AlignmentType.LEFT),
                     trBodyTextCell(r.description, EW[1]!, AlignmentType.LEFT),
@@ -1144,7 +1159,7 @@ export async function buildInvoicePreviewDocxBlob(rawInput: InvoicePreviewPackIn
     const timeReportPack = ensureMehnatSeparatedPack(
         await overlayExpenseAmountsFromRegistry(timeReportPackRaw, projectId, { trustCurrent: session?.mode === 'existing' }),
     );
-    const trChunks = splitDetailRowsForPagedTimeReport(timeReportPack.detailSlots);
+    const trChunks = timeReportChunksForExport(timeReportPack.detailSlots, input.timeReportChunkSizes);
     const combinedPreviewPages = input.combinedReport
         ? Math.max(1, planCombinedReportPreviewPages(input.combinedReport).length)
         : 0;

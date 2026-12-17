@@ -85,6 +85,54 @@ export function splitDetailRowsForPagedTimeReport(
     return chunks;
 }
 
+/** Heights of the report as it will be printed, in CSS pixels. */
+export type TimeReportMeasure = {
+    rowHeights: readonly number[];
+    /** Room for detail rows on the first and on every following page. */
+    firstRoom: number;
+    nextRoom: number;
+    /** Extra height the totals, summary and expenses take on the last page. */
+    tail: number;
+};
+
+/** Fills each page with as many measured rows as fit; null when the measure belongs to other rows. */
+export function splitDetailRowsByMeasure(
+    rows: readonly InvoiceTimeReportDetailRow[],
+    measure: TimeReportMeasure | null,
+): InvoiceTimeReportDetailRow[][] | null {
+    const trimmed = trimTrailingEmptyDetailSlots(rows);
+    if (!measure || trimmed.length === 0 || measure.rowHeights.length !== trimmed.length)
+        return null;
+    const chunks: InvoiceTimeReportDetailRow[][] = [];
+    let i = 0;
+    while (i < trimmed.length) {
+        const room = chunks.length === 0 ? measure.firstRoom : measure.nextRoom;
+        const remaining = trimmed.length - i;
+        if (remaining === 1 || unitSum(measure.rowHeights, i, remaining) + measure.tail <= room) {
+            chunks.push(trimmed.slice(i));
+            break;
+        }
+        let take = 1;
+        while (take < remaining - 1 && unitSum(measure.rowHeights, i, take + 1) <= room)
+            take += 1;
+        chunks.push(trimmed.slice(i, i + take));
+        i += take;
+    }
+    return chunks;
+}
+
+/** Same pages as in the preview when their sizes are known, otherwise the estimated ones. */
+export function timeReportChunksForExport(
+    rows: readonly InvoiceTimeReportDetailRow[],
+    sizes: readonly number[] | undefined,
+): InvoiceTimeReportDetailRow[][] {
+    const trimmed = trimTrailingEmptyDetailSlots(rows);
+    if (!sizes?.length || trimmed.length === 0 || unitSum(sizes, 0, sizes.length) !== trimmed.length)
+        return splitDetailRowsForPagedTimeReport(rows);
+    let from = 0;
+    return sizes.map((size) => trimmed.slice(from, from += size));
+}
+
 export function timeReportPagedChunkCount(rows: readonly InvoiceTimeReportDetailRow[]): number {
     return splitDetailRowsForPagedTimeReport(rows).length;
 }

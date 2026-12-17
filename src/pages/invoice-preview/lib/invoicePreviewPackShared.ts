@@ -92,6 +92,8 @@ export type InvoicePreviewPackInput = {
     legalOverrides?: InvoiceLegalPageOverrides;
 
     selectedPageNumbers?: number[];
+    /** Detail rows per report page in the preview: ``selectedPageNumbers`` counts those pages. */
+    timeReportChunkSizes?: number[];
     showServiceInitiatorName?: boolean;
     verifyTimeReportRates?: boolean;
     combinedReport?: CombinedReportSnapshot | null;

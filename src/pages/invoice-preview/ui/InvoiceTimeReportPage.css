@@ -427,7 +427,7 @@ textarea.tt-inv-tr__title-input:focus {
 }
 
 .tt-inv-tr__tbody td.tt-inv-tr__cell--wrap {
-  white-space: break-spaces;
+  white-space: pre-wrap;
 }
 
 .tt-inv-tr--editable .tt-inv-tr__cell-input--multiline {

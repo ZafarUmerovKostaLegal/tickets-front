@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+    splitDetailRowsByMeasure,
     splitDetailRowsForPagedTimeReport,
+    timeReportChunksForExport,
     TIME_REPORT_PDF_ROWS_LAST_CHUNK,
     TIME_REPORT_PDF_ROWS_MID_CHUNK,
 } from './invoiceTimeReportChunking';
@@ -87,5 +89,37 @@ describe('splitDetailRowsForPagedTimeReport', () => {
         const denser = splitDetailRowsForPagedTimeReport(rows, { unitScale: 1.5 });
         expect(denser.length).toBeGreaterThan(normal.length);
         expect(denser.flat()).toHaveLength(30);
+    });
+});
+
+describe('splitDetailRowsByMeasure', () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => row(String(i + 1)));
+    const measure = (heights: number[], tail = 100) => ({ rowHeights: heights, firstRoom: 300, nextRoom: 250, tail });
+    const sizes = (heights: number[], tail?: number) =>
+        splitDetailRowsByMeasure(rows(heights.length), measure(heights, tail))?.map((c) => c.length);
+
+    it('fills pages by the measured heights and keeps room for the totals on the last one', () => {
+        expect(sizes([100, 100])).toEqual([2]);
+        expect(sizes([100, 100, 100])).toEqual([2, 1]);
+        expect(sizes([100, 100, 100, 100, 100, 100])).toEqual([3, 2, 1]);
+    });
+
+    it('never loses a row that is taller than a page or squeezed by a long tail', () => {
+        expect(sizes([400, 50, 50])).toEqual([1, 2]);
+        expect(sizes([50, 50], 900)).toEqual([1, 1]);
+    });
+
+    it('is not used for other rows than the measured ones', () => {
+        expect(splitDetailRowsByMeasure(rows(3), measure([100, 100]))).toBeNull();
+        expect(splitDetailRowsByMeasure(rows(3), null)).toBeNull();
+    });
+});
+
+describe('timeReportChunksForExport', () => {
+    it('repeats the preview pages and falls back when the sizes do not match', () => {
+        const rows = Array.from({ length: 6 }, (_, i) => row(String(i + 1)));
+        expect(timeReportChunksForExport(rows, [3, 2, 1]).map((c) => c.length)).toEqual([3, 2, 1]);
+        expect(timeReportChunksForExport(rows, [3, 2, 1]).flat()).toEqual(rows);
+        expect(timeReportChunksForExport(rows, [3, 2])).toEqual(splitDetailRowsForPagedTimeReport(rows));
     });
 });

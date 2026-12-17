@@ -31,7 +31,7 @@ import {
     invoicePreviewPageCount,
     type InvoiceLegalPageOverrides,
 } from './invoiceLegalPageModel';
-import { splitDetailRowsForPagedTimeReport } from './invoiceTimeReportChunking';
+import { timeReportChunksForExport } from './invoiceTimeReportChunking';
 import { COVER_LETTERHEAD_LOGO_ASPECT, LEGAL_VERT_LOGO_ASPECT, rasterizeInvoiceLogoSvg } from './invoiceCoverLogoRaster';
 import { loadCoverSignaturePng } from './invoiceCoverSignature';
 import { countCombinedReportPages, drawCombinedReportPages } from './drawCombinedFeesReportPdf';
@@ -1944,7 +1944,7 @@ export async function buildInvoicePreviewPdfBlob(rawInput: InvoicePreviewPackInp
     const showInitiatorName = input.showServiceInitiatorName === true;
     const detailPlans = paginateDetailRowsForPdf(timeReport.detailSlots, model, timeReport, font, fontBold, showInitiatorName);
     const pdfPageCount = 2 + detailPlans.length;
-    const previewTrChunks = splitDetailRowsForPagedTimeReport(timeReport.detailSlots);
+    const previewTrChunks = timeReportChunksForExport(timeReport.detailSlots, input.timeReportChunkSizes);
     const previewPageCount = invoicePreviewPageCount(previewTrChunks.length);
     const selectedPreview = selectedPageNumbers?.length ? new Set(selectedPageNumbers) : null;
     const selectedPdf = remapPreviewPageSelectionToPdf(selectedPreview, previewPageCount, pdfPageCount);
