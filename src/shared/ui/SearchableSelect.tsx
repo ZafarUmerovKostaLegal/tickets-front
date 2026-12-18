@@ -232,8 +232,7 @@ function SearchableSelectInner<T>({
                 ? { ...box, maxH: Math.min(box.maxH, portalMaxHeight) }
                 : box);
         };
-        // A scroll inside a modal body can carry the field out of sight while the fixed list stays on screen:
-        // close the list once its field leaves the visible part of the scrolled container.
+
         const onScroll = (event: Event) => {
             const target = event.target;
             const anchor = wrapRef.current;
