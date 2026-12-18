@@ -3993,6 +3993,24 @@ body[data-theme='dark'] .lh-tasks__route { color: #c4b5fd; }
   opacity: 0.6;
 }
 
+.lh-drawer__check-tool--danger.is-armed,
+.lh-drawer__check-tool--danger:focus-visible {
+  border-color: color-mix(in srgb, var(--app-danger, #dc2626) 55%, var(--app-border));
+  color: var(--app-danger, #dc2626);
+}
+
+.lh-drawer__check-tool--danger.is-armed {
+  background: color-mix(in srgb, var(--app-danger, #dc2626) 10%, var(--app-surface));
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .lh-drawer__check-tool--danger:hover {
+    border-color: color-mix(in srgb, var(--app-danger, #dc2626) 55%, var(--app-border));
+    color: var(--app-danger, #dc2626);
+  }
+}
+
 .lh-drawer__check-tool.is-on {
   border-color: color-mix(in srgb, var(--app-accent) 45%, var(--app-border));
   color: var(--app-accent);

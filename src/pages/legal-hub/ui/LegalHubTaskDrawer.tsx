@@ -8,6 +8,7 @@ import {
     addLegalHubCheck,
     addLegalHubCheckNote,
     addLegalHubComment,
+    deleteLegalHubCheck,
     deleteLegalHubCheckNote,
     deleteLegalHubFile,
     fetchLegalHubTaskActivity,
@@ -210,6 +211,14 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
         setCheckEditState(next);
     };
     const [checkSaving, setCheckSaving] = useState<string | null>(null);
+    // Deleting an item takes two clicks: the first arms the button («Удалить?»), the second deletes.
+    const [checkArmed, setCheckArmed] = useState<string | null>(null);
+    useEffect(() => {
+        if (checkArmed == null)
+            return undefined;
+        const timer = window.setTimeout(() => setCheckArmed(null), 4000);
+        return () => window.clearTimeout(timer);
+    }, [checkArmed]);
     const [panel, setPanel] = useState<{ id: string; kind: 'notes' | 'files' } | null>(null);
     const [noteDraft, setNoteDraft] = useState('');
     const threadRef = useRef<HTMLDivElement>(null);
@@ -489,6 +498,24 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
             applyActivity(activity);
         });
     };
+    const removeCheck = (id: string) => {
+        if (checkArmed !== id) {
+            setCheckArmed(id);
+            return;
+        }
+        setCheckArmed(null);
+        const before = checks;
+        setChecks((rows) => rows.filter((item) => item.id !== id));
+        setPanel((current) => current?.id === id ? null : current);
+        void deleteLegalHubCheck(task.id, id).then((activity) => {
+            if (activity == null) {
+                setChecks(before);
+                setReviewError(t('legalHub.taskSaveError'));
+                return;
+            }
+            applyActivity(activity);
+        });
+    };
     const addComment = () => {
         const pending = commentFiles;
         const text = commentDraft.trim() || (pending[0]?.name ?? '');
@@ -544,13 +571,13 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                         <li key={file.id}>
                             <span className={`lh-drawer__file-mark lh-drawer__file-mark--${fileMarkKind(file.name)}`}>{fileMarkLabel(file.name)}</span>
                             <span className="lh-drawer__file-body">
-                            <button
-                                type="button"
-                                className="lh-drawer__file-open"
-                                onClick={() => setPreview({ id: file.id, name: file.name })}
-                            >
-                                <strong>{file.name}</strong>
-                            </button>
+                                <button
+                                    type="button"
+                                    className="lh-drawer__file-open"
+                                    onClick={() => setPreview({ id: file.id, name: file.name })}
+                                >
+                                    <strong>{file.name}</strong>
+                                </button>
                                 <small>{file.size} · {file.when}</small>
                             </span>
                             <button
@@ -586,648 +613,659 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     return (
         <>
             {createPortal(
-        <div className={`lh-drawer${closing ? ' is-closing' : ''}`} role="presentation" onMouseDown={requestClose}>
-            <div
-                className={`lh-drawer__panel${closing ? ' is-closing' : ''}`}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby={`${formId}-title`}
-                onMouseDown={(event) => event.stopPropagation()}
-            >
-                <header className="lh-drawer__head">
-                    <span className="lh-drawer__project">
-                        <IconFolder />
-                        <span>{project.name}{task.workstream && task.workstream !== '—' ? ` / ${task.workstream}` : ''}</span>
-                    </span>
-                    <button type="button" className="lh-drawer__close" aria-label={t('legalHub.taskDrawerClose')} onClick={requestClose}>
-                        <IconClose />
-                    </button>
-                </header>
-                <div className="lh-drawer__intro">
-                    {titleDraft == null ? (
-                        <div className="lh-drawer__title-row">
-                            <h2 id={`${formId}-title`}>{title}</h2>
-                            <button type="button" className="lh-drawer__title-edit" aria-label={t('legalHub.taskEditTitle')} title={t('legalHub.taskEditTitle')} onClick={() => setTitleDraft(title)}>
-                                <IconPencil />
+                <div className={`lh-drawer${closing ? ' is-closing' : ''}`} role="presentation" onMouseDown={requestClose}>
+                    <div
+                        className={`lh-drawer__panel${closing ? ' is-closing' : ''}`}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby={`${formId}-title`}
+                        onMouseDown={(event) => event.stopPropagation()}
+                    >
+                        <header className="lh-drawer__head">
+                            <span className="lh-drawer__project">
+                                <IconFolder />
+                                <span>{project.name}{task.workstream && task.workstream !== '—' ? ` / ${task.workstream}` : ''}</span>
+                            </span>
+                            <button type="button" className="lh-drawer__close" aria-label={t('legalHub.taskDrawerClose')} onClick={requestClose}>
+                                <IconClose />
                             </button>
-                        </div>
-                    ) : (
-                        <textarea
-                            id={`${formId}-title`}
-                            className="lh-drawer__title-input"
-                            aria-label={t('legalHub.taskEditTitle')}
-                            rows={2}
-                            maxLength={500}
-                            autoFocus
-                            value={titleDraft}
-                            onFocus={(event) => event.currentTarget.select()}
-                            onChange={(event) => setTitleDraft(event.target.value.replace(/\n/g, ' '))}
-                            onBlur={commitTitle}
-                            onKeyDown={(event) => {
-                                if (event.key === 'Enter') {
-                                    event.preventDefault();
-                                    commitTitle();
-                                }
-                                else if (event.key === 'Escape') {
-                                    event.preventDefault();
-                                    event.stopPropagation();
-                                    setTitleDraft(null);
-                                }
-                            }}
-                        />
-                    )}
-                    <div className="lh-drawer__badges">
-                        <span className={`lh-drawer__status lh-drawer__status--${approved ? 'partner' : status}`}>
-                            <i aria-hidden />
-                            {approved ? t(completed ? 'legalHub.taskStageCompleted' : 'legalHub.taskStageApproved') : t(STATUS_LABEL[status])}
-                        </span>
-                        <button
-                            type="button"
-                            className={`lh-drawer__mark${important ? ' is-on' : ''}`}
-                            aria-pressed={important}
-                            onClick={() => {
-                                const next = !important;
-                                setImportant(next);
-                                save({ important: next }, { important: next }, () => setImportant(!next));
-                            }}
-                        >
-                            <IconStar filled={important} />
-                            {t('legalHub.taskImportantChip')}
-                        </button>
-                        <LegalHubRemindBell
-                            task={{ ...task, title, status, reviewers: reviewerList, reviewerId: reviewerList[0]?.id, ...assigneesPatch(assignees), boardColumn: approved ? (completed ? 'completed' : 'done') : status }}
-                            variant="drawer"
-                            onSent={(activity) => setHistory(activity.history)}
-                        />
-                    </div>
-                </div>
-                <LegalHubTaskActions
-                    taskId={task.id}
-                    actions={actions}
-                    reviewerId={reviewerNow}
-                    assignees={assignees}
-                    viewerId={userId}
-                    onDone={({ task: next, activity }) => {
-                        applyActivity(activity);
-                        if (!next)
-                            return;
-                        setStatus(next.status);
-                        setApproved(isApprovedTask(next));
-                        setCompleted(isCompletedTask(next));
-                        setReviewerNow(next.reviewerId ?? null);
-                        setReviewerId(next.reviewerId ?? null);
-                        setReviewerList(reviewerListOf(next));
-                        setAssignees(taskAssignees(next));
-                        onReviewed?.({
-                            status: next.status,
-                            boardColumn: next.boardColumn ?? next.status,
-                            reviewerId: next.reviewerId,
-                            reviewers: next.reviewers,
-                            done: next.done,
-                            ...assigneesPatch(taskAssignees(next)),
-                        });
-                    }}
-                />
-                <div className="lh-drawer__tabs" role="tablist">
-                    {tabs.map((item) => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            role="tab"
-                            aria-selected={tab === item.id}
-                            className={tab === item.id ? 'is-active' : ''}
-                            onClick={() => setTab(item.id)}
-                        >
-                            {item.label}
-                            {item.count != null && item.count > 0 ? <span>{item.count}</span> : null}
-                        </button>
-                    ))}
-                </div>
-                <div className={`lh-drawer__body${tab === 'comments' ? ' lh-drawer__body--chat' : ''}`}>
-                    {tab === 'details' ? (
-                        <>
-                            <div className="lh-drawer__rows">
-                                <div className="lh-drawer__row">
-                                    <span>{t('legalHub.taskColProject')}</span>
-                                    <SearchableSelect
-                                        portalDropdown
-                                        portalZIndex={6000}
-                                        className="lh-drawer__plain"
-                                        buttonClassName="lh-drawer__plain-btn"
-                                        aria-label={t('legalHub.taskColProject')}
-                                        placeholder={project.name || t('legalHub.taskColProject')}
-                                        emptyListText={t('legalHub.taskFilterAll')}
-                                        noMatchText={t('legalHub.teamNoMatch')}
-                                        value={project.id}
-                                        items={projectItems}
-                                        getOptionValue={(item) => item.id}
-                                        getOptionLabel={(item) => (item.client ? `${item.name} · ${item.client}` : item.name)}
-                                        getSearchText={(item) => `${item.name} ${item.client}`}
-                                        onSelect={(item) => {
-                                            if (item.id === project.id)
-                                                return;
-                                            const before = project;
-                                            const label = item.client ? `${item.name} · ${item.client}` : item.name;
-                                            setProject({ id: item.id, name: label });
-                                            save({ projectId: item.id, projectLabel: label }, { projectId: item.id, projectName: label }, () => setProject(before));
-                                        }}
-                                        renderButtonContent={() => <span className="lh-drawer__project-pick">{project.name}</span>}
-                                    />
+                        </header>
+                        <div className="lh-drawer__intro">
+                            {titleDraft == null ? (
+                                <div className="lh-drawer__title-row">
+                                    <h2 id={`${formId}-title`}>{title}</h2>
+                                    <button type="button" className="lh-drawer__title-edit" aria-label={t('legalHub.taskEditTitle')} title={t('legalHub.taskEditTitle')} onClick={() => setTitleDraft(title)}>
+                                        <IconPencil />
+                                    </button>
                                 </div>
-                                {staff.length > 0 ? (
-                                    <div className="lh-drawer__row">
-                                        <span>{t(assignees.length > 1 ? 'legalHub.taskFieldOwners' : 'legalHub.taskFieldOwner')}</span>
-                                        <LegalHubAssigneesField
-                                            variant="drawer"
-                                            value={assignees}
-                                            staff={staff}
-                                            fallback={assignees.length < 2 ? ownerPerson : undefined}
-                                            onChange={(next) => {
-                                                const before = assignees;
-                                                setAssignees(next);
-                                                save({ assignees: next }, assigneesPatch(next), () => setAssignees(before));
-                                            }}
-                                        />
-                                    </div>
-                                ) : (
-                                    <PersonField label={t('legalHub.taskFieldOwner')} name={ownerPerson.code} code={ownerPerson.code} tone={ownerTone} />
-                                )}
-                                <div className="lh-drawer__row">
-                                    <span>{t(reviewerList.length > 1 ? 'legalHub.taskFieldReviewers' : 'legalHub.taskFieldReviewer')}</span>
-                                    <LegalHubAssigneesField
-                                        variant="drawer"
-                                        value={reviewerList.map((person) => ({ id: person.id, name: '', code: '' }))}
-                                        staff={reviewers}
-                                        labels={{
-                                            one: 'legalHub.taskFieldReviewer',
-                                            many: 'legalHub.taskFieldReviewers',
-                                            add: 'legalHub.taskReviewerAdd',
-                                            remove: 'legalHub.taskReviewerRemove',
-                                            empty: `+ ${t('legalHub.taskAssign')}`,
-                                        }}
-                                        approved={new Set(reviewerList.filter((person) => person.approved).map((person) => person.id))}
-                                        onChange={(next) => {
-                                            const before = reviewerList;
-                                            const list = next.map((person) => ({ id: person.id, approved: before.find((item) => item.id === person.id)?.approved ?? false }));
-                                            const apply = (rows: TaskReviewer[]) => {
-                                                setReviewerList(rows);
-                                                setReviewerId(rows[0]?.id ?? null);
-                                            };
-                                            apply(list);
-                                            setReviewError('');
-                                            save({ reviewers: list.map((person) => person.id) }, { reviewerId: list[0]?.id, reviewers: list }, () => apply(before));
-                                        }}
-                                    />
-                                </div>
-                                <DateField id={`${formId}-internal`} label={t('legalHub.taskFieldInternal')} value={internalOn} emptyLabel={t('legalHub.taskDateEmpty')} labelText={dateLabel(internalOn)} onChange={(value) => { setInternalOn(value); saveDate('internalOn', value); }} />
-                                <DateField id={`${formId}-review`} label={t('legalHub.taskFieldReview')} value={reviewOn} emptyLabel={t('legalHub.taskDateEmpty')} labelText={dateLabel(reviewOn)} onChange={(value) => { setReviewOn(value); saveDate('reviewOn', value); }} />
-                                <DateField id={`${formId}-client`} label={t('legalHub.taskFieldClient')} value={clientOn} emptyLabel={t('legalHub.taskDateEmpty')} labelText={dateLabel(clientOn, clientLate)} late={clientLate} onChange={(value) => { setClientOn(value); saveDate('dueOn', value); }} />
-                                <div className="lh-drawer__row">
-                                    <span>{t('legalHub.taskColPriority')}</span>
-                                    <SearchableSelect
-                                        portalDropdown
-                                        portalZIndex={6000}
-                                        className="lh-drawer__plain"
-                                        buttonClassName="lh-drawer__plain-btn"
-                                        aria-label={t('legalHub.taskColPriority')}
-                                        placeholder={t('legalHub.taskColPriority')}
-                                        emptyListText={t('legalHub.taskFilterAll')}
-                                        noMatchText={t('legalHub.teamNoMatch')}
-                                        value={priority}
-                                        items={priorities}
-                                        getOptionValue={(item) => item.id}
-                                        getOptionLabel={(item) => item.label}
-                                        getSearchText={(item) => item.label}
-                                        onSelect={(item) => {
-                                            if (item.id === priority)
-                                                return;
-                                            const before = priority;
-                                            setPriority(item.id);
-                                            save({ priority: item.id }, { priority: item.id }, () => setPriority(before));
-                                        }}
-                                        renderButtonContent={(item) => (
-                                            <span className={`lh-drawer__prio lh-drawer__prio--${item.id}`}>
-                                                <i aria-hidden />
-                                                {item.label}
-                                            </span>
-                                        )}
-                                    />
-                                </div>
-                                <label className="lh-drawer__row">
-                                    <span>{t('legalHub.taskColEstimate')}</span>
-                                    <input
-                                        className="lh-drawer__estimate"
-                                        inputMode="numeric"
-                                        placeholder={t('legalHub.taskEstimateEmpty')}
-                                        aria-label={t('legalHub.taskColEstimate')}
-                                        value={minutes}
-                                        onChange={(event) => setMinutes(event.target.value.replace(/[^\d]/g, '').slice(0, 4))}
-                                    />
-                                </label>
-                            </div>
-                            <div className="lh-drawer__stage">
-                                <span id={`${formId}-stage`}>{t('legalHub.taskReviewStatus')}</span>
-                                <ol className="lh-drawer__steps">
-                                    {REVIEW_STAGES.map((key, index) => (
-                                        <li key={key} className={index === stage ? 'is-on' : index < stage ? 'is-done' : ''}>
-                                            <span className="lh-drawer__step-mark" aria-hidden />
-                                            <span>{t(key)}</span>
-                                        </li>
-                                    ))}
-                                </ol>
-                            </div>
-                            <label className="lh-drawer__field lh-drawer__field--stack">
-                                <span>{t('legalHub.taskFieldInstructions')}</span>
-                                <textarea className="lh-drawer__area" rows={4} placeholder={t('legalHub.taskInstructionsPh')} value={instructions} onChange={(event) => setInstructions(event.target.value)} onBlur={commitInstructions} />
-                            </label>
-                            <section className="lh-drawer__block">
-                                <div className="lh-drawer__block-head">
-                                    <h3>{t('legalHub.taskChecklist')}</h3>
-                                    <span>{t('legalHub.taskChecklistProgress').replace('{done}', String(done)).replace('{total}', String(checks.length))}</span>
-                                </div>
-                                <span className="lh-drawer__meter" aria-hidden>
-                                    <span style={{ width: `${progress}%` }} />
+                            ) : (
+                                <textarea
+                                    id={`${formId}-title`}
+                                    className="lh-drawer__title-input"
+                                    aria-label={t('legalHub.taskEditTitle')}
+                                    rows={2}
+                                    maxLength={500}
+                                    autoFocus
+                                    value={titleDraft}
+                                    onFocus={(event) => event.currentTarget.select()}
+                                    onChange={(event) => setTitleDraft(event.target.value.replace(/\n/g, ' '))}
+                                    onBlur={commitTitle}
+                                    onKeyDown={(event) => {
+                                        if (event.key === 'Enter') {
+                                            event.preventDefault();
+                                            commitTitle();
+                                        }
+                                        else if (event.key === 'Escape') {
+                                            event.preventDefault();
+                                            event.stopPropagation();
+                                            setTitleDraft(null);
+                                        }
+                                    }}
+                                />
+                            )}
+                            <div className="lh-drawer__badges">
+                                <span className={`lh-drawer__status lh-drawer__status--${approved ? 'partner' : status}`}>
+                                    <i aria-hidden />
+                                    {approved ? t(completed ? 'legalHub.taskStageCompleted' : 'legalHub.taskStageApproved') : t(STATUS_LABEL[status])}
                                 </span>
-                                <ul className="lh-drawer__checks">
-                                    {checks.map((item) => {
-                                        const notes = item.notes ?? [];
-                                        const itemFiles = item.files ?? [];
-                                        const notesOpen = panel?.id === item.id && panel.kind === 'notes';
-                                        const filesOpen = panel?.id === item.id && panel.kind === 'files';
-                                        const openKind = (kind: 'notes' | 'files') => {
-                                            setPanel((current) => current?.id === item.id && current.kind === kind ? null : { id: item.id, kind });
-                                            setNoteDraft('');
-                                        };
-                                        return (
-                                            <li key={item.id}>
-                                                <div className="lh-drawer__check-row">
-                                                {checkEdit?.id === item.id ? (
-                                                    <form
-                                                        className="lh-drawer__check-edit"
-                                                        onSubmit={(event) => {
-                                                            event.preventDefault();
-                                                            saveCheckLabel();
-                                                        }}
-                                                    >
-                                                        <span className={item.done ? 'is-on' : ''} aria-hidden />
-                                                        <input
-                                                            className="lh-drawer__input"
-                                                            autoFocus
-                                                            maxLength={500}
-                                                            aria-label={t('legalHub.taskCheckEdit')}
-                                                            value={checkEdit.label}
-                                                            onChange={(event) => setCheckEdit({ id: item.id, label: event.target.value })}
-                                                            onFocus={(event) => event.currentTarget.select()}
-                                                            onBlur={saveCheckLabel}
-                                                            onKeyDown={(event) => {
-                                                                if (event.key !== 'Escape')
-                                                                    return;
-                                                                event.preventDefault();
-                                                                event.stopPropagation();
-                                                                setCheckEdit(null);
-                                                            }}
-                                                        />
-                                                    </form>
-                                                ) : (
-                                                <button
-                                                    type="button"
-                                                    className={`lh-drawer__check${checkSaving === item.id ? ' is-saving' : ''}`}
-                                                    aria-pressed={item.done}
-                                                    onClick={() => {
-                                                        void patchLegalHubCheck(task.id, item.id, !item.done).then((activity) => {
-                                                            if (activity)
-                                                                applyActivity(activity);
-                                                        });
+                                <button
+                                    type="button"
+                                    className={`lh-drawer__mark${important ? ' is-on' : ''}`}
+                                    aria-pressed={important}
+                                    onClick={() => {
+                                        const next = !important;
+                                        setImportant(next);
+                                        save({ important: next }, { important: next }, () => setImportant(!next));
+                                    }}
+                                >
+                                    <IconStar filled={important} />
+                                    {t('legalHub.taskImportantChip')}
+                                </button>
+                                <LegalHubRemindBell
+                                    task={{ ...task, title, status, reviewers: reviewerList, reviewerId: reviewerList[0]?.id, ...assigneesPatch(assignees), boardColumn: approved ? (completed ? 'completed' : 'done') : status }}
+                                    variant="drawer"
+                                    onSent={(activity) => setHistory(activity.history)}
+                                />
+                            </div>
+                        </div>
+                        <LegalHubTaskActions
+                            taskId={task.id}
+                            actions={actions}
+                            reviewerId={reviewerNow}
+                            assignees={assignees}
+                            viewerId={userId}
+                            onDone={({ task: next, activity }) => {
+                                applyActivity(activity);
+                                if (!next)
+                                    return;
+                                setStatus(next.status);
+                                setApproved(isApprovedTask(next));
+                                setCompleted(isCompletedTask(next));
+                                setReviewerNow(next.reviewerId ?? null);
+                                setReviewerId(next.reviewerId ?? null);
+                                setReviewerList(reviewerListOf(next));
+                                setAssignees(taskAssignees(next));
+                                onReviewed?.({
+                                    status: next.status,
+                                    boardColumn: next.boardColumn ?? next.status,
+                                    reviewerId: next.reviewerId,
+                                    reviewers: next.reviewers,
+                                    done: next.done,
+                                    ...assigneesPatch(taskAssignees(next)),
+                                });
+                            }}
+                        />
+                        <div className="lh-drawer__tabs" role="tablist">
+                            {tabs.map((item) => (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={tab === item.id}
+                                    className={tab === item.id ? 'is-active' : ''}
+                                    onClick={() => setTab(item.id)}
+                                >
+                                    {item.label}
+                                    {item.count != null && item.count > 0 ? <span>{item.count}</span> : null}
+                                </button>
+                            ))}
+                        </div>
+                        <div className={`lh-drawer__body${tab === 'comments' ? ' lh-drawer__body--chat' : ''}`}>
+                            {tab === 'details' ? (
+                                <>
+                                    <div className="lh-drawer__rows">
+                                        <div className="lh-drawer__row">
+                                            <span>{t('legalHub.taskColProject')}</span>
+                                            <SearchableSelect
+                                                portalDropdown
+                                                portalZIndex={6000}
+                                                className="lh-drawer__plain"
+                                                buttonClassName="lh-drawer__plain-btn"
+                                                aria-label={t('legalHub.taskColProject')}
+                                                placeholder={project.name || t('legalHub.taskColProject')}
+                                                emptyListText={t('legalHub.taskFilterAll')}
+                                                noMatchText={t('legalHub.teamNoMatch')}
+                                                value={project.id}
+                                                items={projectItems}
+                                                getOptionValue={(item) => item.id}
+                                                getOptionLabel={(item) => (item.client ? `${item.name} · ${item.client}` : item.name)}
+                                                getSearchText={(item) => `${item.name} ${item.client}`}
+                                                onSelect={(item) => {
+                                                    if (item.id === project.id)
+                                                        return;
+                                                    const before = project;
+                                                    const label = item.client ? `${item.name} · ${item.client}` : item.name;
+                                                    setProject({ id: item.id, name: label });
+                                                    save({ projectId: item.id, projectLabel: label }, { projectId: item.id, projectName: label }, () => setProject(before));
+                                                }}
+                                                renderButtonContent={() => <span className="lh-drawer__project-pick">{project.name}</span>}
+                                            />
+                                        </div>
+                                        {staff.length > 0 ? (
+                                            <div className="lh-drawer__row">
+                                                <span>{t(assignees.length > 1 ? 'legalHub.taskFieldOwners' : 'legalHub.taskFieldOwner')}</span>
+                                                <LegalHubAssigneesField
+                                                    variant="drawer"
+                                                    value={assignees}
+                                                    staff={staff}
+                                                    fallback={assignees.length < 2 ? ownerPerson : undefined}
+                                                    onChange={(next) => {
+                                                        const before = assignees;
+                                                        setAssignees(next);
+                                                        save({ assignees: next }, assigneesPatch(next), () => setAssignees(before));
                                                     }}
-                                                >
-                                                    <span className={item.done ? 'is-on' : ''} aria-hidden />
-                                                    <span className={item.done ? 'is-done' : ''}>{item.label}</span>
-                                                </button>
+                                                />
+                                            </div>
+                                        ) : (
+                                            <PersonField label={t('legalHub.taskFieldOwner')} name={ownerPerson.code} code={ownerPerson.code} tone={ownerTone} />
+                                        )}
+                                        <div className="lh-drawer__row">
+                                            <span>{t(reviewerList.length > 1 ? 'legalHub.taskFieldReviewers' : 'legalHub.taskFieldReviewer')}</span>
+                                            <LegalHubAssigneesField
+                                                variant="drawer"
+                                                value={reviewerList.map((person) => ({ id: person.id, name: '', code: '' }))}
+                                                staff={reviewers}
+                                                labels={{
+                                                    one: 'legalHub.taskFieldReviewer',
+                                                    many: 'legalHub.taskFieldReviewers',
+                                                    add: 'legalHub.taskReviewerAdd',
+                                                    remove: 'legalHub.taskReviewerRemove',
+                                                    empty: `+ ${t('legalHub.taskAssign')}`,
+                                                }}
+                                                approved={new Set(reviewerList.filter((person) => person.approved).map((person) => person.id))}
+                                                onChange={(next) => {
+                                                    const before = reviewerList;
+                                                    const list = next.map((person) => ({ id: person.id, approved: before.find((item) => item.id === person.id)?.approved ?? false }));
+                                                    const apply = (rows: TaskReviewer[]) => {
+                                                        setReviewerList(rows);
+                                                        setReviewerId(rows[0]?.id ?? null);
+                                                    };
+                                                    apply(list);
+                                                    setReviewError('');
+                                                    save({ reviewers: list.map((person) => person.id) }, { reviewerId: list[0]?.id, reviewers: list }, () => apply(before));
+                                                }}
+                                            />
+                                        </div>
+                                        <DateField id={`${formId}-internal`} label={t('legalHub.taskFieldInternal')} value={internalOn} emptyLabel={t('legalHub.taskDateEmpty')} labelText={dateLabel(internalOn)} onChange={(value) => { setInternalOn(value); saveDate('internalOn', value); }} />
+                                        <DateField id={`${formId}-review`} label={t('legalHub.taskFieldReview')} value={reviewOn} emptyLabel={t('legalHub.taskDateEmpty')} labelText={dateLabel(reviewOn)} onChange={(value) => { setReviewOn(value); saveDate('reviewOn', value); }} />
+                                        <DateField id={`${formId}-client`} label={t('legalHub.taskFieldClient')} value={clientOn} emptyLabel={t('legalHub.taskDateEmpty')} labelText={dateLabel(clientOn, clientLate)} late={clientLate} onChange={(value) => { setClientOn(value); saveDate('dueOn', value); }} />
+                                        <div className="lh-drawer__row">
+                                            <span>{t('legalHub.taskColPriority')}</span>
+                                            <SearchableSelect
+                                                portalDropdown
+                                                portalZIndex={6000}
+                                                className="lh-drawer__plain"
+                                                buttonClassName="lh-drawer__plain-btn"
+                                                aria-label={t('legalHub.taskColPriority')}
+                                                placeholder={t('legalHub.taskColPriority')}
+                                                emptyListText={t('legalHub.taskFilterAll')}
+                                                noMatchText={t('legalHub.teamNoMatch')}
+                                                value={priority}
+                                                items={priorities}
+                                                getOptionValue={(item) => item.id}
+                                                getOptionLabel={(item) => item.label}
+                                                getSearchText={(item) => item.label}
+                                                onSelect={(item) => {
+                                                    if (item.id === priority)
+                                                        return;
+                                                    const before = priority;
+                                                    setPriority(item.id);
+                                                    save({ priority: item.id }, { priority: item.id }, () => setPriority(before));
+                                                }}
+                                                renderButtonContent={(item) => (
+                                                    <span className={`lh-drawer__prio lh-drawer__prio--${item.id}`}>
+                                                        <i aria-hidden />
+                                                        {item.label}
+                                                    </span>
                                                 )}
-                                                <div className="lh-drawer__check-tools">
-                                                    {checkEdit?.id === item.id ? null : (
-                                                        <button
-                                                            type="button"
-                                                            className="lh-drawer__check-tool lh-drawer__check-tool--icon"
-                                                            aria-label={`${t('legalHub.taskCheckEdit')}: ${item.label}`}
-                                                            title={t('legalHub.taskCheckEdit')}
-                                                            onClick={() => setCheckEdit({ id: item.id, label: item.label })}
-                                                        >
-                                                            <IconPencil />
-                                                        </button>
-                                                    )}
-                                                    <button
-                                                        type="button"
-                                                        className={`lh-drawer__check-tool${notesOpen || notes.length > 0 ? ' is-on' : ''}`}
-                                                        aria-expanded={notesOpen}
-                                                        onClick={() => openKind('notes')}
-                                                    >
-                                                        {t('legalHub.taskCheckComment')}
-                                                        {notes.length > 0 ? <span>{notes.length}</span> : null}
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className={`lh-drawer__check-tool${filesOpen || itemFiles.length > 0 ? ' is-on' : ''}`}
-                                                        aria-expanded={filesOpen}
-                                                        onClick={() => openKind('files')}
-                                                    >
-                                                        {t('legalHub.taskCheckFile')}
-                                                        {itemFiles.length > 0 ? <span>{itemFiles.length}</span> : null}
-                                                    </button>
-                                                </div>
-                                                </div>
-                                                {notesOpen ? (
-                                                    <div className="lh-drawer__check-panel">
-                                                        {notes.map((note) => (
-                                                            <div key={note.id} className="lh-drawer__chip">
-                                                                <p>{note.text}</p>
+                                            />
+                                        </div>
+                                        <label className="lh-drawer__row">
+                                            <span>{t('legalHub.taskColEstimate')}</span>
+                                            <input
+                                                className="lh-drawer__estimate"
+                                                inputMode="numeric"
+                                                placeholder={t('legalHub.taskEstimateEmpty')}
+                                                aria-label={t('legalHub.taskColEstimate')}
+                                                value={minutes}
+                                                onChange={(event) => setMinutes(event.target.value.replace(/[^\d]/g, '').slice(0, 4))}
+                                            />
+                                        </label>
+                                    </div>
+                                    <div className="lh-drawer__stage">
+                                        <span id={`${formId}-stage`}>{t('legalHub.taskReviewStatus')}</span>
+                                        <ol className="lh-drawer__steps">
+                                            {REVIEW_STAGES.map((key, index) => (
+                                                <li key={key} className={index === stage ? 'is-on' : index < stage ? 'is-done' : ''}>
+                                                    <span className="lh-drawer__step-mark" aria-hidden />
+                                                    <span>{t(key)}</span>
+                                                </li>
+                                            ))}
+                                        </ol>
+                                    </div>
+                                    <label className="lh-drawer__field lh-drawer__field--stack">
+                                        <span>{t('legalHub.taskFieldInstructions')}</span>
+                                        <textarea className="lh-drawer__area" rows={4} placeholder={t('legalHub.taskInstructionsPh')} value={instructions} onChange={(event) => setInstructions(event.target.value)} onBlur={commitInstructions} />
+                                    </label>
+                                    <section className="lh-drawer__block">
+                                        <div className="lh-drawer__block-head">
+                                            <h3>{t('legalHub.taskChecklist')}</h3>
+                                            <span>{t('legalHub.taskChecklistProgress').replace('{done}', String(done)).replace('{total}', String(checks.length))}</span>
+                                        </div>
+                                        <span className="lh-drawer__meter" aria-hidden>
+                                            <span style={{ width: `${progress}%` }} />
+                                        </span>
+                                        <ul className="lh-drawer__checks">
+                                            {checks.map((item) => {
+                                                const notes = item.notes ?? [];
+                                                const itemFiles = item.files ?? [];
+                                                const notesOpen = panel?.id === item.id && panel.kind === 'notes';
+                                                const filesOpen = panel?.id === item.id && panel.kind === 'files';
+                                                const openKind = (kind: 'notes' | 'files') => {
+                                                    setPanel((current) => current?.id === item.id && current.kind === kind ? null : { id: item.id, kind });
+                                                    setNoteDraft('');
+                                                };
+                                                return (
+                                                    <li key={item.id}>
+                                                        <div className="lh-drawer__check-row">
+                                                            {checkEdit?.id === item.id ? (
+                                                                <form
+                                                                    className="lh-drawer__check-edit"
+                                                                    onSubmit={(event) => {
+                                                                        event.preventDefault();
+                                                                        saveCheckLabel();
+                                                                    }}
+                                                                >
+                                                                    <span className={item.done ? 'is-on' : ''} aria-hidden />
+                                                                    <input
+                                                                        className="lh-drawer__input"
+                                                                        autoFocus
+                                                                        maxLength={500}
+                                                                        aria-label={t('legalHub.taskCheckEdit')}
+                                                                        value={checkEdit.label}
+                                                                        onChange={(event) => setCheckEdit({ id: item.id, label: event.target.value })}
+                                                                        onFocus={(event) => event.currentTarget.select()}
+                                                                        onBlur={saveCheckLabel}
+                                                                        onKeyDown={(event) => {
+                                                                            if (event.key !== 'Escape')
+                                                                                return;
+                                                                            event.preventDefault();
+                                                                            event.stopPropagation();
+                                                                            setCheckEdit(null);
+                                                                        }}
+                                                                    />
+                                                                </form>
+                                                            ) : (
                                                                 <button
                                                                     type="button"
-                                                                    aria-label={t('legalHub.taskCheckClearNote')}
+                                                                    className={`lh-drawer__check${checkSaving === item.id ? ' is-saving' : ''}`}
+                                                                    aria-pressed={item.done}
                                                                     onClick={() => {
-                                                                        void deleteLegalHubCheckNote(task.id, item.id, note.id).then((activity) => {
+                                                                        void patchLegalHubCheck(task.id, item.id, !item.done).then((activity) => {
                                                                             if (activity)
                                                                                 applyActivity(activity);
                                                                         });
                                                                     }}
                                                                 >
-                                                                    ×
+                                                                    <span className={item.done ? 'is-on' : ''} aria-hidden />
+                                                                    <span className={item.done ? 'is-done' : ''}>{item.label}</span>
                                                                 </button>
-                                                            </div>
-                                                        ))}
-                                                        <form
-                                                            className="lh-drawer__add"
-                                                            onSubmit={(event) => {
-                                                                event.preventDefault();
-                                                                const text = noteDraft.trim();
-                                                                if (!text)
-                                                                    return;
-                                                                void addLegalHubCheckNote(task.id, item.id, text).then((activity) => {
-                                                                    if (activity == null) {
-                                                                        setReviewError(t('legalHub.taskSaveError'));
-                                                                        return;
-                                                                    }
-                                                                    applyActivity(activity);
-                                                                    setNoteDraft('');
-                                                                });
-                                                            }}
-                                                        >
-                                                            <input
-                                                                value={noteDraft}
-                                                                onChange={(event) => setNoteDraft(event.target.value)}
-                                                                placeholder={t('legalHub.taskCheckNote')}
-                                                                aria-label={t('legalHub.taskCheckNote')}
-                                                            />
-                                                            <button type="submit">{t('legalHub.taskCheckAddBtn')}</button>
-                                                        </form>
-                                                    </div>
-                                                ) : null}
-                                                {filesOpen ? (
-                                                    <div className="lh-drawer__check-panel">
-                                                        {itemFiles.map((file) => (
-                                                            <div key={file.id} className="lh-drawer__chip">
-                                                                <button type="button" className="lh-drawer__file-open" onClick={() => setPreview({ id: file.id, name: file.name })}>
-                                                                    {file.name}
+                                                            )}
+                                                            <div className="lh-drawer__check-tools">
+                                                                {checkEdit?.id === item.id ? null : (
+                                                                    <button
+                                                                        type="button"
+                                                                        className="lh-drawer__check-tool lh-drawer__check-tool--icon"
+                                                                        aria-label={`${t('legalHub.taskCheckEdit')}: ${item.label}`}
+                                                                        title={t('legalHub.taskCheckEdit')}
+                                                                        onClick={() => setCheckEdit({ id: item.id, label: item.label })}
+                                                                    >
+                                                                        <IconPencil />
+                                                                    </button>
+                                                                )}
+                                                                <button
+                                                                    type="button"
+                                                                    className={`lh-drawer__check-tool${notesOpen || notes.length > 0 ? ' is-on' : ''}`}
+                                                                    aria-expanded={notesOpen}
+                                                                    onClick={() => openKind('notes')}
+                                                                >
+                                                                    {t('legalHub.taskCheckComment')}
+                                                                    {notes.length > 0 ? <span>{notes.length}</span> : null}
                                                                 </button>
                                                                 <button
                                                                     type="button"
-                                                                    aria-label={t('legalHub.taskCheckClearFile')}
-                                                                    onClick={() => {
-                                                                        void deleteLegalHubFile(task.id, file.id).then((ok) => {
-                                                                            if (!ok)
+                                                                    className={`lh-drawer__check-tool${filesOpen || itemFiles.length > 0 ? ' is-on' : ''}`}
+                                                                    aria-expanded={filesOpen}
+                                                                    onClick={() => openKind('files')}
+                                                                >
+                                                                    {t('legalHub.taskCheckFile')}
+                                                                    {itemFiles.length > 0 ? <span>{itemFiles.length}</span> : null}
+                                                                </button>
+                                                                {checkEdit?.id === item.id ? null : (
+                                                                    <button
+                                                                        type="button"
+                                                                        className={`lh-drawer__check-tool lh-drawer__check-tool--danger${checkArmed === item.id ? ' is-armed' : ' lh-drawer__check-tool--icon'}`}
+                                                                        aria-label={`${t(checkArmed === item.id ? 'legalHub.taskCheckDeleteConfirm' : 'legalHub.taskCheckDelete')}: ${item.label}`}
+                                                                        title={t(checkArmed === item.id ? 'legalHub.taskCheckDeleteConfirm' : 'legalHub.taskCheckDelete')}
+                                                                        onClick={() => removeCheck(item.id)}
+                                                                    >
+                                                                        {checkArmed === item.id ? t('legalHub.taskCheckDeleteAsk') : <IconTrash />}
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </div>
+                                                        {notesOpen ? (
+                                                            <div className="lh-drawer__check-panel">
+                                                                {notes.map((note) => (
+                                                                    <div key={note.id} className="lh-drawer__chip">
+                                                                        <p>{note.text}</p>
+                                                                        <button
+                                                                            type="button"
+                                                                            aria-label={t('legalHub.taskCheckClearNote')}
+                                                                            onClick={() => {
+                                                                                void deleteLegalHubCheckNote(task.id, item.id, note.id).then((activity) => {
+                                                                                    if (activity)
+                                                                                        applyActivity(activity);
+                                                                                });
+                                                                            }}
+                                                                        >
+                                                                            ×
+                                                                        </button>
+                                                                    </div>
+                                                                ))}
+                                                                <form
+                                                                    className="lh-drawer__add"
+                                                                    onSubmit={(event) => {
+                                                                        event.preventDefault();
+                                                                        const text = noteDraft.trim();
+                                                                        if (!text)
+                                                                            return;
+                                                                        void addLegalHubCheckNote(task.id, item.id, text).then((activity) => {
+                                                                            if (activity == null) {
+                                                                                setReviewError(t('legalHub.taskSaveError'));
                                                                                 return;
-                                                                            setFiles((current) => current.filter((row) => row.id !== file.id));
-                                                                            setChecks((current) => current.map((row) => row.id === item.id ? { ...row, files: (row.files ?? []).filter((entry) => entry.id !== file.id) } : row));
+                                                                            }
+                                                                            applyActivity(activity);
+                                                                            setNoteDraft('');
                                                                         });
                                                                     }}
                                                                 >
-                                                                    ×
+                                                                    <input
+                                                                        value={noteDraft}
+                                                                        onChange={(event) => setNoteDraft(event.target.value)}
+                                                                        placeholder={t('legalHub.taskCheckNote')}
+                                                                        aria-label={t('legalHub.taskCheckNote')}
+                                                                    />
+                                                                    <button type="submit">{t('legalHub.taskCheckAddBtn')}</button>
+                                                                </form>
+                                                            </div>
+                                                        ) : null}
+                                                        {filesOpen ? (
+                                                            <div className="lh-drawer__check-panel">
+                                                                {itemFiles.map((file) => (
+                                                                    <div key={file.id} className="lh-drawer__chip">
+                                                                        <button type="button" className="lh-drawer__file-open" onClick={() => setPreview({ id: file.id, name: file.name })}>
+                                                                            {file.name}
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
+                                                                            aria-label={t('legalHub.taskCheckClearFile')}
+                                                                            onClick={() => {
+                                                                                void deleteLegalHubFile(task.id, file.id).then((ok) => {
+                                                                                    if (!ok)
+                                                                                        return;
+                                                                                    setFiles((current) => current.filter((row) => row.id !== file.id));
+                                                                                    setChecks((current) => current.map((row) => row.id === item.id ? { ...row, files: (row.files ?? []).filter((entry) => entry.id !== file.id) } : row));
+                                                                                });
+                                                                            }}
+                                                                        >
+                                                                            ×
+                                                                        </button>
+                                                                    </div>
+                                                                ))}
+                                                                <button
+                                                                    type="button"
+                                                                    className="lh-drawer__add-file"
+                                                                    onClick={() => {
+                                                                        fileModeRef.current = 'item';
+                                                                        fileTargetRef.current = item.id;
+                                                                        fileInputRef.current?.click();
+                                                                    }}
+                                                                >
+                                                                    + {t('legalHub.taskCheckFile')}
                                                                 </button>
                                                             </div>
-                                                        ))}
-                                                        <button
-                                                            type="button"
-                                                            className="lh-drawer__add-file"
-                                                            onClick={() => {
-                                                                fileModeRef.current = 'item';
-                                                                fileTargetRef.current = item.id;
-                                                                fileInputRef.current?.click();
-                                                            }}
-                                                        >
-                                                            + {t('legalHub.taskCheckFile')}
-                                                        </button>
-                                                    </div>
-                                                ) : null}
-                                            </li>
-                                        );
-                                    })}
-                                </ul>
-                                <form
-                                    className="lh-drawer__add"
-                                    onSubmit={(event) => {
-                                        event.preventDefault();
-                                        addCheck();
-                                    }}
-                                >
-                                    <input
-                                        value={checkDraft}
-                                        onChange={(event) => setCheckDraft(event.target.value)}
-                                        placeholder={t('legalHub.taskCheckAdd')}
-                                        aria-label={t('legalHub.taskCheckAdd')}
-                                    />
-                                    <button type="submit">{t('legalHub.taskCheckAddBtn')}</button>
-                                </form>
-                            </section>
-                            {filesBlock}
-                        </>
-                    ) : null}
-                    {tab === 'files' ? filesBlock : null}
-                    {tab === 'comments' ? (
-                        <div className="lh-chat">
-                            <div className="lh-chat__thread" ref={threadRef}>
-                                {comments.length === 0 ? <p className="lh-chat__empty">{t('legalHub.taskCommentsEmpty')}</p> : null}
-                                {comments.map((comment, index) => {
-                                    const mine = comment.mine === true;
-                                    const color = CHAT_COLORS[comment.author.charCodeAt(0) % CHAT_COLORS.length] ?? CHAT_COLORS[0];
-                                    return (
-                                        <article
-                                            key={comment.id}
-                                            className={`lh-chat__msg${mine ? ' lh-chat__msg--mine' : ''}${comment.pending ? ' is-pending' : ''}`}
-                                            style={index >= initialComments.current ? undefined : { animationDelay: `${Math.min(index, 8) * 60}ms` }}
-                                            aria-busy={comment.pending || undefined}
+                                                        ) : null}
+                                                    </li>
+                                                );
+                                            })}
+                                        </ul>
+                                        <form
+                                            className="lh-drawer__add"
+                                            onSubmit={(event) => {
+                                                event.preventDefault();
+                                                addCheck();
+                                            }}
                                         >
-                                            {mine ? null : (
-                                                <span className="lh-chat__avatar" style={{ background: color }} aria-hidden>
-                                                    {chatInitials(comment.author)}
-                                                </span>
-                                            )}
-                                            <div className="lh-chat__stack">
-                                                <div className="lh-chat__meta">
-                                                    {mine ? null : <strong>{comment.author}</strong>}
-                                                    <span>{comment.when} · {comment.time}</span>
-                                                </div>
-                                                <div className="lh-chat__bubble">
-                                                    <p>{comment.text}</p>
-                                                    {(comment.files ?? []).map((file) => (
-                                                        <button
-                                                            key={file.id}
-                                                            type="button"
-                                                            className="lh-chat__file"
-                                                            onClick={() => setPreview({ id: file.id, name: file.name })}
-                                                        >
-                                                            {file.name}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        </article>
-                                    );
-                                })}
-                            </div>
-                            <form
-                                className="lh-chat__compose"
-                                onSubmit={(event) => {
-                                    event.preventDefault();
-                                    addComment();
-                                }}
-                            >
-                                {commentFiles.length > 0 ? (
-                                    <div className="lh-chat__pending">
-                                        {commentFiles.map((file, index) => (
-                                            <span key={`${file.name}-${index}`} className="lh-drawer__chip">
-                                                <span>{file.name}</span>
-                                                <button
-                                                    type="button"
-                                                    aria-label={t('legalHub.taskCheckClearFile')}
-                                                    onClick={() => setCommentFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                                            <input
+                                                value={checkDraft}
+                                                onChange={(event) => setCheckDraft(event.target.value)}
+                                                placeholder={t('legalHub.taskCheckAdd')}
+                                                aria-label={t('legalHub.taskCheckAdd')}
+                                            />
+                                            <button type="submit">{t('legalHub.taskCheckAddBtn')}</button>
+                                        </form>
+                                    </section>
+                                    {filesBlock}
+                                </>
+                            ) : null}
+                            {tab === 'files' ? filesBlock : null}
+                            {tab === 'comments' ? (
+                                <div className="lh-chat">
+                                    <div className="lh-chat__thread" ref={threadRef}>
+                                        {comments.length === 0 ? <p className="lh-chat__empty">{t('legalHub.taskCommentsEmpty')}</p> : null}
+                                        {comments.map((comment, index) => {
+                                            const mine = comment.mine === true;
+                                            const color = CHAT_COLORS[comment.author.charCodeAt(0) % CHAT_COLORS.length] ?? CHAT_COLORS[0];
+                                            return (
+                                                <article
+                                                    key={comment.id}
+                                                    className={`lh-chat__msg${mine ? ' lh-chat__msg--mine' : ''}${comment.pending ? ' is-pending' : ''}`}
+                                                    style={index >= initialComments.current ? undefined : { animationDelay: `${Math.min(index, 8) * 60}ms` }}
+                                                    aria-busy={comment.pending || undefined}
                                                 >
-                                                    ×
-                                                </button>
-                                            </span>
-                                        ))}
+                                                    {mine ? null : (
+                                                        <span className="lh-chat__avatar" style={{ background: color }} aria-hidden>
+                                                            {chatInitials(comment.author)}
+                                                        </span>
+                                                    )}
+                                                    <div className="lh-chat__stack">
+                                                        <div className="lh-chat__meta">
+                                                            {mine ? null : <strong>{comment.author}</strong>}
+                                                            <span>{comment.when} · {comment.time}</span>
+                                                        </div>
+                                                        <div className="lh-chat__bubble">
+                                                            <p>{comment.text}</p>
+                                                            {(comment.files ?? []).map((file) => (
+                                                                <button
+                                                                    key={file.id}
+                                                                    type="button"
+                                                                    className="lh-chat__file"
+                                                                    onClick={() => setPreview({ id: file.id, name: file.name })}
+                                                                >
+                                                                    {file.name}
+                                                                </button>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                </article>
+                                            );
+                                        })}
                                     </div>
-                                ) : null}
-                                <div className="lh-chat__compose-row">
-                                    <button
-                                        type="button"
-                                        className="lh-chat__clip"
-                                        aria-label={t('legalHub.taskCommentAttach')}
-                                        onClick={() => commentFileRef.current?.click()}
-                                    >
-                                        <IconClip />
-                                    </button>
-                                    <textarea
-                                        rows={1}
-                                        value={commentDraft}
-                                        placeholder={t('legalHub.taskCommentPlaceholder')}
-                                        aria-label={t('legalHub.taskCommentPlaceholder')}
-                                        onChange={(event) => setCommentDraft(event.target.value)}
-                                        onKeyDown={(event) => {
-                                            if (event.key !== 'Enter' || event.shiftKey)
-                                                return;
+                                    <form
+                                        className="lh-chat__compose"
+                                        onSubmit={(event) => {
                                             event.preventDefault();
                                             addComment();
                                         }}
-                                    />
-                                    <button type="submit" aria-label={t('legalHub.taskCommentSend')} disabled={commentDraft.trim().length === 0 && commentFiles.length === 0}>
-                                        <IconSend />
-                                    </button>
+                                    >
+                                        {commentFiles.length > 0 ? (
+                                            <div className="lh-chat__pending">
+                                                {commentFiles.map((file, index) => (
+                                                    <span key={`${file.name}-${index}`} className="lh-drawer__chip">
+                                                        <span>{file.name}</span>
+                                                        <button
+                                                            type="button"
+                                                            aria-label={t('legalHub.taskCheckClearFile')}
+                                                            onClick={() => setCommentFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                                                        >
+                                                            ×
+                                                        </button>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        ) : null}
+                                        <div className="lh-chat__compose-row">
+                                            <button
+                                                type="button"
+                                                className="lh-chat__clip"
+                                                aria-label={t('legalHub.taskCommentAttach')}
+                                                onClick={() => commentFileRef.current?.click()}
+                                            >
+                                                <IconClip />
+                                            </button>
+                                            <textarea
+                                                rows={1}
+                                                value={commentDraft}
+                                                placeholder={t('legalHub.taskCommentPlaceholder')}
+                                                aria-label={t('legalHub.taskCommentPlaceholder')}
+                                                onChange={(event) => setCommentDraft(event.target.value)}
+                                                onKeyDown={(event) => {
+                                                    if (event.key !== 'Enter' || event.shiftKey)
+                                                        return;
+                                                    event.preventDefault();
+                                                    addComment();
+                                                }}
+                                            />
+                                            <button type="submit" aria-label={t('legalHub.taskCommentSend')} disabled={commentDraft.trim().length === 0 && commentFiles.length === 0}>
+                                                <IconSend />
+                                            </button>
+                                        </div>
+                                        <input
+                                            ref={commentFileRef}
+                                            className="lh-drawer__file-input"
+                                            type="file"
+                                            multiple
+                                            tabIndex={-1}
+                                            aria-hidden
+                                            onChange={(event) => {
+                                                const picked = [...(event.target.files ?? [])];
+                                                event.target.value = '';
+                                                if (picked.length === 0)
+                                                    return;
+                                                setCommentFiles((current) => [...current, ...picked]);
+                                            }}
+                                        />
+                                    </form>
                                 </div>
-                                <input
-                                    ref={commentFileRef}
-                                    className="lh-drawer__file-input"
-                                    type="file"
-                                    multiple
-                                    tabIndex={-1}
-                                    aria-hidden
-                                    onChange={(event) => {
-                                        const picked = [...(event.target.files ?? [])];
-                                        event.target.value = '';
-                                        if (picked.length === 0)
-                                            return;
-                                        setCommentFiles((current) => [...current, ...picked]);
-                                    }}
-                                />
-                            </form>
+                            ) : null}
+                            {tab === 'history' ? (
+                                <ul className="lh-drawer__history">
+                                    {history.map((event, index) => (
+                                        <li key={event.id} style={{ ['--lh-delay' as string]: `${index * 70}ms` }}>
+                                            <span className={`lh-drawer__history-dot lh-drawer__history-dot--${event.kind}`} aria-hidden />
+                                            <div>
+                                                <strong>{t(HISTORY_LABEL[event.kind])}</strong>
+                                                <span>{[event.actor || ownerName, event.text, event.when, event.time].filter(Boolean).join(' · ')}</span>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : null}
                         </div>
-                    ) : null}
-                    {tab === 'history' ? (
-                        <ul className="lh-drawer__history">
-                            {history.map((event, index) => (
-                                <li key={event.id} style={{ ['--lh-delay' as string]: `${index * 70}ms` }}>
-                                    <span className={`lh-drawer__history-dot lh-drawer__history-dot--${event.kind}`} aria-hidden />
-                                    <div>
-                                        <strong>{t(HISTORY_LABEL[event.kind])}</strong>
-                                        <span>{[event.actor || ownerName, event.text, event.when, event.time].filter(Boolean).join(' · ')}</span>
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : null}
-                </div>
-                <footer className="lh-drawer__foot">
-                    {serverFlow ? null : (
-                        <>
-                            <button
-                                type="button"
-                                className={`lh-drawer__send${approved ? ' is-done' : ''}`}
-                                disabled={approved || missingFile || missingReviewer}
-                                onClick={notifyReviewer}
-                            >
-                                {approved ? <IconCheck /> : <IconBell />}
-                                <span>{t(primaryLabel)}</span>
-                            </button>
-                            {missingFile ? <p className="lh-drawer__note">{t('legalHub.taskReviewNeedsFile')}</p> : null}
-                            {!missingFile && missingReviewer ? <p className="lh-drawer__note">{t(needsPartner ? 'legalHub.taskReviewNeedsPartner' : 'legalHub.taskReviewNeedsPerson')}</p> : null}
-                            {reviewError ? <p className="lh-drawer__note">{reviewError}</p> : null}
-                        </>
-                    )}
-                    <div className={`lh-drawer__foot-row${inReview && !serverFlow ? '' : ' lh-drawer__foot-row--single'}`}>
-                        <button type="button" onClick={() => setTab('comments')}>{t('legalHub.taskAddComment')}</button>
-                        {inReview && !serverFlow ? <button type="button" onClick={withdraw}>{t('legalHub.taskWithdraw')}</button> : null}
+                        <footer className="lh-drawer__foot">
+                            {serverFlow ? null : (
+                                <>
+                                    <button
+                                        type="button"
+                                        className={`lh-drawer__send${approved ? ' is-done' : ''}`}
+                                        disabled={approved || missingFile || missingReviewer}
+                                        onClick={notifyReviewer}
+                                    >
+                                        {approved ? <IconCheck /> : <IconBell />}
+                                        <span>{t(primaryLabel)}</span>
+                                    </button>
+                                    {missingFile ? <p className="lh-drawer__note">{t('legalHub.taskReviewNeedsFile')}</p> : null}
+                                    {!missingFile && missingReviewer ? <p className="lh-drawer__note">{t(needsPartner ? 'legalHub.taskReviewNeedsPartner' : 'legalHub.taskReviewNeedsPerson')}</p> : null}
+                                    {reviewError ? <p className="lh-drawer__note">{reviewError}</p> : null}
+                                </>
+                            )}
+                            <div className={`lh-drawer__foot-row${inReview && !serverFlow ? '' : ' lh-drawer__foot-row--single'}`}>
+                                <button type="button" onClick={() => setTab('comments')}>{t('legalHub.taskAddComment')}</button>
+                                {inReview && !serverFlow ? <button type="button" onClick={withdraw}>{t('legalHub.taskWithdraw')}</button> : null}
+                            </div>
+                            {status === 'partner' && !approved && !serverFlow ? <p className="lh-drawer__note">{t('legalHub.taskReviewerOnly')}</p> : null}
+                        </footer>
+                        <input
+                            ref={fileInputRef}
+                            className="lh-drawer__file-input"
+                            type="file"
+                            multiple
+                            tabIndex={-1}
+                            aria-hidden
+                            onChange={(event) => {
+                                const picked = [...(event.target.files ?? [])];
+                                const mode = fileModeRef.current;
+                                const targetId = fileTargetRef.current;
+                                event.target.value = '';
+                                if (picked.length === 0)
+                                    return;
+                                void uploadLegalHubFilesDetailed(task.id, picked, mode === 'item' && targetId ? { checkId: targetId } : undefined).then(({ activity, error, archives }) => {
+                                    if (activity == null) {
+                                        const message = error || t('legalHub.taskFileError');
+                                        setReviewError(message);
+                                        showToast({ message, variant: 'error' });
+                                        return;
+                                    }
+                                    setReviewError('');
+                                    applyActivity(activity);
+                                    for (const archive of archives) {
+                                        const lines = [archive.unpacked > 0
+                                            ? t('legalHub.archiveUnpacked').replace('{name}', archive.name).replace('{count}', String(archive.unpacked))
+                                            : t('legalHub.archiveKeptWhole').replace('{name}', archive.name).replace('{reason}', archive.keptWhole)];
+                                        if (archive.skipped.length > 0)
+                                            lines.push(t('legalHub.archiveSkipped').replace('{list}', archive.skipped.join('; ')));
+                                        showToast({ message: lines.join('\n'), variant: archive.unpacked > 0 && archive.skipped.length === 0 ? 'success' : 'error' });
+                                    }
+                                    if (mode === 'task')
+                                        setTab('files');
+                                });
+                            }}
+                        />
                     </div>
-                    {status === 'partner' && !approved && !serverFlow ? <p className="lh-drawer__note">{t('legalHub.taskReviewerOnly')}</p> : null}
-                </footer>
-                <input
-                    ref={fileInputRef}
-                    className="lh-drawer__file-input"
-                    type="file"
-                    multiple
-                    tabIndex={-1}
-                    aria-hidden
-                    onChange={(event) => {
-                        const picked = [...(event.target.files ?? [])];
-                        const mode = fileModeRef.current;
-                        const targetId = fileTargetRef.current;
-                        event.target.value = '';
-                        if (picked.length === 0)
-                            return;
-                        void uploadLegalHubFilesDetailed(task.id, picked, mode === 'item' && targetId ? { checkId: targetId } : undefined).then(({ activity, error, archives }) => {
-                            if (activity == null) {
-                                const message = error || t('legalHub.taskFileError');
-                                setReviewError(message);
-                                showToast({ message, variant: 'error' });
-                                return;
-                            }
-                            setReviewError('');
-                            applyActivity(activity);
-                            for (const archive of archives) {
-                                const lines = [archive.unpacked > 0
-                                    ? t('legalHub.archiveUnpacked').replace('{name}', archive.name).replace('{count}', String(archive.unpacked))
-                                    : t('legalHub.archiveKeptWhole').replace('{name}', archive.name).replace('{reason}', archive.keptWhole)];
-                                if (archive.skipped.length > 0)
-                                    lines.push(t('legalHub.archiveSkipped').replace('{list}', archive.skipped.join('; ')));
-                                showToast({ message: lines.join('\n'), variant: archive.unpacked > 0 && archive.skipped.length === 0 ? 'success' : 'error' });
-                            }
-                            if (mode === 'task')
-                                setTab('files');
-                        });
-                    }}
-                />
-            </div>
-        </div>,
-        document.body,
-    )}
+                </div>,
+                document.body,
+            )}
             {preview ? (
                 <LegalHubFilePreview
                     taskId={task.id}
@@ -1268,6 +1306,17 @@ function IconPencil() {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" />
             <path d="m13.5 6.5 4 4" />
+        </svg>
+    );
+}
+
+function IconTrash() {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M4 7h16" />
+            <path d="M9 7V4.5h6V7" />
+            <path d="M6.5 7l1 12.5h9l1-12.5" />
+            <path d="M10 11v5M14 11v5" />
         </svg>
     );
 }

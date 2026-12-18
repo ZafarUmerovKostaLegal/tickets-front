@@ -465,6 +465,10 @@ export function renameLegalHubCheck(taskId: string, checkId: string, label: stri
     return writeTask(taskId, `/checks/${encodeURIComponent(checkId)}`, 'PATCH', { label });
 }
 
+export function deleteLegalHubCheck(taskId: string, checkId: string) {
+    return writeTask(taskId, `/checks/${encodeURIComponent(checkId)}`, 'DELETE');
+}
+
 export function addLegalHubCheckNote(taskId: string, checkId: string, message: string) {
     return writeTask(taskId, `/checks/${encodeURIComponent(checkId)}/notes`, 'POST', { text: message });
 }

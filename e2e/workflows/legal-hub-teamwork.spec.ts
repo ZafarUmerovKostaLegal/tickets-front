@@ -522,11 +522,12 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(dialog).toHaveCount(0);
         await expect(page.getByText('Due diligence memo').first()).toBeVisible();
     });
-    test('пункт чеклиста можно переименовать, Escape отменяет правку и не закрывает карточку', async ({ page, loginAs }) => {
+    test('пункт чеклиста можно удалить и переименовать, Escape отменяет правку и не закрывает карточку', async ({ page, loginAs }) => {
         await loginAs('partner');
         const hub = await openHub(page);
-        const checks = [{ id: 'c1', label: 'Проверка редактирования', done: false, notes: [] }];
+        const checks = [{ id: 'c1', label: 'Проверка редактирования', done: false, notes: [] }, { id: 'c2', label: 'Лишний пункт', done: false, notes: [] }];
         const labels: unknown[] = [];
+        const deleted: string[] = [];
         await page.route('**/api/v1/legal-hub/tasks/t1**', async (route) => {
             const request = route.request();
             const path = new URL(request.url()).pathname;
@@ -539,6 +540,11 @@ test.describe('@e2e Legal Hub: командная работа', () => {
                     checks[0]!.label = body.label;
                 return route.fulfill({ json: detail() });
             }
+            if (path.endsWith('/checks/c2') && request.method() === 'DELETE') {
+                deleted.push('c2');
+                checks.splice(1, 1);
+                return route.fulfill({ json: detail() });
+            }
             if (path.endsWith('/tasks/t1') && request.method() === 'GET')
                 return route.fulfill({ json: detail() });
             return route.fallback();
@@ -546,6 +552,16 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await page.getByText('SPA review').first().click();
         const drawer = page.locator('.lh-drawer__panel');
         await expect(drawer.getByText('Проверка редактирования')).toBeVisible({ timeout: 30_000 });
+
+        // Deleting takes two clicks: the first only asks «Удалить?».
+        await drawer.getByRole('button', { name: 'Удалить пункт: Лишний пункт' }).click();
+        const ask = drawer.getByRole('button', { name: /Нажмите ещё раз, чтобы удалить пункт: Лишний пункт/ });
+        await expect(ask).toHaveText('Удалить?');
+        expect(deleted).toEqual([]);
+        await page.screenshot({ path: 'test-results/legal-hub-check-delete.png' });
+        await ask.click();
+        await expect(drawer.getByText('Лишний пункт')).toHaveCount(0);
+        expect(deleted).toEqual(['c2']);
 
         await drawer.getByRole('button', { name: 'Изменить пункт: Проверка редактирования' }).click();
         const input = drawer.getByRole('textbox', { name: 'Изменить пункт' });

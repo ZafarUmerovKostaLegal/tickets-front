@@ -332,6 +332,9 @@ export const ruMessages: Messages = {
         taskCheckAddBtn: 'Добавить',
         taskCheckComment: 'Комментарий',
         taskCheckFile: 'Файл',
+        taskCheckDelete: 'Удалить пункт',
+        taskCheckDeleteConfirm: 'Нажмите ещё раз, чтобы удалить пункт',
+        taskCheckDeleteAsk: 'Удалить?',
         taskCheckEdit: 'Изменить пункт',
         taskCheckNote: 'Комментарий к пункту',
         taskCheckClearFile: 'Убрать файл',
@@ -1774,6 +1777,9 @@ export type Messages = {
         taskCheckAddBtn: string;
         taskCheckComment: string;
         taskCheckFile: string;
+        taskCheckDelete: string;
+        taskCheckDeleteConfirm: string;
+        taskCheckDeleteAsk: string;
         taskCheckEdit: string;
         taskCheckNote: string;
         taskCheckClearFile: string;
