@@ -1,6 +1,6 @@
 import { apiFetch } from '@shared/api';
 import type { MineTask } from './LegalHubMyTasks';
-import type { TaskAssignee, TaskCheck, TaskComment, TaskFile, TaskHistory, TaskHistoryKind, TaskPriorityId, TaskStatusId } from './legalHubTasks';
+import type { TaskAssignee, TaskCheck, TaskReviewer, TaskComment, TaskFile, TaskHistory, TaskHistoryKind, TaskPriorityId, TaskStatusId } from './legalHubTasks';
 
 type ApiTask = {
     commentCount?: unknown;
@@ -12,6 +12,7 @@ type ApiTask = {
     status?: unknown;
     assigneeUserId?: unknown;
     reviewerUserId?: unknown;
+    reviewers?: unknown;
     assigneeName?: unknown;
     assigneeCode?: unknown;
     assignees?: unknown;
@@ -32,7 +33,7 @@ type ApiStamp = { createdAt?: unknown };
 
 const STATUSES = new Set(['partner', 'progress', 'wait', 'changes', 'associate', 'todo']);
 const PRIORITIES = new Set(['high', 'normal', 'low']);
-const HISTORY = new Set(['created', 'started', 'review', 'file', 'comment', 'taken', 'submitted', 'returned', 'approved', 'reassigned', 'edited']);
+const HISTORY = new Set(['created', 'started', 'review', 'file', 'comment', 'taken', 'submitted', 'returned', 'approved', 'accepted', 'reminded', 'completed', 'reassigned', 'edited']);
 
 function text(value: unknown): string {
     return typeof value === 'string' ? value : '';
@@ -57,6 +58,20 @@ function readAssignees(value: unknown): TaskAssignee[] | undefined {
         const row = item as { userId?: unknown; name?: unknown; code?: unknown } | null;
         return typeof row?.userId === 'number' ? [{ id: row.userId, name: text(row.name).trim(), code: text(row.code).trim() }] : [];
     });
+}
+
+function readReviewers(value: unknown): TaskReviewer[] | undefined {
+    if (!Array.isArray(value))
+        return undefined;
+    return value.flatMap((item) => {
+        const row = item as { userId?: unknown; approved?: unknown } | null;
+        return typeof row?.userId === 'number' ? [{ id: row.userId, approved: row.approved === true }] : [];
+    });
+}
+
+/** The whole list, plus the first one for a server that knows only one reviewer. */
+function reviewersBody(ids: number[]) {
+    return ids.length > 0 ? { reviewers: ids, reviewerUserId: ids[0] } : { reviewers: ids, clearReviewer: true };
 }
 
 function assigneesBody(people: TaskAssignee[]) {
@@ -90,12 +105,13 @@ export function mineTaskFromApi(row: ApiTask): MineTask | null {
         assignees: readAssignees(row.assignees),
         reviewer: row.approval === true ? 'partner' : null,
         reviewerId: typeof row.reviewerUserId === 'number' ? row.reviewerUserId : undefined,
+        reviewers: readReviewers(row.reviewers),
         status: (STATUSES.has(status) ? status : 'todo') as TaskStatusId,
         priority: (PRIORITIES.has(priority) ? priority : 'normal') as TaskPriorityId,
         reviewOn: text(row.reviewOn) || null,
         clientOn: text(row.dueOn),
         minutes: 0,
-        done: boardColumn === 'done',
+        done: boardColumn === 'done' || boardColumn === 'completed',
         hours: 0,
         internalOn: text(row.internalOn),
         instructions: text(row.instructions),
@@ -137,7 +153,7 @@ export async function createLegalHubTask(input: {
     projectId: string;
     projectLabel: string;
     assignees: TaskAssignee[];
-    reviewerUserId?: number | null;
+    reviewers?: number[];
     status: string;
     priority: string;
     dueOn: string;
@@ -155,7 +171,7 @@ export async function createLegalHubTask(input: {
                 description: input.instructions,
                 status: input.status,
                 ...assigneesBody(input.assignees),
-                reviewerUserId: input.reviewerUserId ?? null,
+                ...(input.reviewers?.length ? reviewersBody(input.reviewers) : { reviewerUserId: null }),
                 projectId: input.projectId,
                 projectLabel: input.projectLabel,
                 priority: input.priority,
@@ -202,8 +218,8 @@ export type LegalHubTaskActivity = {
     actions: TaskActionId[];
 };
 
-export type TaskActionId = 'take' | 'submit' | 'return' | 'approve' | 'reassign';
-const ACTIONS = new Set<string>(['take', 'submit', 'return', 'approve', 'reassign']);
+export type TaskActionId = 'take' | 'submit' | 'return' | 'approve' | 'complete' | 'reassign';
+const ACTIONS = new Set<string>(['take', 'submit', 'return', 'approve', 'complete', 'reassign']);
 
 function readFile(item: unknown): TaskFile | null {
     const row = item as { id?: unknown; name?: unknown; kind?: unknown; size?: unknown; checkId?: unknown; commentId?: unknown } & ApiStamp;
@@ -311,6 +327,7 @@ export async function patchLegalHubTask(taskId: string, patch: {
     projectId?: string;
     projectLabel?: string;
     assignees?: TaskAssignee[];
+    reviewers?: number[];
     status?: string;
     boardColumn?: string;
     reviewerUserId?: number | null;
@@ -329,9 +346,22 @@ export async function patchLegalHubTask(taskId: string, patch: {
         const response = await apiFetch(`/api/v1/legal-hub/tasks/${encodeURIComponent(taskId)}`, {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(patch.assignees ? { ...patch, ...assigneesBody(patch.assignees) } : patch),
+            body: JSON.stringify({
+                ...patch,
+                ...(patch.assignees ? assigneesBody(patch.assignees) : {}),
+                ...(patch.reviewers ? reviewersBody(patch.reviewers) : {}),
+            }),
         });
-        return response.ok;
+        const people = patch.assignees?.map((person) => person.id) ?? [];
+        const checkers = patch.reviewers ?? [];
+        if (!response.ok || (people.length < 2 && checkers.length < 2))
+            return response.ok;
+        // A server without support for several people answers 200 and silently keeps only the first one.
+        const body = await response.json() as ApiTask;
+        const savedPeople = new Set(readAssignees(body.assignees)?.map((person) => person.id));
+        const savedCheckers = new Set(readReviewers(body.reviewers)?.map((person) => person.id));
+        return (people.length < 2 || people.every((id) => savedPeople.has(id)))
+            && (checkers.length < 2 || checkers.every((id) => savedCheckers.has(id)));
     }
     catch {
         return false;

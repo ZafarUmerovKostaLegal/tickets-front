@@ -17,8 +17,10 @@ function makeHub() {
     const history: Record<string, Array<{ id: string; kind: string; actor: string; text: string; createdAt: string }>> = {};
 
     const allowed = (task: Task) => {
-        if (task.boardColumn === 'done')
+        if (task.boardColumn === 'completed')
             return [];
+        if (task.boardColumn === 'done')
+            return ['complete'];
         if (task.status === 'associate')
             return ['approve', 'return', 'reassign'];
         return [...(task.status === 'todo' ? ['take'] : []), 'submit', 'reassign'];
@@ -50,6 +52,15 @@ function makeHub() {
                 ],
             });
         }
+        const remind = /^\/tasks\/([^/]+)\/remind$/.exec(path);
+        if (remind && request.method() === 'POST') {
+            const task = tasks.find((row) => row.id === remind[1])!;
+            actions.push({ id: task.id, body: { remind: true } });
+            if (actions.filter((row) => row.id === task.id).length > 1)
+                return json({ detail: 'Напоминание уже отправлено. Повторить можно через 10 мин.' }, 429);
+            (history[task.id] ??= []).push({ id: `r${actions.length}`, kind: 'reminded', actor: 'Пётр Партнёров', text: 'Отправил(а) напоминание ответственному', createdAt: NOW });
+            return json({ ...detail(task), reminder: { to: task.status === 'associate' ? 'reviewer' : 'assignee', count: 1 } });
+        }
         const action = /^\/tasks\/([^/]+)\/action$/.exec(path);
         if (action && request.method() === 'POST') {
             const task = tasks.find((row) => row.id === action[1])!;
@@ -59,7 +70,9 @@ function makeHub() {
                 return json({ detail: 'Это действие сейчас недоступно для задачи' }, 409);
             if (body.action === 'approve')
                 Object.assign(task, { boardColumn: 'done', approval: true });
-            const kind = { take: 'taken', submit: 'submitted', approve: 'approved', return: 'returned', reassign: 'reassigned' }[body.action] ?? body.action;
+            if (body.action === 'complete')
+                Object.assign(task, { boardColumn: 'completed' });
+            const kind = { take: 'taken', submit: 'submitted', approve: 'approved', complete: 'completed', return: 'returned', reassign: 'reassigned' }[body.action] ?? body.action;
             (history[task.id] ??= []).push({ id: `h${actions.length}`, kind, actor: 'Пётр Партнёров', text: '', createdAt: NOW });
             if (body.action === 'take')
                 Object.assign(task, { status: 'progress', boardColumn: 'progress' });
@@ -73,6 +86,8 @@ function makeHub() {
             const body = request.postDataJSON() as Record<string, unknown>;
             patches.push({ id: task.id, body });
             Object.assign(task, body);
+            if (Array.isArray(body.reviewers))
+                task.reviewers = (body.reviewers as number[]).map((userId) => ({ userId, approved: false }));
             (history[task.id] ??= []).push({ id: `p${patches.length}`, kind: 'edited', actor: 'Пётр Партнёров', text: Object.keys(body).join(', '), createdAt: NOW });
             return json(detail(task));
         }
@@ -99,8 +114,9 @@ function makeHub() {
     return { handle, actions, tasks, patches };
 }
 
-async function openHub(page: Page, path = '/legal-hub') {
+async function openHub(page: Page, path = '/legal-hub', prepare?: (hub: ReturnType<typeof makeHub>) => void) {
     const hub = makeHub();
+    prepare?.(hub);
     await page.route('**/api/v1/legal-hub/**', hub.handle);
     await page.goto(path);
     return hub;
@@ -198,7 +214,7 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         const card = page.locator('.lh-my__card', { hasText: 'SPA review' });
         await card.click({ timeout: 60_000 });
         const drawer = page.getByRole('dialog');
-        const owners = drawer.locator('.lh-owners');
+        const owners = drawer.getByRole('group', { name: /^Ответственн/ });
         await expect(drawer.getByRole('button', { name: 'Убрать из ответственных' })).toHaveCount(0);
 
         for (const name of ['Анна Юрист', 'Иван Младший']) {
@@ -275,6 +291,120 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(done.locator('.lh-my__card', { hasText: 'Lease memo' })).toHaveCount(0);
     });
 
+    test('колокольчик напоминает тому, кого ждёт задача', async ({ page, loginAs }) => {
+        await page.addInitScript(() => {
+            try {
+                localStorage.setItem('lh-board-view', 'board');
+            }
+            catch {
+            }
+        });
+        await loginAs('partner');
+        const hub = await openHub(page, '/legal-hub', (fresh) => Object.assign(fresh.tasks[0]!, {
+            title: 'Сделать KL (ticket) system issues list (чтоб трэкать что resolved, а что pending)',
+            status: 'associate',
+            boardColumn: 'associate',
+            reviewerUserId: 11,
+            dueOn: '2026-12-09',
+            commentCount: 2,
+            fileCount: 1,
+            checkTotal: 18,
+            checkDone: 9,
+        }));
+        const card = page.locator('.lh-my__card', { hasText: 'system issues list' });
+        await expect(card).toBeVisible({ timeout: 30_000 });
+        // Own tasks wait for nobody else: no bell there.
+        await expect(page.locator('.lh-my__card', { hasText: 'Board minutes' }).locator('.lh-bell')).toHaveCount(0);
+
+        const pill = card.locator('.lh-my__duepill');
+        expect(await pill.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        await card.getByRole('button', { name: /Напомнить проверяющему/ }).click();
+        await expect(card.getByRole('status')).toHaveText('Напоминание отправлено проверяющему');
+        await expect(card.locator('.lh-bell')).toHaveClass(/is-sent/);
+        expect(hub.actions).toEqual([{ id: 't1', body: { remind: true } }]);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+        await card.screenshot({ path: 'test-results/lh-remind-card.png' });
+
+        await card.getByRole('button', { name: /Напомнить проверяющему/ }).click();
+        await expect(page.getByText('Напоминание уже отправлено. Повторить можно через 10 мин.')).toBeVisible();
+
+        await card.click();
+        const drawer = page.getByRole('dialog');
+        await expect(drawer.getByRole('button', { name: /Напомнить проверяющему/ })).toBeVisible();
+        await drawer.locator('.lh-drawer__badges').screenshot({ path: 'test-results/lh-remind-drawer.png' });
+    });
+
+    test('у задачи может быть несколько проверяющих', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        await page.route('**/api/v1/time-tracking/projects?**', (route) => route.fulfill({ json: [{ id: 'p1', name: 'Project Falcon', client_id: 'c1', partner_auth_user_ids: [ME], participant_auth_user_ids: [11] }] }));
+        const hub = await openHub(page, '/legal-hub', (fresh) => Object.assign(fresh.tasks[0]!, {
+            reviewerUserId: 11,
+            reviewers: [{ userId: 11, approved: true }, { userId: 12, approved: false }],
+        }));
+        await page.getByRole('button', { name: 'Список', exact: true }).click();
+        await page.getByText('SPA review').first().click({ timeout: 30_000 });
+        const drawer = page.getByRole('dialog');
+        const checkers = drawer.getByRole('group', { name: 'Проверяющие' });
+        await expect(checkers).toContainText('Анна Юрист');
+        await expect(checkers).toContainText('Иван Младший');
+        await expect(checkers.getByLabel('Принял(а) работу')).toHaveCount(1);
+        await checkers.scrollIntoViewIfNeeded();
+        await page.screenshot({ path: 'test-results/lh-reviewers-drawer.png' });
+
+        await checkers.getByRole('button', { name: 'Убрать из проверяющих: Анна Юрист' }).click();
+        await expect.poll(() => hub.patches.at(-1)?.body).toMatchObject({ reviewers: [12], reviewerUserId: 12 });
+        const single = drawer.getByRole('group', { name: 'Проверяющий' });
+        await single.getByRole('button', { name: '+ Добавить проверяющего' }).click();
+        await page.getByRole('option', { name: /Анна Юрист/ }).click();
+        await expect.poll(() => hub.patches.at(-1)?.body).toMatchObject({ reviewers: [12, 11], reviewerUserId: 12 });
+        await expect(checkers.getByLabel('Принял(а) работу')).toHaveCount(0);
+    });
+
+    test('после «Утверждено» задачу можно перевести в «Завершено»', async ({ page, loginAs }) => {
+        await page.addInitScript(() => {
+            try {
+                localStorage.setItem('lh-board-view', 'board');
+            }
+            catch {
+            }
+        });
+        await loginAs('partner');
+        const hub = await openHub(page, '/legal-hub', (fresh) => Object.assign(fresh.tasks[1]!, { boardColumn: 'done', approval: true }));
+        const card = page.locator('.lh-my__card', { hasText: 'Board minutes' });
+        await expect(page.locator('.lh-my__col[data-col="completed"]')).toBeAttached({ timeout: 30_000 });
+        const order = await page.locator('.lh-my__col[data-col]').evaluateAll((cols) => cols.map((col) => col.getAttribute('data-col')));
+        expect(order.slice(order.indexOf('done'), order.indexOf('done') + 2)).toEqual(['done', 'completed']);
+
+        const menuOf = async (title: string) => {
+            await page.locator('.lh-my__card', { hasText: title }).click({ button: 'right' });
+            return page.getByRole('menu');
+        };
+        let menu = await menuOf('SPA review');
+        await expect(menu.getByRole('menuitem', { name: 'Завершено' })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await page.mouse.click(5, 5);
+
+        await page.locator('.lh-my__col[data-col="done"] .lh-my__fold-spine').click().catch(() => {});
+        menu = await menuOf('Board minutes');
+        await expect(menu.locator('.lh-card-menu__move')).toHaveText(['Завершено']);
+        await menu.getByRole('menuitem', { name: 'Завершено' }).click();
+        await expect(page.getByText('Задача завершена — результат направлен клиенту')).toBeVisible();
+        expect(hub.actions).toEqual([{ id: 't2', body: { action: 'complete' } }]);
+        expect(hub.patches).toEqual([]);
+
+        await page.locator('.lh-my__col[data-col="completed"] .lh-my__fold-spine').click().catch(() => {});
+        await card.click();
+        const drawer = page.getByRole('dialog');
+        await expect(drawer.locator('.lh-drawer__status')).toHaveText('Завершено');
+        await expect(drawer.locator('.lh-drawer__steps li.is-on')).toHaveText('Завершено');
+        await page.keyboard.press('Escape');
+
+        const search = page.getByRole('searchbox').or(page.getByPlaceholder('Задачи, проекты, люди…')).first();
+        await search.fill('ыфз');
+        await expect(page.locator('.lh-my__card', { hasText: 'SPA review' })).toBeVisible();
+        await expect(page.locator('.lh-my__card', { hasText: 'Lease memo' })).toHaveCount(0);
+    });
+
     test('«Вся команда → Детали» показывает реальные задачи команды', async ({ page, loginAs }) => {
         await loginAs('partner');
         await openHub(page, '/legal-hub?view=allTeam');
@@ -290,7 +420,7 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await table.getByRole('button', { name: 'Сбросить' }).click();
 
         await table.locator('.lh-tasks__filter').filter({ hasText: 'Статус' }).getByRole('button').first().click();
-        for (const name of ['К выполнению · 1', 'В работе · 2', 'Ожидание клиента', 'Ожидание госорганов', 'На паузе', 'Утверждено'])
+        for (const name of ['К выполнению · 1', 'В работе · 2', 'Ожидание клиента', 'Ожидание госорганов', 'На паузе', 'Утверждено', 'Завершено'])
             await expect(page.getByRole('option', { name, exact: true })).toBeVisible();
         if (process.env.FM_SHOTS_DIR !== 'none')
             await page.screenshot({ path: 'test-results/legal-hub-team-status.png' });

@@ -351,6 +351,12 @@ export const ruMessages: Messages = {
         taskStageAssociate: 'Проверка ассоциата',
         taskStagePartner: 'Согласование партнёра',
         taskStageApproved: 'Одобрено',
+        taskStageCompleted: 'Завершено',
+        taskFieldReviewers: 'Проверяющие',
+        taskReviewerAdd: 'Добавить проверяющего',
+        taskReviewerRemove: 'Убрать из проверяющих',
+        taskReviewerAccepted: 'Принял(а) работу',
+        cardAcceptedPartly: 'Ваше решение учтено — работу должны принять все проверяющие',
         taskNotifyReviewer: 'Уведомить проверяющего',
         taskWithdraw: 'Отозвать',
         taskReviewerOnly: 'Одобрить документ может только назначенный проверяющий.',
@@ -384,6 +390,17 @@ export const ruMessages: Messages = {
         taskHistSubmitted: 'Отправлена на проверку',
         taskHistReturned: 'Возвращена на доработку',
         taskHistApproved: 'Работа принята',
+        taskHistAccepted: 'Проверяющий принял работу',
+        remind: 'Напомнить',
+        remindReviewer: 'Напомнить проверяющему',
+        remindAssignee: 'Напомнить ответственному',
+        remindSentReviewer: 'Напоминание отправлено проверяющему',
+        remindSentReviewers: 'Напоминание отправлено проверяющим',
+        remindSentAssignee: 'Напоминание отправлено ответственному',
+        remindSentAssignees: 'Напоминание отправлено ответственным',
+        remindFailed: 'Не удалось отправить напоминание',
+        taskHistReminded: 'Напоминание',
+        taskHistCompleted: 'Задача завершена',
         taskHistReassigned: 'Передана другому исполнителю',
         taskHistEdited: 'Задача изменена',
         taskEditTitle: 'Изменить название',
@@ -391,6 +408,7 @@ export const ruMessages: Messages = {
         actSubmit: 'На проверку',
         actReturn: 'Вернуть на доработку',
         actApprove: 'Принять работу',
+        actComplete: 'Завершить — отправлено клиенту',
         actReassign: 'Передать',
         actReviewer: 'Проверяющий',
         actReassignOne: 'Заменится только {name}, остальные ответственные останутся.',
@@ -460,6 +478,8 @@ export const ruMessages: Messages = {
         matterApproved: 'Утверждено {done} из {total}',
         matterDoneCol: 'Утверждено',
         myTasksSubDone: 'Готово к отправке клиенту',
+        matterCompletedCol: 'Завершено',
+        myTasksSubCompleted: 'Результат направлен клиенту',
         filterLabels: 'Все метки',
         shownCount: 'Показано {shown} из {total}',
         mapOpen: 'Открытых задач',
@@ -581,6 +601,10 @@ export const ruMessages: Messages = {
         cardApproved: 'Работа принята — задача в «Утверждено»',
         cardDoneLocked: 'Утверждённую задачу возвращают на доработку из карточки — с комментарием',
         cardApproveDenied: 'Не удалось утвердить задачу — карточка возвращена.',
+        cardCompleted: 'Задача завершена — результат направлен клиенту',
+        cardCompleteDenied: 'Не удалось завершить задачу — карточка возвращена.',
+        cardCompleteNeedsApproval: 'Завершить можно только утверждённую задачу',
+        cardCompletedLocked: 'Завершённую задачу возвращают на доработку из карточки — с комментарием',
         boardResetColumns: 'Стандартный порядок колонок',
         stripTitle: 'Этап проекта',
         stripOpenMap: 'Все проекты на карте',
@@ -1769,6 +1793,12 @@ export type Messages = {
         taskStageAssociate: string;
         taskStagePartner: string;
         taskStageApproved: string;
+        taskStageCompleted: string;
+        taskFieldReviewers: string;
+        taskReviewerAdd: string;
+        taskReviewerRemove: string;
+        taskReviewerAccepted: string;
+        cardAcceptedPartly: string;
         taskNotifyReviewer: string;
         taskWithdraw: string;
         taskReviewerOnly: string;
@@ -1802,6 +1832,17 @@ export type Messages = {
         taskHistSubmitted: string;
         taskHistReturned: string;
         taskHistApproved: string;
+        taskHistAccepted: string;
+        remind: string;
+        remindReviewer: string;
+        remindAssignee: string;
+        remindSentReviewer: string;
+        remindSentReviewers: string;
+        remindSentAssignee: string;
+        remindSentAssignees: string;
+        remindFailed: string;
+        taskHistReminded: string;
+        taskHistCompleted: string;
         taskHistReassigned: string;
         taskHistEdited: string;
         taskEditTitle: string;
@@ -1809,6 +1850,7 @@ export type Messages = {
         actSubmit: string;
         actReturn: string;
         actApprove: string;
+        actComplete: string;
         actReassign: string;
         actReviewer: string;
         actReassignOne: string;
@@ -1878,6 +1920,8 @@ export type Messages = {
         matterApproved: string;
         matterDoneCol: string;
         myTasksSubDone: string;
+        matterCompletedCol: string;
+        myTasksSubCompleted: string;
         filterLabels: string;
         shownCount: string;
         mapOpen: string;
@@ -1999,6 +2043,10 @@ export type Messages = {
         cardApproved: string;
         cardDoneLocked: string;
         cardApproveDenied: string;
+        cardCompleted: string;
+        cardCompleteDenied: string;
+        cardCompleteNeedsApproval: string;
+        cardCompletedLocked: string;
         boardResetColumns: string;
         stripTitle: string;
         stripOpenMap: string;

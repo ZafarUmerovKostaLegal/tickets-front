@@ -21,6 +21,7 @@ import {
 } from './legalHubTaskApi';
 import { LegalHubFilePreview } from './LegalHubFilePreview';
 import { LegalHubAssigneesField } from './LegalHubAssignees';
+import { LegalHubRemindBell } from './LegalHubRemindBell';
 import { LegalHubTaskActions } from './LegalHubTaskActions';
 import { useLegalHubLive } from './legalHubLive';
 import {
@@ -36,6 +37,7 @@ import {
     type TaskComment,
     type TaskFile,
     type TaskHistory,
+    type TaskReviewer,
     type TaskPriorityId,
     type TaskStatusId,
 } from './legalHubTasks';
@@ -56,6 +58,9 @@ const HISTORY_LABEL: Record<TaskHistory['kind'], TranslationKey> = {
     submitted: 'legalHub.taskHistSubmitted',
     returned: 'legalHub.taskHistReturned',
     approved: 'legalHub.taskHistApproved',
+    accepted: 'legalHub.taskHistAccepted',
+    reminded: 'legalHub.taskHistReminded',
+    completed: 'legalHub.taskHistCompleted',
     reassigned: 'legalHub.taskHistReassigned',
     created: 'legalHub.taskHistCreated',
     started: 'legalHub.taskHistStarted',
@@ -65,7 +70,7 @@ const HISTORY_LABEL: Record<TaskHistory['kind'], TranslationKey> = {
     edited: 'legalHub.taskHistEdited',
 };
 
-export type TaskEdit = Partial<Pick<HubTask, 'title' | 'priority' | 'important' | 'projectId' | 'projectName' | 'assigneeId' | 'assigneeName' | 'assigneeCode' | 'assignees'>> & { instructions?: string };
+export type TaskEdit = Partial<Pick<HubTask, 'title' | 'priority' | 'important' | 'projectId' | 'projectName' | 'assigneeId' | 'assigneeName' | 'assigneeCode' | 'assignees' | 'reviewerId' | 'reviewers'>> & { instructions?: string };
 
 const PRIORITY_LABEL: Record<TaskPriorityId, TranslationKey> = {
     high: 'legalHub.taskPriorityHigh',
@@ -78,11 +83,23 @@ const REVIEW_STAGES: TranslationKey[] = [
     'legalHub.taskStageAssociate',
     'legalHub.taskStagePartner',
     'legalHub.taskStageApproved',
+    'legalHub.taskStageCompleted',
 ];
 
 /** «Утверждено» is the board column `done`; the `approval` flag only says a partner must sign off. */
+function reviewerListOf(task: Pick<HubTask, 'reviewers' | 'reviewerId'>): TaskReviewer[] {
+    if (task.reviewers?.length)
+        return task.reviewers;
+    return task.reviewerId == null ? [] : [{ id: task.reviewerId, approved: false }];
+}
+
 export function isApprovedTask(task: { boardColumn?: string; done?: boolean }): boolean {
-    return task.boardColumn === 'done' || (!task.boardColumn && task.done === true);
+    return task.boardColumn === 'done' || task.boardColumn === 'completed' || (!task.boardColumn && task.done === true);
+}
+
+/** «Завершено» comes after «Утверждено»: the result has been sent to the client. */
+export function isCompletedTask(task: { boardColumn?: string }): boolean {
+    return task.boardColumn === 'completed';
 }
 
 function stageIndex(status: TaskStatusId): number {
@@ -167,7 +184,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     task: HubTask;
     owner: { code: string; name: string } | null;
     onClose: () => void;
-    onReviewed?: (patch: { status?: TaskStatusId; boardColumn: string; reviewerId?: number; done?: boolean; approval?: boolean } & Partial<ReturnType<typeof assigneesPatch>>) => void;
+    onReviewed?: (patch: { status?: TaskStatusId; boardColumn: string; reviewerId?: number; reviewers?: TaskReviewer[]; done?: boolean; approval?: boolean } & Partial<ReturnType<typeof assigneesPatch>>) => void;
     onEdited?: (patch: TaskEdit) => void;
 }) {
     const { t, locale } = useI18n();
@@ -212,8 +229,10 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     const commentFileRef = useRef<HTMLInputElement>(null);
     const [important, setImportant] = useState(seed.important || task.important === true);
     const [reviewerId, setReviewerId] = useState<number | null>(task.reviewerId ?? null);
+    const [reviewerList, setReviewerList] = useState<TaskReviewer[]>(() => reviewerListOf(task));
     const [reviewError, setReviewError] = useState('');
     const [approved, setApproved] = useState(() => isApprovedTask(task as { boardColumn?: string; done?: boolean }));
+    const [completed, setCompleted] = useState(() => isCompletedTask(task as { boardColumn?: string }));
     const [title, setTitle] = useState(task.title);
     const [titleDraft, setTitleDraft] = useState<string | null>(null);
     const [savedInstructions, setSavedInstructions] = useState(stored.instructions || seed.instructions);
@@ -257,7 +276,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     };
     const ownerName = ownerPerson.name;
     const ownerTone = owner ? 'member' : task.owner;
-    const reviewers = staff.filter((person) => person.id === reviewerId || person.id !== userId);
+    const reviewers = staff.filter((person) => person.id !== userId || reviewerList.some((item) => item.id === person.id));
     const requestClose = useCallback(() => {
         (document.activeElement as HTMLElement | null)?.blur?.();
         setClosing((already) => {
@@ -276,7 +295,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
         const text = formatDetailDate(iso, locale);
         return late ? `${text} · ${t('legalHub.taskOverdueMark')}` : text;
     };
-    const stage = approved ? REVIEW_STAGES.length - 1 : stageIndex(status);
+    const stage = completed ? REVIEW_STAGES.length - 1 : approved ? REVIEW_STAGES.length - 2 : stageIndex(status);
     const inReview = approved || status === 'associate' || status === 'partner' || status === 'changes';
     const primaryLabel: TranslationKey = approved
         ? 'legalHub.taskApprovedDone'
@@ -344,6 +363,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
     };
     const withdraw = () => {
         setApproved(false);
+        setCompleted(false);
         setStatus(task.status === 'todo' || task.status === 'wait' ? task.status : 'progress');
     };
     const done = checks.filter((item) => item.done).length;
@@ -388,8 +408,10 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
             setInternalOn(fresh.internalOn ?? '');
             setImportant(fresh.important === true);
             setApproved(isApprovedTask(fresh));
+            setCompleted(isCompletedTask(fresh));
             setReviewerNow(fresh.reviewerId ?? null);
             setReviewerId(fresh.reviewerId ?? null);
+            setReviewerList(reviewerListOf(fresh));
             setAssignees(taskAssignees(fresh));
             if (fresh.projectId)
                 setProject({ id: fresh.projectId, name: fresh.projectName?.trim() || project.name });
@@ -615,9 +637,9 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                         />
                     )}
                     <div className="lh-drawer__badges">
-                        <span className={`lh-drawer__status lh-drawer__status--${stage === 3 ? 'partner' : status}`}>
+                        <span className={`lh-drawer__status lh-drawer__status--${approved ? 'partner' : status}`}>
                             <i aria-hidden />
-                            {stage === 3 ? t('legalHub.taskStageApproved') : t(STATUS_LABEL[status])}
+                            {approved ? t(completed ? 'legalHub.taskStageCompleted' : 'legalHub.taskStageApproved') : t(STATUS_LABEL[status])}
                         </span>
                         <button
                             type="button"
@@ -632,6 +654,11 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                             <IconStar filled={important} />
                             {t('legalHub.taskImportantChip')}
                         </button>
+                        <LegalHubRemindBell
+                            task={{ ...task, title, status, reviewers: reviewerList, reviewerId: reviewerList[0]?.id, ...assigneesPatch(assignees), boardColumn: approved ? (completed ? 'completed' : 'done') : status }}
+                            variant="drawer"
+                            onSent={(activity) => setHistory(activity.history)}
+                        />
                     </div>
                 </div>
                 <LegalHubTaskActions
@@ -646,12 +673,16 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                             return;
                         setStatus(next.status);
                         setApproved(isApprovedTask(next));
+                        setCompleted(isCompletedTask(next));
                         setReviewerNow(next.reviewerId ?? null);
+                        setReviewerId(next.reviewerId ?? null);
+                        setReviewerList(reviewerListOf(next));
                         setAssignees(taskAssignees(next));
                         onReviewed?.({
                             status: next.status,
                             boardColumn: next.boardColumn ?? next.status,
                             reviewerId: next.reviewerId,
+                            reviewers: next.reviewers,
                             done: next.done,
                             ...assigneesPatch(taskAssignees(next)),
                         });
@@ -722,32 +753,30 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                                     <PersonField label={t('legalHub.taskFieldOwner')} name={ownerPerson.code} code={ownerPerson.code} tone={ownerTone} />
                                 )}
                                 <div className="lh-drawer__row">
-                                    <span>{t('legalHub.taskFieldReviewer')}</span>
-                                    <SearchableSelect
-                                        portalDropdown
-                                        portalZIndex={6000}
-                                        className="lh-drawer__assign"
-                                        buttonClassName="lh-drawer__assign-btn"
-                                        aria-label={t('legalHub.taskFieldReviewer')}
-                                        placeholder={`+ ${t('legalHub.taskAssign')}`}
-                                        emptyListText={t('legalHub.taskFilterAll')}
-                                        noMatchText={t('legalHub.teamNoMatch')}
-                                        value={reviewerId == null ? '' : String(reviewerId)}
-                                        items={reviewers}
-                                        getOptionValue={(item) => String(item.id)}
-                                        getOptionLabel={(item) => `${item.name} · ${item.position}`}
-                                        getSearchText={(item) => `${item.name} ${item.position} ${item.code}`}
-                                        onSelect={(item) => {
-                                            setReviewerId(item.id);
-                                            setReviewError('');
-                                            void patchLegalHubTask(task.id, { reviewerUserId: item.id });
+                                    <span>{t(reviewerList.length > 1 ? 'legalHub.taskFieldReviewers' : 'legalHub.taskFieldReviewer')}</span>
+                                    <LegalHubAssigneesField
+                                        variant="drawer"
+                                        value={reviewerList.map((person) => ({ id: person.id, name: '', code: '' }))}
+                                        staff={reviewers}
+                                        labels={{
+                                            one: 'legalHub.taskFieldReviewer',
+                                            many: 'legalHub.taskFieldReviewers',
+                                            add: 'legalHub.taskReviewerAdd',
+                                            remove: 'legalHub.taskReviewerRemove',
+                                            empty: `+ ${t('legalHub.taskAssign')}`,
                                         }}
-                                        renderButtonContent={(item) => (
-                                            <span className="lh-drawer__person">
-                                                <span className="lh-tasks__avatar" aria-hidden>{item.code}</span>
-                                                {item.name}
-                                            </span>
-                                        )}
+                                        approved={new Set(reviewerList.filter((person) => person.approved).map((person) => person.id))}
+                                        onChange={(next) => {
+                                            const before = reviewerList;
+                                            const list = next.map((person) => ({ id: person.id, approved: before.find((item) => item.id === person.id)?.approved ?? false }));
+                                            const apply = (rows: TaskReviewer[]) => {
+                                                setReviewerList(rows);
+                                                setReviewerId(rows[0]?.id ?? null);
+                                            };
+                                            apply(list);
+                                            setReviewError('');
+                                            save({ reviewers: list.map((person) => person.id) }, { reviewerId: list[0]?.id, reviewers: list }, () => apply(before));
+                                        }}
                                     />
                                 </div>
                                 <DateField id={`${formId}-internal`} label={t('legalHub.taskFieldInternal')} value={internalOn} emptyLabel={t('legalHub.taskDateEmpty')} labelText={dateLabel(internalOn)} onChange={(value) => { setInternalOn(value); saveDate('internalOn', value); }} />

@@ -1,0 +1,67 @@
+.lh-bell {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--app-muted);
+  cursor: pointer;
+  font: inherit;
+}
+
+.lh-bell svg { width: 1rem; height: 1rem; flex: none; }
+.lh-bell:disabled { opacity: 0.55; cursor: default; }
+.lh-bell.is-sent { color: var(--app-success, #15803d); }
+.lh-bell:focus-visible { outline: 2px solid var(--app-accent-focus, var(--app-accent)); outline-offset: 2px; }
+
+/* On a board card: next to the «…» menu in the top-right corner. */
+.lh-my .lh-my__card .lh-bell--card {
+  position: absolute;
+  top: 0.35rem;
+  right: 2.05rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 7px;
+}
+
+.lh-my .lh-my__card:has(.lh-bell--card) > strong { padding-right: 3.2rem; }
+
+@media (hover: hover) {
+  .lh-bell:not(:disabled):hover { color: var(--app-accent); }
+  .lh-bell--card:not(:disabled):hover { background: color-mix(in srgb, var(--app-text) 8%, var(--app-surface)); }
+}
+
+@media (hover: none) {
+  .lh-my .lh-my__card .lh-bell--card { width: 2.25rem; height: 2.25rem; top: 0.15rem; right: 2.5rem; }
+}
+
+.lh-bell--drawer {
+  min-height: 2rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  color: var(--app-text);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.lh-bell--drawer.is-sent { border-color: color-mix(in srgb, var(--app-success, #15803d) 45%, transparent); }
+
+.lh-bell__sent {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  color: var(--app-success, #15803d);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.lh-bell__sent svg { width: 0.95rem; height: 0.95rem; flex: none; }
+.lh-bell__sent--drawer { flex-basis: 100%; margin: 0.25rem 0 0; }
+
+body[data-theme='dark'] .lh-bell.is-sent,
+body[data-theme='dark'] .lh-bell__sent { color: #86efac; }

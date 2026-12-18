@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react';
 import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
 import { SearchableSelect } from '@shared/ui';
+import { matchesSearch, searchVariants } from '@shared/lib/keyboardLayout';
 import { AssigneeAvatars } from './LegalHubAssignees';
 import { LegalHubTaskDrawer } from './LegalHubTaskDrawer';
 import { COLUMN_LABEL, COLUMNS as BOARD_COLUMNS, columnOf, type BoardColumn, type MineTask } from './LegalHubMyTasks';
@@ -15,6 +16,7 @@ import {
     taskAssignees,
     taskOwnerLabel,
     taskProjectName,
+    taskReviewerIds,
 } from './legalHubTasks';
 
 type Person = { code: string; name: string };
@@ -38,6 +40,7 @@ const COLUMN_TONE: Record<BoardColumn, string> = {
     partner: 'partner',
     changes: 'changes',
     done: 'done',
+    completed: 'done',
 };
 
 function boardColumnOf(task: HubTask): BoardColumn | null {
@@ -258,6 +261,7 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
     const [openId, setOpenId] = useState<string | null>(null);
     const [sort, setSort] = useState<{ key: SortKey; dir: 'asc' | 'desc' }>({ key: 'client', dir: 'asc' });
     const needle = query.trim().toLowerCase();
+    const needleTerms = useMemo(() => searchVariants(needle), [needle]);
     const workstreams = useMemo(() => {
         const names = [...new Set(tasks.map((task) => task.workstream))];
         names.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
@@ -278,10 +282,11 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
     };
     const ownerNames = (task: HubTask) => ownersOf(task).map((person) => person.name).join(', ');
     const reviewerOf = (task: HubTask): Person | null => {
-        if (task.reviewerId != null) {
-            const found = staffById.get(task.reviewerId);
-            const name = found?.name ?? `#${task.reviewerId}`;
-            return { name, code: found?.code || initialsOf(name) };
+        const ids = taskReviewerIds(task);
+        if (ids.length > 0) {
+            const names = ids.map((id) => staffById.get(id)?.name ?? `#${id}`);
+            const first = staffById.get(ids[0]!);
+            return { name: names.join(', '), code: first?.code || initialsOf(names[0]!) };
         }
         return task.reviewer && task.assigneeId == null ? PERSON_LABEL[task.reviewer] : null;
     };
@@ -309,14 +314,16 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
             return ownerKeys(task).map((id, index) => [id, people[index]!.name]);
         }),
     ]), countBy(ownerKeys));
-    const reviewerCounts = countBy((task) => (task.reviewerId != null ? String(task.reviewerId) : NO_REVIEWER));
+    const reviewerCounts = countBy((task) => {
+        const ids = taskReviewerIds(task);
+        return ids.length > 0 ? ids.map(String) : NO_REVIEWER;
+    });
     const reviewerOptions = [
         { id: NO_REVIEWER, label: withCount(t('legalHub.taskNoReviewer'), tasks.filter((task) => reviewerOf(task) == null).length) },
         ...counted(options([
             ...staff.map((person): [string, string] => [String(person.id), person.name]),
             ...tasks.flatMap((task): [string, string][] => {
-                const reviewer = reviewerOf(task);
-                return reviewer && task.reviewerId != null ? [[String(task.reviewerId), reviewer.name]] : [];
+                return taskReviewerIds(task).map((id): [string, string] => [String(id), staffById.get(id)?.name ?? `#${id}`]);
             }),
         ]), reviewerCounts),
     ];
@@ -356,7 +363,7 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
                 return false;
             if (filters.reviewer === NO_REVIEWER && reviewerOf(task) != null)
                 return false;
-            if (filters.reviewer && filters.reviewer !== NO_REVIEWER && String(task.reviewerId ?? '') !== filters.reviewer)
+            if (filters.reviewer && filters.reviewer !== NO_REVIEWER && !taskReviewerIds(task).map(String).includes(filters.reviewer))
                 return false;
             if (filters.status && boardColumnOf(task) !== filters.status)
                 return false;
@@ -365,8 +372,8 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
             if (!needle)
                 return true;
             const reviewer = reviewerOf(task)?.name ?? '';
-            const haystack = `${taskProjectName(task)} ${task.title} ${task.workstream} ${ownerNames(task)} ${reviewer} ${statusLabel(task)}`.toLowerCase();
-            return haystack.includes(needle);
+            const haystack = `${taskProjectName(task)} ${task.title} ${task.workstream} ${ownerNames(task)} ${reviewer} ${statusLabel(task)}`;
+            return matchesSearch(haystack, needleTerms);
         });
         filtered.sort((a, b) => {
             const byProject = compareText(taskProjectName(a), taskProjectName(b), 1);
@@ -382,7 +389,7 @@ export function LegalHubTaskTable({ query, tasks, owner = null, title = null }: 
         });
         return filtered;
         // eslint-disable-next-line react-hooks/exhaustive-deps -- labelOf depends only on owner, staff and t
-    }, [filters, needle, owner, sort, t, tasks, staffById]);
+    }, [filters, needle, needleTerms, owner, sort, t, tasks, staffById]);
     const openTask = tasks.find((task) => task.id === openId) ?? null;
     const filtersOn = Object.values(filters).some(Boolean);
     const setFilter = (key: keyof Filters) => (id: string) => setFilters((current) => ({ ...current, [key]: id }));

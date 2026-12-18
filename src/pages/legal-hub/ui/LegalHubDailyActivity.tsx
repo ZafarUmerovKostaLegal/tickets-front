@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
 import { DatePicker } from '@shared/ui';
+import { matchesSearch, searchVariants } from '@shared/lib/keyboardLayout';
 import { useLegalHubView } from './legalHubView';
 import { fetchDailyActivity, type DailyEvent, type DailyPerson } from './legalHubDailyApi';
 import './LegalHubDaily.css';
@@ -13,6 +14,9 @@ const EVENT_LABEL: Record<string, TranslationKey> = {
     submitted: 'legalHub.taskHistSubmitted',
     returned: 'legalHub.taskHistReturned',
     approved: 'legalHub.taskHistApproved',
+    accepted: 'legalHub.taskHistAccepted',
+    reminded: 'legalHub.taskHistReminded',
+    completed: 'legalHub.taskHistCompleted',
     reassigned: 'legalHub.taskHistReassigned',
     created: 'legalHub.taskHistCreated',
     started: 'legalHub.taskHistStarted',
@@ -243,7 +247,8 @@ export function LegalHubDailyActivity({ query }: { query: string }) {
 
     const needle = query.trim().toLowerCase();
     const rows = useMemo(() => {
-        const list = all.filter((row) => (!needle || row.name.toLowerCase().includes(needle))
+        const terms = searchVariants(needle);
+        const list = all.filter((row) => matchesSearch(row.name, terms)
             && (!onlyActive || row.entries.length > 0 || row.events.length > 0)
             && (!project || row.projects.some((item) => item.key === project)));
         const byName = (a: Row, b: Row) => a.name.localeCompare(b.name, 'ru', { sensitivity: 'base' });

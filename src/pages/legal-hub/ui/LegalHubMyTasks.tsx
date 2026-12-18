@@ -4,10 +4,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
 import { DatePicker, LayoutSwapButton, SearchableSelect, showToast } from '@shared/ui';
+import { matchesSearch, searchVariants } from '@shared/lib/keyboardLayout';
 import { ProjectStageStrip } from './LegalHubProjectMap';
 import { runTaskAction, type ProjectStage } from './legalHubTeamApi';
 import { useSetLegalHubChrome } from './legalHubChrome';
 import { AssigneeAvatars, LegalHubAssigneesField } from './LegalHubAssignees';
+import { LegalHubRemindBell } from './LegalHubRemindBell';
 import { LegalHubTaskDrawer } from './LegalHubTaskDrawer';
 import { dueText, legalHubSectionUrl } from './legalHubShared';
 import { boardFilterScope, fetchLegalHubBoard, saveLegalHubColumns, saveLegalHubFilters } from './legalHubBoardApi';
@@ -21,6 +23,7 @@ import {
     taskOwnerLabels,
     isTaskAssignee,
     taskProjectName,
+    taskReviewerIds,
     TASK_PEOPLE,
     TASK_PRIORITIES,
     TASK_PROJECTS,
@@ -33,7 +36,7 @@ import {
 } from './legalHubTasks';
 import './LegalHubMyTasksTable.css';
 
-export type BoardColumn = 'todo' | 'progress' | 'waitClient' | 'waitGov' | 'hold' | 'associate' | 'partner' | 'changes' | 'done';
+export type BoardColumn = 'todo' | 'progress' | 'waitClient' | 'waitGov' | 'hold' | 'associate' | 'partner' | 'changes' | 'done' | 'completed';
 
 export type MineTask = HubTask & {
     done: boolean;
@@ -49,8 +52,10 @@ export type MineTask = HubTask & {
     checkDone?: number;
 };
 
-export const COLUMNS: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'hold', 'associate', 'partner', 'changes', 'done'];
-const DROPPABLE: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'hold', 'changes', 'done'];
+export const COLUMNS: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'hold', 'associate', 'partner', 'changes', 'done', 'completed'];
+const DROPPABLE: BoardColumn[] = ['todo', 'progress', 'waitClient', 'waitGov', 'hold', 'changes', 'done', 'completed'];
+/** «Утверждено» and «Завершено»: the work is accepted; a card leaves them only through «Вернуть на доработку». */
+const FINISHED: readonly string[] = ['done', 'completed'];
 const LOCKED: BoardColumn[] = ['associate', 'partner'];
 const QUICK_ADD: BoardColumn[] = ['todo', 'progress'];
 
@@ -64,6 +69,7 @@ export const COLUMN_LABEL: Record<BoardColumn, TranslationKey> = {
     partner: 'legalHub.taskStagePartner',
     changes: 'legalHub.statusChanges',
     done: 'legalHub.matterDoneCol',
+    completed: 'legalHub.matterCompletedCol',
 };
 
 const COLUMN_SUB: Partial<Record<BoardColumn, TranslationKey>> = {
@@ -74,6 +80,7 @@ const COLUMN_SUB: Partial<Record<BoardColumn, TranslationKey>> = {
     partner: 'legalHub.myTasksSubPartner',
     changes: 'legalHub.myTasksSubChanges',
     done: 'legalHub.myTasksSubDone',
+    completed: 'legalHub.myTasksSubCompleted',
 };
 
 const CARD_MONTHS: Record<string, string[]> = {
@@ -127,6 +134,7 @@ const COLUMN_STAGE: Record<BoardColumn, ProjectStage> = {
     partner: 'review',
     changes: 'changes',
     done: 'done',
+    completed: 'done',
 };
 
 function isBuiltin(column: string): column is BoardColumn {
@@ -166,8 +174,10 @@ export function columnOf(task: Pick<MineTask, 'status' | 'waitingFor' | 'done' |
 }
 
 function statusOf(column: BoardColumn): TaskStatusId {
-    if (column === 'waitClient' || column === 'waitGov' || column === 'hold' || column === 'done')
-        return column === 'done' ? 'progress' : 'wait';
+    if (column === 'done' || column === 'completed')
+        return 'progress';
+    if (column === 'waitClient' || column === 'waitGov' || column === 'hold')
+        return 'wait';
     return column;
 }
 
@@ -575,6 +585,7 @@ export function LegalHubMyTasks({
     const moveHistory = useRef(new Map<string, string>());
     const deferredQuery = useDeferredValue(query);
     const needle = deferredQuery.trim().toLowerCase();
+    const needleTerms = useMemo(() => searchVariants(needle), [needle]);
     const openTask = tasks.find((task) => task.id === openId) ?? null;
     const [searchParams, setSearchParams] = useSearchParams();
     const linkedTaskId = searchParams.get('task');
@@ -596,7 +607,7 @@ export function LegalHubMyTasks({
             return false;
         if (mode === 'queue' && (task.done || (task.status !== 'associate' && task.status !== 'partner')))
             return false;
-        if (mode === 'queue' && (reviewerId == null || task.reviewerId !== reviewerId))
+        if (mode === 'queue' && (reviewerId == null || !taskReviewerIds(task).includes(reviewerId)))
             return false;
         if (view === 'list' && task.done && !showArchived)
             return false;
@@ -623,8 +634,8 @@ export function LegalHubMyTasks({
             return true;
         const owner = taskOwnerLabels(task).map((person) => person.name).join(' ');
         const reviewer = task.reviewer && (TASK_PEOPLE as readonly string[]).includes(task.reviewer) ? PERSON_LABEL[task.reviewer].name : '';
-        return `${task.title} ${taskProjectName(task)} ${task.workstream} ${owner} ${reviewer}`.toLowerCase().includes(needle);
-    }), [needle, onlyLate, onlyUrgent, ownerFilter, priorityFilter, projectFilter, scoped, statusFilter, streamFilter]);
+        return matchesSearch(`${task.title} ${taskProjectName(task)} ${task.workstream} ${owner} ${reviewer}`, needleTerms);
+    }), [needle, needleTerms, onlyLate, onlyUrgent, ownerFilter, priorityFilter, projectFilter, scoped, statusFilter, streamFilter]);
     const lateCount = scoped.filter(isLateTask).length;
     const urgentCount = scoped.filter((task) => !task.done && task.priority === 'high').length;
     const filtersOn = Boolean(onlyLate || onlyUrgent || projectFilter || statusFilter || streamFilter || ownerFilter || priorityFilter);
@@ -649,16 +660,21 @@ export function LegalHubMyTasks({
         return {
             ...task,
             boardColumn: column,
-            done: column === 'done',
-            approval: column === 'done',
+            done: FINISHED.includes(column),
+            approval: FINISHED.includes(column),
             status: statusOf(column),
             waitingFor,
         };
     };
     const moveTask = (id: string, column: string, remember = true) => {
         const source = latest.current.find((task) => task.id === id);
-        if (remember && source && columnOf(source) === 'done' && column !== 'done') {
-            showToast({ message: t('legalHub.cardDoneLocked') });
+        const sourceColumn = source ? columnOf(source) : '';
+        const leavesFinished = FINISHED.includes(sourceColumn) && !(sourceColumn === 'done' && column === 'completed');
+        if (remember && source && sourceColumn !== column && (leavesFinished || (column === 'completed' && sourceColumn !== 'done'))) {
+            const message = column === 'completed' && !FINISHED.includes(sourceColumn)
+                ? 'legalHub.cardCompleteNeedsApproval'
+                : sourceColumn === 'completed' ? 'legalHub.cardCompletedLocked' : 'legalHub.cardDoneLocked';
+            showToast({ message: t(message) });
             setDragging(null);
             setCardMenu(null);
             setOpenId(id);
@@ -692,17 +708,23 @@ export function LegalHubMyTasks({
             return;
         const builtin = isBuiltin(column);
         const previous = before as MineTask | null;
-        if (column === 'done') {
+        if (FINISHED.includes(column)) {
+            const completing = column === 'completed';
             moveHistory.current.delete(id);
-            void runTaskAction(id, 'approve').then(({ task }) => {
+            void runTaskAction(id, completing ? 'complete' : 'approve').then(({ task }) => {
                 if (task)
                     replaceTasks(latest.current.map((item) => item.id === id ? { ...item, ...task } : item));
-                showToast({ message: t('legalHub.cardApproved'), variant: 'success' });
+                // With several reviewers the card stays in review until each of them has accepted the work.
+                const waiting = task != null && columnOf(task) !== column;
+                showToast({
+                    message: t(waiting ? 'legalHub.cardAcceptedPartly' : completing ? 'legalHub.cardCompleted' : 'legalHub.cardApproved'),
+                    variant: waiting ? 'info' : 'success',
+                });
             }).catch((error: unknown) => {
                 if (previous)
                     replaceTasks(latest.current.map((item) => item.id === id ? previous : item));
                 const reason = error instanceof Error && error.message ? error.message : '';
-                showToast({ message: `${t('legalHub.cardApproveDenied')}${reason ? ` ${reason}` : ''}`, variant: 'error' });
+                showToast({ message: `${t(completing ? 'legalHub.cardCompleteDenied' : 'legalHub.cardApproveDenied')}${reason ? ` ${reason}` : ''}`, variant: 'error' });
             });
             setDragging(null);
             setCardMenu(null);
@@ -711,7 +733,7 @@ export function LegalHubMyTasks({
         void patchLegalHubTask(id, {
             boardColumn: column,
             status: builtin ? statusOf(column) : undefined,
-            approval: column === 'done',
+            approval: FINISHED.includes(column),
         }).then((ok) => {
             if (ok || !previous)
                 return;
@@ -1166,10 +1188,12 @@ export function LegalHubMyTasks({
             onMouseDown={(event) => event.stopPropagation()}
         >
             <button type="button" role="menuitem" onClick={() => { setOpenId(menuTask.id); setCardMenu(null); }}>{t('legalHub.cardOpen')}</button>
-            {menuTask.done ? null : (
+            {columnOf(menuTask) === 'completed' ? null : (
                 <>
                     <p className="lh-card-menu__label">{t('legalHub.cardMoveTo')}</p>
-                    {columns.filter((column) => column.droppable && column.id !== columnOf(menuTask)).map((column) => (
+                    {/* «Завершено» is reached only from «Утверждено», and an approved card can go nowhere else. */}
+                    {columns.filter((column) => column.droppable && column.id !== columnOf(menuTask)
+                        && (columnOf(menuTask) === 'done') === (column.id === 'completed')).map((column) => (
                         <button key={column.id} type="button" role="menuitem" className="lh-card-menu__move" onClick={() => moveTask(menuTask.id, column.id)}>
                             {column.label}
                         </button>
@@ -1475,7 +1499,7 @@ function BoardColumnView({ id, title, hint, review, cards, showProject, collapse
                             key={task.id}
                             task={task}
                             showProject={showProject}
-                            draggable={droppable && !columnDrag && id !== 'done'}
+                            draggable={droppable && !columnDrag && id !== 'completed'}
                             lifting={dragging === task.id}
                             onDragStart={onDragStart}
                             onDragEnd={onDragEnd}
@@ -1601,7 +1625,7 @@ const TaskCard = memo(function TaskCard({ task, showProject, draggable, lifting,
     const reviewer = task.reviewer && (TASK_PEOPLE as readonly string[]).includes(task.reviewer) ? PERSON_LABEL[task.reviewer] : null;
     const clientLate = !task.done && dayDelta(task.clientOn) < 0;
     const soon = !task.done && !clientLate && dayDelta(task.clientOn) <= 1;
-    const due = `${shortDate(task.clientOn, locale)} · ${task.done ? t('legalHub.taskStageApproved') : dueText(dayDelta(task.clientOn), t)}`;
+    const due = `${shortDate(task.clientOn, locale)} · ${task.done ? t(task.boardColumn === 'completed' ? 'legalHub.taskStageCompleted' : 'legalHub.taskStageApproved') : dueText(dayDelta(task.clientOn), t)}`;
     const context = [showProject ? taskProjectName(task) : '', task.workstream && task.workstream !== '—' ? task.workstream : ''].filter(Boolean).join(' · ');
     const stage = columnOf(task);
     const checks = task.checkTotal ?? 0;
@@ -1692,6 +1716,7 @@ const TaskCard = memo(function TaskCard({ task, showProject, draggable, lifting,
             >
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
             </button>
+            <LegalHubRemindBell task={task} variant="card" />
         </li>
     );
 });
@@ -1797,7 +1822,7 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
     const owners = stillHere.length > 0
         ? stillHere
         : defaultOwner ? [{ id: defaultOwner.id, name: defaultOwner.name, code: defaultOwner.code }] : [];
-    const [reviewerId, setReviewerId] = useState<number | null>(null);
+    const [checkers, setCheckers] = useState<TaskAssignee[]>([]);
     const [approval, setApproval] = useState(false);
     const [instructions, setInstructions] = useState('');
     const titleRef = useRef<HTMLInputElement>(null);
@@ -1863,7 +1888,7 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
             projectId: project.id,
             projectLabel: project.client ? `${project.name} · ${project.client}` : project.name,
             assignees: owners,
-            reviewerUserId: reviewerId,
+            reviewers: checkers.map((person) => person.id),
             status: column && isBuiltin(column) ? statusOf(column) : 'todo',
             priority,
             dueOn: clientOn,
@@ -1954,24 +1979,22 @@ function NewTaskDialog({ fixedProjectId = null, boardOwnerId = null, column = nu
                             <LegalHubAssigneesField variant="form" value={owners} staff={assignees} onChange={setPicked} />
                         </div>
                     ) : null}
-                    <label className="lh-drawer__field">
-                        <span>{t('legalHub.taskFieldReviewer')}</span>
-                        <SearchableSelect
-                            portalDropdown
-                            portalZIndex={6000}
-                            buttonClassName="lh-drawer__pick"
-                            aria-label={t('legalHub.taskFieldReviewer')}
-                            placeholder={me != null && owners.every((person) => person.id !== me.id) ? t('legalHub.taskReviewerDefaultMe') : `+ ${t('legalHub.taskAssign')}`}
-                            emptyListText={t('legalHub.taskFilterAll')}
-                            noMatchText={t('legalHub.teamNoMatch')}
-                            value={reviewerId == null ? '' : String(reviewerId)}
-                            items={reviewers}
-                            getOptionValue={(item) => String(item.id)}
-                            getOptionLabel={(item) => item.position ? `${item.name} · ${item.position}` : item.name}
-                            getSearchText={(item) => `${item.name} ${item.position}`}
-                            onSelect={(item) => setReviewerId(item.id)}
+                    <div className="lh-drawer__field">
+                        <span>{t(checkers.length > 1 ? 'legalHub.taskFieldReviewers' : 'legalHub.taskFieldReviewer')}</span>
+                        <LegalHubAssigneesField
+                            variant="form"
+                            value={checkers}
+                            staff={reviewers}
+                            labels={{
+                                one: 'legalHub.taskFieldReviewer',
+                                many: 'legalHub.taskFieldReviewers',
+                                add: 'legalHub.taskReviewerAdd',
+                                remove: 'legalHub.taskReviewerRemove',
+                                empty: me != null && owners.every((person) => person.id !== me.id) ? t('legalHub.taskReviewerDefaultMe') : `+ ${t('legalHub.taskAssign')}`,
+                            }}
+                            onChange={setCheckers}
                         />
-                    </label>
+                    </div>
                 </div>
                 <button
                     type="button"

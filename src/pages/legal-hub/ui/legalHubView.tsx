@@ -230,6 +230,11 @@ export function LegalHubViewProvider({ children }: { children: ReactNode }) {
     return <LegalHubViewContext.Provider value={value}>{children}</LegalHubViewContext.Provider>;
 }
 
+/** The viewer's id, or null outside Legal Hub (cards are also shown elsewhere). */
+export function useLegalHubViewer(): number | null {
+    return useContext(LegalHubViewContext)?.userId ?? null;
+}
+
 export function useLegalHubView(): LegalHubViewValue {
     const value = useContext(LegalHubViewContext);
     if (value == null)

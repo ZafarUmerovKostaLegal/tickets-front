@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { assigneesPatch, isTaskAssignee, taskAssignees, taskOwnerLabels } from './legalHubTasks';
+import { assigneesPatch, isTaskAssignee, taskAssignees, taskOwnerLabels, taskReviewerIds } from './legalHubTasks';
 import { createLegalHubTask, mineTaskFromApi, patchLegalHubTask } from './legalHubTaskApi';
 import { tasksOfMember } from './legalHubTeamTasks';
 
@@ -24,6 +24,29 @@ describe('several responsible people', () => {
         const single = mineTaskFromApi(ROW)!;
         expect(taskAssignees(single)).toEqual([ANNA]);
         expect(isTaskAssignee(single, 12)).toBe(false);
+    });
+
+    it('does not report success when the server kept only the first person', async () => {
+        expect(await patchLegalHubTask('t1', { assignees: [ANNA, IVAN] })).toBe(true);
+        apiFetch.mockResolvedValue({ ok: true, json: async () => ROW });
+        expect(await patchLegalHubTask('t1', { assignees: [ANNA, IVAN] })).toBe(false);
+        expect(await patchLegalHubTask('t1', { assignees: [ANNA] })).toBe(true);
+    });
+
+    it('sends and reads several reviewers with their decisions', async () => {
+        const task = mineTaskFromApi({ ...ROW, reviewerUserId: 11, reviewers: [{ userId: 11, approved: true }, { userId: 12, approved: false }] })!;
+        expect(task.reviewers).toEqual([{ id: 11, approved: true }, { id: 12, approved: false }]);
+        expect(taskReviewerIds(task)).toEqual([11, 12]);
+        expect(taskReviewerIds(mineTaskFromApi({ ...ROW, reviewerUserId: 11 })!)).toEqual([11]);
+
+        apiFetch.mockResolvedValue({ ok: true, json: async () => ({ ...ROW, reviewers: [{ userId: 11, approved: false }, { userId: 12, approved: false }] }) });
+        expect(await patchLegalHubTask('t1', { reviewers: [11, 12] })).toBe(true);
+        expect(JSON.parse(apiFetch.mock.calls[0]![1].body as string)).toMatchObject({ reviewers: [11, 12], reviewerUserId: 11 });
+        expect(await patchLegalHubTask('t1', { reviewers: [] })).toBe(true);
+        expect(JSON.parse(apiFetch.mock.calls[1]![1].body as string)).toMatchObject({ reviewers: [], clearReviewer: true });
+        // A server that knows one reviewer only keeps the first: that is not reported as saved.
+        apiFetch.mockResolvedValue({ ok: true, json: async () => ({ ...ROW, reviewerUserId: 11 }) });
+        expect(await patchLegalHubTask('t1', { reviewers: [11, 12] })).toBe(false);
     });
 
     it('shows the task to each of them', () => {

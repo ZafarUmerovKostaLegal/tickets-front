@@ -285,8 +285,9 @@ body[data-theme='dark'] .lh-my.lh-my--docket {
   .lh-my.lh-my--docket .lh-my__board > .lh-my__col .lh-my__quick > button { min-height: 44px; }
 }
 
-.lh-my.lh-my--docket .lh-my__board .lh-my__card .lh-my__card-foot { flex-wrap: nowrap; }
-.lh-my.lh-my--docket .lh-my__board .lh-my__card .lh-my__card-foot > .lh-my__duepill { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The due date is never cut: when a narrow card has no room, the counters and avatars move to a second line. */
+.lh-my.lh-my--docket .lh-my__board .lh-my__card .lh-my__card-foot { flex-wrap: wrap; }
+.lh-my.lh-my--docket .lh-my__board .lh-my__card .lh-my__card-foot > .lh-my__duepill { flex: none; max-width: 100%; white-space: nowrap; }
 .lh-my.lh-my--docket .lh-my__board .lh-my__card .lh-card__badges,
 .lh-my.lh-my--docket .lh-my__board .lh-my__card .lh-tasks__avatar { flex: none; }
 .lh-bt__meta[hidden] { display: none; }

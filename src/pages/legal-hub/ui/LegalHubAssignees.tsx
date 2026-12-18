@@ -1,4 +1,4 @@
-import { useI18n } from '@shared/i18n';
+import { useI18n, type TranslationKey } from '@shared/i18n';
 import { SearchableSelect } from '@shared/ui';
 import type { TaskAssignee } from './legalHubTasks';
 import type { LegalHubPerson } from './legalHubView';
@@ -15,15 +15,27 @@ export function personLabel(person: { name: string; position?: string }): string
     return person.position ? `${person.name} · ${person.position}` : person.name;
 }
 
-/** Responsible people of a task: every name can be replaced or removed, one more can always be added. */
-export function LegalHubAssigneesField({ value, staff, variant, fallback, onChange }: {
+export type PeopleFieldLabels = { one: TranslationKey; many: TranslationKey; add: TranslationKey; remove: TranslationKey; empty: string };
+
+/** Responsible people (or reviewers) of a task: every name can be replaced or removed, one more can always be added. */
+export function LegalHubAssigneesField({ value, staff, variant, fallback, labels, approved, onChange }: {
     value: TaskAssignee[];
     staff: LegalHubPerson[];
     variant: 'drawer' | 'form';
     fallback?: { name: string; code: string };
+    labels?: PeopleFieldLabels;
+    /** Reviewers who have already accepted the work get a mark. */
+    approved?: ReadonlySet<number>;
     onChange: (next: TaskAssignee[]) => void;
 }) {
     const { t } = useI18n();
+    const text = labels ?? {
+        one: 'legalHub.taskFieldOwner',
+        many: 'legalHub.taskFieldOwners',
+        add: 'legalHub.taskOwnerAdd',
+        remove: 'legalHub.taskOwnerRemove',
+        empty: t('legalHub.taskAssign'),
+    };
     const taken = new Set(value.map((person) => person.id));
     const free = staff.filter((person) => !taken.has(person.id));
     const look = variant === 'drawer'
@@ -48,10 +60,10 @@ export function LegalHubAssigneesField({ value, staff, variant, fallback, onChan
     const rows: (TaskAssignee | null)[] = value.length > 0 ? value : [null];
 
     return (
-        <div className={`lh-owners lh-owners--${variant}`} role="group" aria-label={t(value.length > 1 ? 'legalHub.taskFieldOwners' : 'legalHub.taskFieldOwner')}>
+        <div className={`lh-owners lh-owners--${variant}`} role="group" aria-label={t(value.length > 1 ? text.many : text.one)}>
             {rows.map((person) => {
                 const known = person ? staff.find((item) => item.id === person.id) : undefined;
-                const name = person?.name || known?.name || fallback?.name || (person ? `#${person.id}` : t('legalHub.taskAssign'));
+                const name = person?.name || known?.name || fallback?.name || (person ? `#${person.id}` : text.empty);
                 const code = known?.code || person?.code || (person?.name ? initials(person.name) : fallback?.code) || initials(name);
                 const self: LegalHubPerson | null = person
                     ? known ?? { id: person.id, name, code, position: '', rank: 9 }
@@ -71,6 +83,9 @@ export function LegalHubAssigneesField({ value, staff, variant, fallback, onChan
                                 <span className="lh-drawer__person">
                                     <span className="lh-tasks__avatar lh-tasks__avatar--member" aria-hidden>{code}</span>
                                     {name}
+                                    {person && approved?.has(person.id)
+                                        ? <span className="lh-owners__ok" title={t('legalHub.taskReviewerAccepted')} aria-label={t('legalHub.taskReviewerAccepted')}>✓</span>
+                                        : null}
                                 </span>
                             ) : undefined}
                         />
@@ -78,8 +93,8 @@ export function LegalHubAssigneesField({ value, staff, variant, fallback, onChan
                             <button
                                 type="button"
                                 className="lh-owners__remove"
-                                aria-label={`${t('legalHub.taskOwnerRemove')}: ${name}`}
-                                title={t('legalHub.taskOwnerRemove')}
+                                aria-label={`${t(text.remove)}: ${name}`}
+                                title={t(text.remove)}
                                 onClick={() => commit(value.filter((row) => row.id !== person.id))}
                             >
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -94,7 +109,7 @@ export function LegalHubAssigneesField({ value, staff, variant, fallback, onChan
                 <SearchableSelect
                     {...picker}
                     className={`lh-owners__add ${look.className ?? ''}`}
-                    placeholder={`+ ${t('legalHub.taskOwnerAdd')}`}
+                    placeholder={`+ ${t(text.add)}`}
                     value=""
                     items={free}
                     onSelect={(item) => commit([...value, asAssignee(item)])}

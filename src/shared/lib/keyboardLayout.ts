@@ -10,14 +10,12 @@ for (let i = 0; i < EN.length; i += 1) {
 
 export type LayoutDirection = 'en-ru' | 'ru-en';
 
-/** Which way to convert: the alphabet that dominates the text is the one typed by mistake. */
 export function layoutDirection(text: string): LayoutDirection {
     const latin = (text.match(/[a-z]/gi) ?? []).length;
     const cyrillic = (text.match(/[а-яё]/gi) ?? []).length;
     return cyrillic > latin ? 'ru-en' : 'en-ru';
 }
 
-/** Retypes text as if the other keyboard layout (QWERTY ↔ ЙЦУКЕН) had been on: «ghbdtn» → «привет». */
 export function swapKeyboardLayout(text: string, direction: LayoutDirection = layoutDirection(text)): string {
     const map = direction === 'en-ru' ? EN_TO_RU : RU_TO_EN;
     let out = '';
@@ -26,7 +24,6 @@ export function swapKeyboardLayout(text: string, direction: LayoutDirection = la
     return out;
 }
 
-/** Converts the selection of a text field, or the whole value when nothing is selected. */
 export function swapFieldLayout(
     value: string,
     selectionStart: number | null,
@@ -40,4 +37,23 @@ export function swapFieldLayout(
     }
     const next = swapKeyboardLayout(value);
     return { value: next, start: next.length, end: next.length };
+}
+
+function foldSearch(text: string): string {
+    return text.toLowerCase().replace(/ё/g, 'е');
+}
+
+
+export function searchVariants(query: string): string[] {
+    const typed = query.trim().toLowerCase();
+    if (!typed)
+        return [];
+    return [...new Set([typed, swapKeyboardLayout(typed, 'en-ru'), swapKeyboardLayout(typed, 'ru-en')].map(foldSearch))];
+}
+
+export function matchesSearch(text: string, variants: readonly string[]): boolean {
+    if (variants.length === 0)
+        return true;
+    const folded = foldSearch(text);
+    return variants.some((variant) => folded.includes(variant));
 }

@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import './SearchableSelect.css';
+import { matchesSearch, searchVariants } from '@shared/lib/keyboardLayout';
 import { computePortalDropdownBox, readViewportBottomObstacle } from './searchableSelectPlacement';
 
 export type SearchableSelectRef = {
@@ -116,7 +117,8 @@ function SearchableSelectInner<T>({
             return filterItems(items, q);
         if (!q)
             return [...items];
-        return items.filter((it) => getSearchText(it).toLowerCase().includes(q));
+        const terms = searchVariants(q);
+        return items.filter((it) => matchesSearch(getSearchText(it), terms));
     }, [items, query, getSearchText, filterItems]);
 
     const filteredGroups = useMemo(() => {
@@ -490,7 +492,7 @@ function SearchableSelectInner<T>({
                 </span>
                 <span className="tsp-srch__chev" aria-hidden>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M6 9l6 6 6-6"/>
+                        <path d="M6 9l6 6 6-6" />
                     </svg>
                 </span>
             </button>

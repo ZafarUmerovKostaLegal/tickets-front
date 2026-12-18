@@ -11,6 +11,7 @@ const LABEL: Record<TaskActionId, TranslationKey> = {
     submit: 'legalHub.actSubmit',
     return: 'legalHub.actReturn',
     approve: 'legalHub.actApprove',
+    complete: 'legalHub.actComplete',
     reassign: 'legalHub.actReassign',
 };
 

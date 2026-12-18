@@ -74,3 +74,9 @@
   margin-left: 2px;
   box-shadow: none;
 }
+
+.lh-owners__ok {
+  margin-left: 0.35rem;
+  color: var(--app-success, #15803d);
+  font-weight: 700;
+}

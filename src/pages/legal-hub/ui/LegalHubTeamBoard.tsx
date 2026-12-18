@@ -9,6 +9,7 @@ import type { TimeTrackingUserRow } from '@entities/time-tracking/api/domains/us
 import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
 import { useCurrentUser } from '@shared/hooks';
+import { matchesSearch, searchVariants } from '@shared/lib/keyboardLayout';
 import { fallbackSlices, mockMemberLoad, slicesFromUtil, sumUtil, teamStats, useLegalHubMock, type MemberLoad, type UtilKey, type UtilSlice } from './legalHubMock';
 import { LegalHubTaskTable } from './LegalHubTaskTable';
 import { tasksOfMember, useTeamTasks } from './legalHubTeamTasks';
@@ -617,6 +618,7 @@ export function LegalHubTeamBoard({ query, view, onViewChange }: {
     }))), [hubTeams]);
     const usersById = useMemo(() => new Map(users.map((row) => [row.id, row])), [users]);
     const needle = query.trim().toLowerCase();
+    const needleTerms = searchVariants(needle);
     const ledTeams = useMemo(() => {
         if (user == null || teams == null)
             return [];
@@ -762,7 +764,7 @@ export function LegalHubTeamBoard({ query, view, onViewChange }: {
                             return false;
                         if (!needle)
                             return true;
-                        return `${member.name} ${member.position} ${member.email}`.toLowerCase().includes(needle);
+                        return matchesSearch(`${member.name} ${member.position} ${member.email}`, needleTerms);
                     });
                     if (viewAs != null && cards.length === 0)
                         return null;

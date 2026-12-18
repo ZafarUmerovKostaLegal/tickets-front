@@ -163,6 +163,18 @@ export function normalizeTeamStats(raw: unknown): TeamStats {
     };
 }
 
+export type ReminderTarget = 'reviewer' | 'assignee';
+
+/** The bell: reminds whoever the task is waiting for (the server decides who that is). */
+export async function remindTask(taskId: string): Promise<{ to: ReminderTarget; count: number; activity: LegalHubTaskActivity }> {
+    const body = await sendJson<ApiDetail & { reminder?: { to?: unknown; count?: unknown } }>(`/tasks/${encodeURIComponent(taskId)}/remind`, 'POST');
+    return {
+        to: body.reminder?.to === 'reviewer' ? 'reviewer' : 'assignee',
+        count: Number(body.reminder?.count) || 1,
+        activity: readActivity(body),
+    };
+}
+
 export async function runTaskAction(taskId: string, action: TaskActionId, options: { comment?: string; userId?: number } = {}): Promise<{
     task: MineTask | null;
     activity: LegalHubTaskActivity;

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
+import { matchesSearch, searchVariants } from '@shared/lib/keyboardLayout';
 import {
     assignProjectToFolder,
     FOLDER_COLORS,
@@ -149,7 +150,7 @@ function FolderCard({
     const [query, setQuery] = useState('');
     const needle = query.trim().toLowerCase();
     const visible = needle
-        ? projects.filter((project) => `${project.name} ${project.client}`.toLowerCase().includes(needle))
+        ? projects.filter((project) => matchesSearch(`${project.name} ${project.client}`, searchVariants(needle)))
         : projects;
 
     return (

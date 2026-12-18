@@ -12,6 +12,9 @@ export type TaskPersonId = (typeof TASK_PEOPLE)[number];
 
 export type TaskAssignee = { id: number; name: string; code: string };
 
+/** A reviewer and whether they have accepted the work in the current round of review. */
+export type TaskReviewer = { id: number; approved: boolean };
+
 export type HubTask = {
     id: string;
     project: TaskProjectId;
@@ -20,6 +23,7 @@ export type HubTask = {
     owner: TaskPersonId;
     reviewer: TaskPersonId | null;
     reviewerId?: number;
+    reviewers?: TaskReviewer[];
     status: TaskStatusId;
     priority: TaskPriorityId;
     reviewOn: string | null;
@@ -82,6 +86,12 @@ export function taskAssignees(task: Pick<HubTask, 'assignees' | 'assigneeId' | '
     return [{ id: task.assigneeId, name: task.assigneeName?.trim() ?? '', code: task.assigneeCode?.trim() ?? '' }];
 }
 
+export function taskReviewerIds(task: Pick<HubTask, 'reviewers' | 'reviewerId'>): number[] {
+    if (task.reviewers?.length)
+        return task.reviewers.map((person) => person.id);
+    return task.reviewerId == null ? [] : [task.reviewerId];
+}
+
 export function isTaskAssignee(task: Parameters<typeof taskAssignees>[0], userId: number): boolean {
     return taskAssignees(task).some((person) => person.id === userId);
 }
@@ -117,7 +127,7 @@ export type TaskCheckFile = { id: string; name: string };
 export type TaskCheck = { id: string; label: string; done: boolean; notes?: TaskCheckNote[]; files?: TaskCheckFile[] };
 export type TaskFile = { id: string; name: string; kind: 'pdf' | 'docx'; size: string; when: string; checkId?: string; commentId?: string };
 export type TaskComment = { id: string; author: string; authorUserId?: number; text: string; when: string; time: string; mine?: boolean; pending?: boolean; files?: { id: string; name: string }[] };
-export type TaskHistoryKind = 'created' | 'started' | 'review' | 'file' | 'comment' | 'taken' | 'submitted' | 'returned' | 'approved' | 'reassigned' | 'edited';
+export type TaskHistoryKind = 'created' | 'started' | 'review' | 'file' | 'comment' | 'taken' | 'submitted' | 'returned' | 'approved' | 'accepted' | 'reminded' | 'completed' | 'reassigned' | 'edited';
 export type TaskHistory = { id: string; kind: TaskHistoryKind; when: string; time: string; actor?: string; text?: string };
 
 export type TaskDetail = {

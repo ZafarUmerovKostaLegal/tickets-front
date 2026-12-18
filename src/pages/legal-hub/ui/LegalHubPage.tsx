@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { AppBackButton, NAV_TRANSITION_TYPE, SearchableSelect } from '@shared/ui';
 import { useI18n } from '@shared/i18n';
 import type { TranslationKey } from '@shared/i18n/translate';
+import { matchesSearch, searchVariants } from '@shared/lib/keyboardLayout';
 import { LegalHubMemberTasks } from './LegalHubMemberTasks';
 import { LegalHubMyTasks, type MineTask } from './LegalHubMyTasks';
 import { LegalHubTeamBoard, LegalHubUtilRail } from './LegalHubTeamBoard';
@@ -450,7 +451,8 @@ function LegalHubPageBody() {
         const rows = projectDisplay.hideLocked ? projects.filter((project) => canOpenProject(project.id)) : projects;
         if (!needle)
             return rows;
-        return rows.filter((project) => `${project.name} ${project.client}`.toLowerCase().includes(needle));
+        const terms = searchVariants(needle);
+        return rows.filter((project) => matchesSearch(`${project.name} ${project.client}`, terms));
     }, [canOpenProject, projectDisplay.hideLocked, projectQuery, projects]);
     const projectGroups = useMemo(
         () => groupProjects(visibleProjects, projectDisplay.folders),
