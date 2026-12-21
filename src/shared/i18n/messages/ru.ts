@@ -407,12 +407,12 @@ export const ruMessages: Messages = {
         taskHistReassigned: 'Передана другому исполнителю',
         taskHistEdited: 'Задача изменена',
         taskEditTitle: 'Изменить название',
-        actTake: 'Принять в работу',
+        actTake: 'Взять в работу',
         actSubmit: 'На проверку',
         actReturn: 'Вернуть на доработку',
-        actApprove: 'Принять работу',
-        actComplete: 'Завершить — отправлено клиенту',
-        actReassign: 'Передать',
+        actApprove: 'Утвердить',
+        actComplete: 'Завершить задачу',
+        actReassign: 'Сменить исполнителя',
         actReviewer: 'Проверяющий',
         actReassignOne: 'Заменится только {name}, остальные ответственные останутся.',
         actAssignee: 'Новый исполнитель',
@@ -423,6 +423,19 @@ export const ruMessages: Messages = {
         actCancel: 'Отмена',
         actOnlyTeam: 'Можно выбрать только сотрудников ваших команд, включая временных.',
         actDone: 'Готово',
+        actTitle: 'Что сделать с задачей',
+        actTakeHint: 'Возьмите задачу, когда начнёте ею заниматься. Коллеги увидят, что она в работе.',
+        actSubmitHint: 'Работа готова? Проверяющий получит уведомление и посмотрит результат.',
+        actSubmitPickHint: 'Работа готова? Выберите, кто её проверит. Этот человек получит уведомление.',
+        actSubmitGo: 'Отправить',
+        actReturnHint: 'Напишите, что исправить. Задача вернётся исполнителю, он получит уведомление.',
+        actApproveHint: 'Подтвердите, что замечаний нет. Исполнитель получит уведомление.',
+        actApproveEarly: 'Утвердить сразу',
+        actApproveEarlyHint: 'Задача будет утверждена сразу, без отправки на проверку. Исполнитель получит уведомление.',
+        actCompleteHint: 'Результат уже у клиента? Завершите задачу.',
+        actReassignHint: 'Задачей займётся другой сотрудник. Она вернётся в «К выполнению», новый исполнитель получит уведомление.',
+        actReassignManyHint: 'Один из ответственных передаст своё место другому сотруднику. Этап задачи не изменится.',
+        actReassignGo: 'Сменить исполнителя',
         mapTitle: 'Этапы проектов',
         mapHint: 'Где сейчас каждый проект: этап, где больше всего открытых задач, просрочки и ближайший срок.',
         mapEmpty: 'Пока нет задач в проектах команды',
@@ -1868,6 +1881,19 @@ export type Messages = {
         actCancel: string;
         actOnlyTeam: string;
         actDone: string;
+        actTitle: string;
+        actTakeHint: string;
+        actSubmitHint: string;
+        actSubmitPickHint: string;
+        actSubmitGo: string;
+        actReturnHint: string;
+        actApproveHint: string;
+        actApproveEarly: string;
+        actApproveEarlyHint: string;
+        actCompleteHint: string;
+        actReassignHint: string;
+        actReassignManyHint: string;
+        actReassignGo: string;
         mapTitle: string;
         mapHint: string;
         mapEmpty: string;

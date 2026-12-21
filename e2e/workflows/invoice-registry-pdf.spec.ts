@@ -86,6 +86,55 @@ test.describe('@e2e Реестр инвойсов: замена PDF', () => {
         await expect(page.locator('.tt-inv-reg__pdf--uploaded').first()).toHaveAttribute('title', /Новый счёт\.pdf/);
     });
 
+    test('после правки суммы горит метка «PDF не обновлён» и гаснет, когда PDF заменён', async ({ page, loginAs }) => {
+        await loginAs('admin');
+        const state = { current: { id: 'f0', fileName: 'a.pdf', sizeBytes: 1, uploadedAt: '2026-11-01T09:00:00Z', uploadedByAuthUserId: 1 } as Meta | null, uploads: [] as string[] };
+        await mockRegistry(page, state);
+        const sent: unknown[] = [];
+        await page.route('**/api/v1/time-tracking/invoices/inv-1/amount', (route) => {
+            const body = route.request().postDataJSON() as { amount: string };
+            sent.push(body);
+            const total = Number(body.amount);
+            return route.fulfill({ json: { id: 'inv-1', status: 'sent', totalAmount: total, amountPaid: 0, pdfTotalAmount: total === 5000 ? null : 5000, lines: [], payments: [] } });
+        });
+        await openSystemSheet(page);
+        const cell = page.getByRole('gridcell', { name: /^Выставленная сумма/ });
+        const mark = page.locator('.tt-inv-reg__stale');
+        await expect(mark).toHaveCount(0);
+
+        const change = async (value: string, confirm: string) => {
+            await cell.locator('.tt-inv-reg__cell-text').click();
+            await page.getByRole('textbox', { name: /^Выставленная сумма/ }).fill(value);
+            await page.keyboard.press('Enter');
+            await page.getByRole('button', { name: confirm, exact: true }).click();
+        };
+        await change('5 250.5', 'Отмена');
+        await expect(cell).toContainText('5,000.00');
+        expect(sent).toEqual([]);
+
+        await change('5 250.5', 'Изменить сумму');
+        await expect(cell).toContainText('5,250.50');
+        await expect(mark).toHaveAttribute('title', /в нём сумма 5,000\.00, а в счёте уже 5,250\.50/);
+        await expect(page.locator('.tt-inv-reg__pdf--stale')).toContainText('старая сумма');
+        await cell.screenshot({ path: 'test-results/inv-amount-mark.png' });
+        await page.screenshot({ path: 'test-results/inv-amount-page.png' });
+
+        await change('5000', 'Изменить сумму');
+        await expect(mark).toHaveCount(0);
+        await change('5250.50', 'Изменить сумму');
+        expect(sent).toEqual([{ amount: '5250.50' }, { amount: '5000.00' }, { amount: '5250.50' }]);
+
+        await mark.click();
+        const dialog = page.locator('.tt-inv-reg-pdf__dialog');
+        await expect(dialog.locator('.tt-inv-reg-pdf__notice')).toContainText('PDF не обновлён');
+        await dialog.locator('input[type="file"]').setInputFiles({ name: 'new.pdf', mimeType: 'application/pdf', buffer: PDF });
+        await page.getByRole('button', { name: 'Заменить', exact: true }).click();
+        await expect(dialog.locator('.tt-inv-reg-pdf__notice')).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(mark).toHaveCount(0);
+        await expect(page.locator('.tt-inv-reg__pdf--stale')).toHaveCount(0);
+    });
+
     test('не-PDF отклоняется без загрузки, отмена подтверждения ничего не отправляет', async ({ page, loginAs }) => {
         await loginAs('admin');
         const state = { current: { id: 'f0', fileName: 'a.pdf', sizeBytes: 1, uploadedAt: '2026-11-01T09:00:00Z', uploadedByAuthUserId: 1 } as Meta | null, uploads: [] as string[] };

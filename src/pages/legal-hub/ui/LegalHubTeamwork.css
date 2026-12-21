@@ -28,10 +28,19 @@
 }
 
 .lh-act__btn:disabled { opacity: 0.55; cursor: default; }
-.lh-act__btn.is-on { border-color: var(--app-accent-border); background: var(--app-accent-light-bg); color: var(--app-accent); }
 
-.lh-act__btn--take,
-.lh-act__btn--approve,
+.lh-act__main { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.lh-act__main p { margin: 0; min-width: 0; color: var(--app-text); font-size: 0.82rem; line-height: 1.4; }
+.lh-act__main .lh-act__btn { flex-shrink: 0; }
+
+.lh-act__more { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.lh-act__main + .lh-act__more { padding-top: 0.6rem; border-top: 1px solid var(--app-border); }
+.lh-act__more .lh-act__btn { min-height: 1.9rem; padding: 0 0.7rem; font-size: 0.78rem; }
+
+.lh-act__head { display: grid; gap: 0.2rem; }
+.lh-act__head h3 { margin: 0; color: var(--app-text); font-size: 0.9rem; font-weight: 700; }
+.lh-act__head p { margin: 0; color: var(--app-muted); font-size: 0.8rem; line-height: 1.4; }
+
 .lh-act__btn--primary {
   border-color: var(--app-accent);
   background: var(--app-accent);
@@ -42,14 +51,12 @@
 
 @media (hover: hover) {
   .lh-act__btn:not(:disabled):hover { border-color: var(--app-border-hover); }
-  .lh-act__btn--take:not(:disabled):hover,
-  .lh-act__btn--approve:not(:disabled):hover,
   .lh-act__btn--primary:not(:disabled):hover { background: var(--app-accent-hover); }
 }
 
 .lh-act__btn:focus-visible { outline: 2px solid var(--app-accent-focus, var(--app-accent)); outline-offset: 2px; }
 
-.lh-act__form { display: grid; gap: 0.55rem; }
+.lh-act__form { display: grid; gap: 0.65rem; outline: none; }
 .lh-act__field { display: grid; gap: 0.3rem; font-size: 0.78rem; color: var(--app-muted); }
 .lh-act__field small { font-size: 0.72rem; }
 
@@ -273,6 +280,7 @@ button.lh-map__name { cursor: pointer; }
 @media (max-width: 600px) {
   .lh-act { margin: 0 0.75rem 0.75rem; }
   .lh-act .lh-act__btn { min-height: 44px; flex: 1 1 auto; }
+  .lh-act__main { flex-direction: column; align-items: stretch; gap: 0.6rem; }
   .lh-act .lh-act__area { font-size: 16px; }
   .lh-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lh-map__panel { padding: 0.8rem; }

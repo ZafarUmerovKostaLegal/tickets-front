@@ -34,6 +34,7 @@ import {
     patchInvoice,
     registerInvoicePayment,
     replaceInvoicePdf,
+    setInvoiceAmount,
     setInvoiceBankCommission,
     setInvoiceRegistryStatus,
     type InvoiceUploadedPdfMeta,
@@ -311,11 +312,13 @@ async function loadRegistryPdf(invoiceId: string): Promise<Omit<RegistryPdfDoc, 
 function RegistryPdfPreview({
     invoiceId,
     canReplace,
+    notice,
     onClose,
     onReplaced,
 }: {
     invoiceId: string;
     canReplace: boolean;
+    notice?: string;
     onClose: () => void;
     onReplaced?: (meta: InvoiceUploadedPdfMeta) => void;
 }) {
@@ -470,6 +473,7 @@ function RegistryPdfPreview({
                         {t('timeTrackingPage.common.close')}
                     </button>
                 </div>
+                {notice ? <p className="tt-inv-reg-pdf__notice" role="status">{notice}</p> : null}
                 {doc ? (
                     <iframe className="tt-inv-reg-pdf__frame" src={doc.url} title={doc.fileName} />
                 ) : (
@@ -489,12 +493,14 @@ function RegistryPdfButton({
     invoiceId,
     ariaLabel,
     uploadedFileName,
+    staleHint = '',
     canReplace,
     onReplaced,
 }: {
     invoiceId: string;
     ariaLabel: string;
     uploadedFileName?: string;
+    staleHint?: string;
     canReplace: boolean;
     onReplaced?: (meta: InvoiceUploadedPdfMeta) => void;
 }) {
@@ -506,22 +512,24 @@ function RegistryPdfButton({
         <>
             <button
                 type="button"
-                className={`tt-inv-reg__pdf${hasUpload ? ' tt-inv-reg__pdf--uploaded' : ''}`}
+                className={`tt-inv-reg__pdf${hasUpload ? ' tt-inv-reg__pdf--uploaded' : ''}${staleHint ? ' tt-inv-reg__pdf--stale' : ''}`}
                 disabled={!invoiceId}
                 aria-label={ariaLabel}
-                title={hasUpload ? `${t('timeTrackingPage.invoices.registry.pdf.uploaded')}: ${uploadedFileName}` : undefined}
+                title={staleHint || (hasUpload ? `${t('timeTrackingPage.invoices.registry.pdf.uploaded')}: ${uploadedFileName}` : undefined)}
                 onClick={() => {
                     if (invoiceId)
                         setOpen(true);
                 }}
             >
                 PDF
-                {hasUpload ? (
+                {staleHint ? (
+                    <span className="tt-inv-reg__pdf-badge tt-inv-reg__pdf-badge--stale">{t('timeTrackingPage.invoices.registry.pdf.staleBadge')}</span>
+                ) : hasUpload ? (
                     <span className="tt-inv-reg__pdf-badge">{t('timeTrackingPage.invoices.registry.pdf.uploadedBadge')}</span>
                 ) : null}
             </button>
             {open && invoiceId ? (
-                <RegistryPdfPreview invoiceId={invoiceId} canReplace={canReplace} onClose={close} onReplaced={onReplaced} />
+                <RegistryPdfPreview invoiceId={invoiceId} canReplace={canReplace} notice={staleHint} onClose={close} onReplaced={onReplaced} />
             ) : null}
         </>
     );
@@ -575,12 +583,16 @@ function RegistrySystemMoneyCell({
     ariaLabel,
     hint,
     editable,
+    staleHint = '',
+    onStaleClick,
     onCommit,
 }: {
     value: string;
     ariaLabel: string;
     hint: string;
     editable: boolean;
+    staleHint?: string;
+    onStaleClick?: () => void;
     onCommit: (next: string) => Promise<void>;
 }) {
     const [draft, setDraft] = useState<string | null>(null);
@@ -652,12 +664,26 @@ function RegistrySystemMoneyCell({
                     setDraft(value);
             }}
             onKeyDown={(e) => {
-                if (editable && !busy && (e.key === 'Enter' || e.key === 'F2')) {
+                if (e.target === e.currentTarget && editable && !busy && (e.key === 'Enter' || e.key === 'F2')) {
                     e.preventDefault();
                     setDraft(value);
                 }
             }}
         >
+            {staleHint ? (
+                <button
+                    type="button"
+                    className="tt-inv-reg__stale"
+                    title={staleHint}
+                    aria-label={staleHint}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        onStaleClick?.();
+                    }}
+                >
+                    PDF
+                </button>
+            ) : null}
             <span className="tt-inv-reg__cell-text">{value || '\u00a0'}</span>
         </td>
     );
@@ -980,6 +1006,7 @@ function RegistryEditableCell({
     noteEditable = false,
     onSaveNote,
     pdfFileName,
+    pdfStaleHint,
     pdfCanReplace = false,
     onPdfReplaced,
     onActivate,
@@ -1001,6 +1028,7 @@ function RegistryEditableCell({
     noteEditable?: boolean;
     onSaveNote?: (next: string) => Promise<void>;
     pdfFileName?: string;
+    pdfStaleHint?: string;
     pdfCanReplace?: boolean;
     onPdfReplaced?: (meta: InvoiceUploadedPdfMeta) => void;
     onActivate: () => void;
@@ -1036,6 +1064,7 @@ function RegistryEditableCell({
                     invoiceId={invoiceId}
                     ariaLabel={ariaLabel}
                     uploadedFileName={pdfFileName}
+                    staleHint={pdfStaleHint}
                     canReplace={pdfCanReplace}
                     onReplaced={onPdfReplaced}
                 />
@@ -1465,6 +1494,8 @@ export function InvoiceRegistryPanel({
     const [dirty, setDirty] = useState(false);
     const [focus, setFocus] = useState<FocusCell>(null);
     const [clientEdit, setClientEdit] = useState<InvoiceRegistryRow | null>(null);
+    const [stalePdfRow, setStalePdfRow] = useState<InvoiceRegistryRow | null>(null);
+    const closeStalePdf = useCallback(() => setStalePdfRow(null), []);
     const closeClientEdit = useCallback(() => setClientEdit(null), []);
     const [initialFilters] = useState(() => readInvoiceRegistryFilters(year));
     const [search, setSearch] = useState(initialFilters.search);
@@ -2102,6 +2133,20 @@ export function InvoiceRegistryPanel({
         setMonths(new Set());
     };
 
+    const pdfStaleHint = (row: InvoiceRegistryRow | undefined) => {
+        const printed = String(row?.pdfAmount ?? '').trim();
+        return row && printed
+            ? t('timeTrackingPage.invoices.registry.pdf.staleHint').replace('{pdf}', printed).replace('{amount}', String(row.amount ?? ''))
+            : '';
+    };
+    const markPdfReplaced = (rowId: string, meta: InvoiceUploadedPdfMeta) => {
+        setRows((prev) => prev.map((item) => (
+            item.id === rowId
+                ? { ...item, pdfFileName: meta.fileName, pdfUploadedAt: meta.uploadedAt ?? '', pdfAmount: '' }
+                : item
+        )));
+    };
+
     const saveSystemMoney = useCallback(async (row: InvoiceRegistryRow, key: string, next: string) => {
         const invoiceId = systemInvoiceId(row);
         if (!invoiceId || readOnly)
@@ -2116,6 +2161,49 @@ export function InvoiceRegistryPanel({
         const errorText = (error: unknown) => (error instanceof Error && error.message
             ? error.message
             : t('timeTrackingPage.invoices.registry.loadFailed'));
+
+        if (key === 'amount') {
+            if (amount == null || amount < 0.005)
+                fail(t('timeTrackingPage.invoices.registry.amountInvalid'));
+            const from = parseRegistryAmount(String(row.amount ?? '')) ?? 0;
+            const to = Math.round((amount ?? 0) * 100) / 100;
+            if (Math.abs(to - from) < 0.005)
+                return;
+            const agreed = await showConfirm({
+                title: t('timeTrackingPage.invoices.registry.amountConfirmTitle'),
+                message: t('timeTrackingPage.invoices.registry.amountConfirmMessage')
+                    .replace('{invoice}', String(row.clientNumber ?? '') || invoiceId)
+                    .replace('{from}', registryMoney(from))
+                    .replace('{to}', registryMoney(to))
+                    .replace('{currency}', String(row.currency ?? '').trim()),
+                confirmLabel: t('timeTrackingPage.invoices.registry.amountConfirmConfirm'),
+                cancelLabel: t('timeTrackingPage.invoices.registry.paidConfirmCancel'),
+            });
+            if (!agreed)
+                return;
+            try {
+                const saved = await setInvoiceAmount(invoiceId, to);
+                setRows((prev) => prev.map((item) => (
+                    item.id === row.id
+                        ? {
+                            ...item,
+                            amount: registryMoney(saved.totalAmount),
+                            pdfAmount: saved.pdfTotalAmount == null ? '' : registryMoney(saved.pdfTotalAmount),
+                            balance: registryMoney(saved.balanceDue, true),
+                            statusNote: INVOICE_STATUS_LABELS[saved.status] ?? item.statusNote ?? '',
+                        }
+                        : item
+                )));
+                showToast({
+                    message: t(saved.pdfTotalAmount == null ? 'timeTrackingPage.invoices.registry.amountSaved' : 'timeTrackingPage.invoices.registry.amountSavedPdf'),
+                    variant: 'success',
+                });
+            }
+            catch (error: unknown) {
+                fail(errorText(error));
+            }
+            return;
+        }
 
         if (key === 'bankCommission') {
             try {
@@ -2675,6 +2763,8 @@ export function InvoiceRegistryPanel({
                                                     hint={t('timeTrackingPage.invoices.registry.moneyCellHint')}
                                                     editable={!readOnly && Boolean(invoiceId)}
                                                     ariaLabel={`${col.label}, ${t('timeTrackingPage.invoices.registry.rowN').replace('{n}', String(idx + 1))}`}
+                                                    staleHint={col.key === 'amount' ? pdfStaleHint(row) : ''}
+                                                    onStaleClick={() => setStalePdfRow(row)}
                                                     onCommit={(next) => saveSystemMoney(row, col.key, next)}
                                                 />
                                             );
@@ -2694,14 +2784,9 @@ export function InvoiceRegistryPanel({
                                                 title={usdHint || col.label}
                                                 noteEditable={col.editor === 'note' && !readOnly && Boolean(invoiceId)}
                                                 pdfFileName={String(row.pdfFileName ?? '')}
+                                                pdfStaleHint={pdfStaleHint(row)}
                                                 pdfCanReplace={col.editor === 'pdf' && year === '2026-system' && !readOnly && Boolean(invoiceId)}
-                                                onPdfReplaced={col.editor === 'pdf' ? (meta) => {
-                                                    setRows((prev) => prev.map((item) => (
-                                                        item.id === row.id
-                                                            ? { ...item, pdfFileName: meta.fileName, pdfUploadedAt: meta.uploadedAt ?? '' }
-                                                            : item
-                                                    )));
-                                                } : undefined}
+                                                onPdfReplaced={col.editor === 'pdf' ? (meta) => markPdfReplaced(row.id, meta) : undefined}
                                                 onSaveNote={col.editor === 'note' ? async (next) => {
                                                     const previous = val;
                                                     if (!invoiceId || next === previous)
@@ -2749,6 +2834,15 @@ export function InvoiceRegistryPanel({
                     </table>
                 </div>
             )}
+            {stalePdfRow ? (
+                <RegistryPdfPreview
+                    invoiceId={systemInvoiceId(stalePdfRow)}
+                    canReplace={!readOnly}
+                    notice={pdfStaleHint(rows.find((item) => item.id === stalePdfRow.id))}
+                    onClose={closeStalePdf}
+                    onReplaced={(meta) => markPdfReplaced(stalePdfRow.id, meta)}
+                />
+            ) : null}
             {clientEdit ? (
                 <ClientNameDialog
                     row={clientEdit}

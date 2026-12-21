@@ -147,14 +147,16 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(page.getByRole('rowgroup', { name: 'Warehouse lease' }).locator('.lh-mt__row')).toHaveCount(1);
 
         await falcon.getByText('SPA review').click();
-        await page.getByRole('button', { name: 'Принять в работу' }).click();
-        await expect(page.getByRole('button', { name: 'Принять в работу' })).toHaveCount(0);
+        await page.locator('.lh-act').screenshot({ path: 'test-results/lh-act-take.png' });
+        await page.getByRole('button', { name: 'Взять в работу' }).click();
+        await expect(page.getByRole('button', { name: 'Взять в работу' })).toHaveCount(0);
 
-        await page.locator('.lh-act__row').first().getByRole('button', { name: 'На проверку', exact: true }).click();
+        await page.locator('.lh-act__main').getByRole('button', { name: 'На проверку' }).click();
         await page.locator('.lh-act__pick').click();
         await page.getByRole('option', { name: 'Анна Юрист' }).click();
-        await page.locator('.lh-act__form').getByRole('button', { name: 'На проверку' }).click();
-        await expect(page.getByRole('button', { name: 'Принять работу' })).toBeVisible();
+        await page.locator('.lh-act__form').getByRole('button', { name: 'Отправить', exact: true }).click();
+        await expect(page.locator('.lh-act__main').getByRole('button', { name: 'Утвердить', exact: true })).toBeVisible();
+        await page.locator('.lh-act').screenshot({ path: 'test-results/lh-act-review.png' });
         expect(hub.actions.map((row) => row.body)).toEqual([
             { action: 'take' },
             { action: 'submit', userId: 11 },
@@ -200,6 +202,35 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(falcon.getByText('Share purchase agreement — review')).toBeVisible();
     });
 
+    test('в карточке один главный шаг, остальные действия в одну строку и с пояснением', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        const hub = await openHub(page);
+        await page.route('**/api/v1/legal-hub/tasks/t1', (route) => route.fulfill({ json: {
+            ...hub.tasks[0], priority: 'normal', createdAt: NOW, updatedAt: NOW, comments: [], files: [], checks: [], history: [],
+            actions: ['take', 'submit', 'approve', 'reassign'],
+        } }));
+        await page.getByText('SPA review').first().click();
+        const block = page.locator('.lh-act');
+        await expect(block.locator('.lh-act__btn--primary')).toHaveText('Взять в работу', { timeout: 30_000 });
+        const others = block.locator('.lh-act__more button');
+        await expect(others).toHaveText(['На проверку', 'Утвердить сразу', 'Сменить исполнителя']);
+        const tops = await others.evaluateAll((items) => items.map((item) => Math.round(item.getBoundingClientRect().top)));
+        expect(new Set(tops).size).toBe(1);
+        await block.screenshot({ path: 'test-results/lh-act-four.png' });
+
+        await others.nth(1).click();
+        await expect(block.getByRole('group')).toContainText('без отправки на проверку');
+        await block.getByRole('button', { name: 'Отмена' }).click();
+        await others.nth(2).click();
+        await expect(block.getByRole('group')).toContainText('Задачей займётся другой сотрудник');
+        await block.screenshot({ path: 'test-results/lh-act-reassign-one.png' });
+        await block.getByRole('button', { name: 'Отмена' }).click();
+        expect(hub.actions).toEqual([]);
+
+        await page.setViewportSize({ width: 390, height: 844 });
+        await block.screenshot({ path: 'test-results/lh-act-mobile.png' });
+    });
+
     test('у задачи может быть несколько ответственных', async ({ page, loginAs }) => {
         await page.addInitScript(() => {
             try {
@@ -228,7 +259,8 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await owners.scrollIntoViewIfNeeded();
         await page.screenshot({ path: 'test-results/lh-owners-drawer.png' });
 
-        await drawer.getByRole('button', { name: 'Передать' }).click();
+        await drawer.getByRole('button', { name: 'Сменить исполнителя' }).click();
+        await page.locator('.lh-act').screenshot({ path: 'test-results/lh-act-reassign.png' });
         await expect(drawer.getByText(/остальные ответственные останутся/)).toBeVisible();
         await drawer.getByRole('button', { name: 'Отмена' }).click();
 
@@ -261,7 +293,7 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         expect((sent.assignees as { userId: number }[]).map((person) => person.userId)).toHaveLength(2);
     });
 
-    test('карточку можно перетащить в «Утверждено» — это «Принять работу»', async ({ page, loginAs }) => {
+    test('карточку можно перетащить в «Утверждено» — это «Утвердить»', async ({ page, loginAs }) => {
         await page.addInitScript(() => {
             try {
                 localStorage.setItem('lh-board-view', 'board');
@@ -579,6 +611,27 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(drawer.getByRole('button', { name: 'Проверка редактирования договора', exact: true })).toBeVisible();
         expect(labels).toEqual([{ label: 'Проверка редактирования договора' }]);
         await expect(drawer).toBeVisible();
+    });
+
+    test('если сервер не удалил пункт чеклиста, пункт возвращается и видна ошибка', async ({ page, loginAs }) => {
+        await loginAs('partner');
+        const hub = await openHub(page);
+        await page.route('**/api/v1/legal-hub/tasks/t1**', async (route) => {
+            const request = route.request();
+            const task = hub.tasks.find((row) => row.id === 't1')!;
+            if (request.method() === 'DELETE')
+                return route.fulfill({ status: 405, json: { detail: 'Method Not Allowed' } });
+            return route.fulfill({ json: {
+                ...task, priority: 'normal', createdAt: NOW, updatedAt: NOW, comments: [], files: [],
+                checks: [{ id: 'c1', label: 'Лишний пункт', done: false, notes: [] }], history: [], actions: ['take'],
+            } });
+        });
+        await page.getByText('SPA review').first().click();
+        const drawer = page.locator('.lh-drawer__panel');
+        await drawer.getByRole('button', { name: 'Удалить пункт: Лишний пункт' }).click({ timeout: 30_000 });
+        await drawer.getByRole('button', { name: /Нажмите ещё раз/ }).click();
+        await expect(drawer.getByRole('alert')).toHaveText('Не удалось сохранить задачу');
+        await expect(drawer.getByText('Лишний пункт')).toBeVisible();
     });
 
     test('новая задача: текст в английской раскладке переводится в русскую', async ({ page, loginAs }) => {

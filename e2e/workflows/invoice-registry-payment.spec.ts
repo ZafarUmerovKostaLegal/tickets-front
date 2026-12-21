@@ -42,7 +42,7 @@ async function mockRegistry(page: Page, state: State) {
 async function openSheet(page: Page) {
     await page.goto('/time-tracking?tab=invoices&invTab=registry');
     await page.getByText('2026 (система)', { exact: true }).first().click();
-    await expect(page.locator('td.tt-inv-reg__td--sys-money').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('td.tt-inv-reg__td--sys-money').nth(1)).toBeVisible({ timeout: 20_000 });
 }
 
 test.describe('@e2e Реестр инвойсов 2026 (система): оплата и комиссия', () => {
@@ -68,7 +68,7 @@ test.describe('@e2e Реестр инвойсов 2026 (система): опл�
         await mockRegistry(page, state);
         await openSheet(page);
         const url = page.url();
-        const paid = page.locator('td.tt-inv-reg__td--sys-money').first();
+        const paid = page.locator('td.tt-inv-reg__td--sys-money').nth(1);
         await paid.click();
         await page.locator('td.tt-inv-reg__td--editing input').fill('2 500');
         await page.keyboard.press('Enter');
@@ -92,7 +92,7 @@ test.describe('@e2e Реестр инвойсов 2026 (система): опл�
         const state: State = { payments: [], commissions: [], paid: 4980 };
         await mockRegistry(page, state);
         await openSheet(page);
-        const fee = page.locator('td.tt-inv-reg__td--sys-money').nth(1);
+        const fee = page.locator('td.tt-inv-reg__td--sys-money').nth(2);
         await fee.click();
         await page.locator('td.tt-inv-reg__td--editing input').fill('5');
         await page.keyboard.press('Enter');

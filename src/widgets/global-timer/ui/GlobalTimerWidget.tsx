@@ -8,17 +8,16 @@ import { TT_TIMESHEET_TIMER_LS_PREFIX, notifyTimesheetTimerStorageChanged } from
 import { getBasePageTitle, setTimerTitleOverride } from '@shared/lib/pageTitle';
 import './GlobalTimerWidget.css';
 
-declare global {
-    interface Window {
-        documentPictureInPicture?: {
-            requestWindow(options?: {
-                width?: number;
-                height?: number;
-                disallowReturnToOpener?: boolean;
-            }): Promise<Window & typeof globalThis>;
-            window: (Window & typeof globalThis) | null;
-        };
-    }
+type DocumentPiPApi = {
+    requestWindow(options?: {
+        width?: number;
+        height?: number;
+        disallowReturnToOpener?: boolean;
+    }): Promise<Window>;
+    readonly window: Window | null;
+};
+function getDocumentPiPApi(): DocumentPiPApi | undefined {
+    return (window as { documentPictureInPicture?: DocumentPiPApi }).documentPictureInPicture;
 }
 const POS_LS_KEY = 'gtw_position';
 const GTW_STOP_EVENT = 'gtw:stop-requested';
@@ -145,7 +144,7 @@ function dispatchPauseChanged(p: Payload, paused: boolean) {
         },
     }));
 }
-function discardStaleDocumentPiP(pipWinRef: React.MutableRefObject<(Window & typeof globalThis) | null>, pipIntervalRef: React.MutableRefObject<ReturnType<typeof setInterval> | null>, setPiPOpen: (open: boolean) => void, onStaleClear?: () => void) {
+function discardStaleDocumentPiP(pipWinRef: React.MutableRefObject<Window | null>, pipIntervalRef: React.MutableRefObject<ReturnType<typeof setInterval> | null>, setPiPOpen: (open: boolean) => void, onStaleClear?: () => void) {
     const w = pipWinRef.current;
     if (!w?.closed)
         return;
@@ -157,7 +156,7 @@ function discardStaleDocumentPiP(pipWinRef: React.MutableRefObject<(Window & typ
     setPiPOpen(false);
     onStaleClear?.();
 }
-function closeOrphanDocumentPiPWindow(dpi: NonNullable<Window['documentPictureInPicture']>) {
+function closeOrphanDocumentPiPWindow(dpi: DocumentPiPApi) {
     const w = dpi.window;
     if (!w || w.closed)
         return;
@@ -252,7 +251,7 @@ export function GlobalTimerWidget() {
     } | null>(null);
     const payloadRef = useRef<Payload | null>(null);
     useEffect(() => { payloadRef.current = payload; }, [payload]);
-    const pipWinRef = useRef<(Window & typeof globalThis) | null>(null);
+    const pipWinRef = useRef<Window | null>(null);
     const pipIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const sync = useCallback(() => {
         if (!user?.id) {
@@ -432,7 +431,7 @@ export function GlobalTimerWidget() {
     }, [stopTimer, togglePause]);
     const openPiP = useCallback(async (source: 'visibility' | 'user' = 'user') => {
         discardStaleDocumentPiP(pipWinRef, pipIntervalRef, setIsPiPOpen, () => setPipReplacesFloatingWidget(false));
-        const dpi = window.documentPictureInPicture;
+        const dpi = getDocumentPiPApi();
         if (pipWinRef.current || !dpi || !payloadRef.current)
             return;
         if (dpi.window && !dpi.window.closed)

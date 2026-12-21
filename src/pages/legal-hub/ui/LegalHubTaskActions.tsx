@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n, type TranslationKey } from '@shared/i18n';
 import { SearchableSelect } from '@shared/ui';
 import type { MineTask } from './LegalHubMyTasks';
@@ -14,6 +14,27 @@ const LABEL: Record<TaskActionId, TranslationKey> = {
     complete: 'legalHub.actComplete',
     reassign: 'legalHub.actReassign',
 };
+
+const HINT: Record<TaskActionId, TranslationKey> = {
+    take: 'legalHub.actTakeHint',
+    submit: 'legalHub.actSubmitHint',
+    return: 'legalHub.actReturnHint',
+    approve: 'legalHub.actApproveHint',
+    complete: 'legalHub.actCompleteHint',
+    reassign: 'legalHub.actReassignHint',
+};
+
+/** The one step the task is waiting for; everything else is shown as a quiet secondary button. */
+export function mainAction(actions: TaskActionId[]): TaskActionId | null {
+    if (actions.includes('complete'))
+        return 'complete';
+    if (actions.includes('take'))
+        return 'take';
+    if (actions.includes('submit'))
+        return 'submit';
+    // Accepting is the expected step only while the task is in review, where it can also be returned.
+    return actions.includes('approve') && actions.includes('return') ? 'approve' : null;
+}
 
 function needsForm(action: TaskActionId, hasReviewer: boolean): boolean {
     return action === 'return' || action === 'reassign' || action === 'approve' || (action === 'submit' && !hasReviewer);
@@ -34,6 +55,11 @@ export function LegalHubTaskActions({ taskId, actions, reviewerId, assignees, vi
     const [comment, setComment] = useState('');
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
+    const formRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        if (open)
+            formRef.current?.focus({ preventScroll: true });
+    }, [open]);
 
     useEffect(() => {
         if (open !== 'reassign' && open !== 'submit')
@@ -78,7 +104,8 @@ export function LegalHubTaskActions({ taskId, actions, reviewerId, assignees, vi
     const start = (action: TaskActionId) => {
         setError('');
         if (needsForm(action, Boolean(reviewerId))) {
-            setOpen(open === action ? null : action);
+            setPersonId(null);
+            setOpen(action);
             return;
         }
         void run(action);
@@ -89,25 +116,63 @@ export function LegalHubTaskActions({ taskId, actions, reviewerId, assignees, vi
     const choices = people.filter((person) => person.id !== leaving?.id);
     const commentRequired = open === 'return';
     const canConfirm = !busy && (!pickPerson || personId != null) && (!commentRequired || comment.trim().length > 0);
+    const main = mainAction(actions);
+    const others = actions.filter((action) => action !== main);
+    // Before the review the same button skips it, so it says so.
+    const early = actions.includes('approve') && !actions.includes('return');
+    const labelOf = (action: TaskActionId) => t(action === 'approve' && early ? 'legalHub.actApproveEarly' : LABEL[action]);
+    const hintOf = (action: TaskActionId) => {
+        if (action === 'submit' && !reviewerId)
+            return t('legalHub.actSubmitPickHint');
+        if (action === 'approve' && early)
+            return t('legalHub.actApproveEarlyHint');
+        if (action === 'reassign' && assignees.length > 1)
+            return t('legalHub.actReassignManyHint');
+        return t(HINT[action]);
+    };
 
     return (
-        <section className="lh-act" aria-label={t('legalHub.actConfirm')}>
-            <div className="lh-act__row">
-                {actions.map((action) => (
-                    <button
-                        key={action}
-                        type="button"
-                        disabled={busy}
-                        aria-expanded={needsForm(action, Boolean(reviewerId)) ? open === action : undefined}
-                        className={`lh-act__btn lh-act__btn--${action}${open === action ? ' is-on' : ''}`}
-                        onClick={() => start(action)}
-                    >
-                        {t(LABEL[action])}
-                    </button>
-                ))}
-            </div>
+        <section className="lh-act" aria-label={t('legalHub.actTitle')}>
+            {open ? null : (
+                <>
+                    {main ? (
+                        <div className="lh-act__main">
+                            <p id="lh-act-hint">{hintOf(main)}</p>
+                            <button
+                                type="button"
+                                disabled={busy}
+                                aria-describedby="lh-act-hint"
+                                className="lh-act__btn lh-act__btn--primary"
+                                onClick={() => start(main)}
+                            >
+                                {labelOf(main)}
+                            </button>
+                        </div>
+                    ) : null}
+                    {others.length > 0 ? (
+                        <div className="lh-act__more">
+                            {others.map((action) => (
+                                <button
+                                    key={action}
+                                    type="button"
+                                    disabled={busy}
+                                    title={hintOf(action)}
+                                    className={`lh-act__btn lh-act__btn--${action}`}
+                                    onClick={() => start(action)}
+                                >
+                                    {labelOf(action)}
+                                </button>
+                            ))}
+                        </div>
+                    ) : null}
+                </>
+            )}
             {open ? (
-                <div className="lh-act__form">
+                <div className="lh-act__form" ref={formRef} tabIndex={-1} role="group" aria-labelledby="lh-act-title" aria-describedby="lh-act-form-hint">
+                    <div className="lh-act__head">
+                        <h3 id="lh-act-title">{labelOf(open)}</h3>
+                        <p id="lh-act-form-hint">{hintOf(open)}</p>
+                    </div>
                     {pickPerson ? (
                         <label className="lh-act__field">
                             <span>{open === 'reassign' ? t('legalHub.actAssignee') : t('legalHub.actReviewer')}</span>
@@ -145,7 +210,7 @@ export function LegalHubTaskActions({ taskId, actions, reviewerId, assignees, vi
                     />
                     <div className="lh-act__row">
                         <button type="button" className="lh-act__btn lh-act__btn--primary" disabled={!canConfirm} onClick={() => void run(open)}>
-                            {t(LABEL[open])}
+                            {t(open === 'reassign' ? 'legalHub.actReassignGo' : open === 'submit' ? 'legalHub.actSubmitGo' : LABEL[open])}
                         </button>
                         <button type="button" className="lh-act__btn" disabled={busy} onClick={() => setOpen(null)}>{t('legalHub.actCancel')}</button>
                     </div>

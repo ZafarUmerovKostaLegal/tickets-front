@@ -504,6 +504,7 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
             return;
         }
         setCheckArmed(null);
+        setReviewError('');
         const before = checks;
         setChecks((rows) => rows.filter((item) => item.id !== id));
         setPanel((current) => current?.id === id ? null : current);
@@ -1217,9 +1218,9 @@ export function LegalHubTaskDrawer({ task, owner, onClose, onReviewed, onEdited 
                                     </button>
                                     {missingFile ? <p className="lh-drawer__note">{t('legalHub.taskReviewNeedsFile')}</p> : null}
                                     {!missingFile && missingReviewer ? <p className="lh-drawer__note">{t(needsPartner ? 'legalHub.taskReviewNeedsPartner' : 'legalHub.taskReviewNeedsPerson')}</p> : null}
-                                    {reviewError ? <p className="lh-drawer__note">{reviewError}</p> : null}
                                 </>
                             )}
+                            {reviewError ? <p className="lh-drawer__note" role="alert">{reviewError}</p> : null}
                             <div className={`lh-drawer__foot-row${inReview && !serverFlow ? '' : ' lh-drawer__foot-row--single'}`}>
                                 <button type="button" onClick={() => setTab('comments')}>{t('legalHub.taskAddComment')}</button>
                                 {inReview && !serverFlow ? <button type="button" onClick={withdraw}>{t('legalHub.taskWithdraw')}</button> : null}

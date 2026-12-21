@@ -54,6 +54,8 @@ export type InvoiceDto = {
     balanceDue: number;
     /** Bank fee withheld from the client's payment; subtracted from the balance. */
     bankCommission?: number | null;
+    /** The total still printed in the PDF, only while it differs from the invoice. */
+    pdfTotalAmount?: number | null;
     clientNote: string | null;
     internalNote: string | null;
     documentOverrides?: Record<string, unknown> | null;
@@ -1208,6 +1210,16 @@ export async function setInvoiceBankCommission(id: string, amount: number | null
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ amount: amount == null ? '' : String(amount) }),
+    });
+    await throwIfNotOk(res);
+    return normalizeInvoiceDto(await res.json());
+}
+export async function setInvoiceAmount(id: string, amount: number): Promise<InvoiceDto> {
+    const res = await apiFetch(`/api/v1/time-tracking/invoices/${encodeURIComponent(id)}/amount`, {
+        ...invoiceApiFetchInit,
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: amount.toFixed(2) }),
     });
     await throwIfNotOk(res);
     return normalizeInvoiceDto(await res.json());
