@@ -40,6 +40,7 @@ describe('legalFirmBankingRows', () => {
         const corr = rows.find((r) => r.field === 'correspondentAccount');
         expect(ac?.label).toBe('AC (UZS)');
         expect(corr?.label).toBe('Corr. ACC (UZS)');
+        expect(rows.find((r) => r.field === 'bankCode')?.label).toBe('Bank code');
     });
 
     it('uses pack currency when no override currency', () => {

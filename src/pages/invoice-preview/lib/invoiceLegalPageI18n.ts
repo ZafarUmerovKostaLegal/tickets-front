@@ -64,7 +64,7 @@ const LABELS: Record<InvoiceCoverLanguage, LegalInvoiceLabels> = {
         oked: 'OKED',
         bankAddress: 'Bank address',
         accountNumber: (cur) => (cur === 'RUB' ? 'Settlement account (RUB)' : `AC (${cur})`),
-        bankCode: 'MFO',
+        bankCode: 'Bank code',
         correspondentBank: 'Correspondent bank',
         correspondentAccount: (cur) => (cur === 'RUB' ? 'Account' : `Corr. ACC (${cur})`),
         correspondentBik: 'BIC',
