@@ -433,6 +433,11 @@ export function LegalHubMyTasks({
     const [dragging, setDragging] = useState<string | null>(null);
     const endDrag = useCallback(() => setDragging(null), []);
     const boardRef = useRef<HTMLDivElement>(null);
+    const [boardEl, setBoardEl] = useState<HTMLDivElement | null>(null);
+    const attachBoard = useCallback((node: HTMLDivElement | null) => {
+        boardRef.current = node;
+        setBoardEl(node);
+    }, []);
     const flip = useRef<null | 'cards' | 'columns'>(null);
     const cardBoxes = useRef(new Map<string, { left: number; top: number }>());
     const colBoxes = useRef(new Map<string, { left: number; top: number }>());
@@ -870,7 +875,7 @@ export function LegalHubMyTasks({
     });
 
     useEffect(() => {
-        const board = boardRef.current;
+        const board = boardEl;
         if (!board || view !== 'board')
             return;
         let pan: { x: number; left: number; pointerId: number } | null = null;
@@ -898,6 +903,8 @@ export function LegalHubMyTasks({
         const onUp = (event: PointerEvent) => {
             if (!pan || event.pointerId !== pan.pointerId)
                 return;
+            if (board.hasPointerCapture(pan.pointerId))
+                board.releasePointerCapture(pan.pointerId);
             pan = null;
             board.classList.remove('is-panning');
         };
@@ -905,14 +912,16 @@ export function LegalHubMyTasks({
         board.addEventListener('pointermove', onMove);
         board.addEventListener('pointerup', onUp);
         board.addEventListener('pointercancel', onUp);
+        board.addEventListener('lostpointercapture', onUp);
         return () => {
             board.classList.remove('is-panning');
             board.removeEventListener('pointerdown', onDown);
             board.removeEventListener('pointermove', onMove);
             board.removeEventListener('pointerup', onUp);
             board.removeEventListener('pointercancel', onUp);
+            board.removeEventListener('lostpointercapture', onUp);
         };
-    }, [view]);
+    }, [boardEl, view]);
 
     useEffect(() => {
         if (!dragging && !columnDrag)
@@ -1316,7 +1325,7 @@ export function LegalHubMyTasks({
             {toolbar}
             <div key={view} className="lh-my__swap">
                 {loading && tasks.length === 0 ? <BoardSkeleton label={t('legalHub.boardLoading')} /> : noMatch ?? (
-                    <div className="lh-my__board" ref={boardRef}>
+                    <div className="lh-my__board" ref={attachBoard}>
                         {shownColumns.map((column) => (
                             <BoardColumnView
                                 key={column.id}

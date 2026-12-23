@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { useI18n } from '@shared/i18n';
 import { useCurrentUser } from '@shared/hooks';
 import { routes } from '@shared/config';
-import { AnimatedNavLink } from '@shared/ui';
+import { AnimatedNavLink, LiquidGlassDefs } from '@shared/ui';
 import { formatChatUnreadBadge, useChatUnreadTotal } from '@entities/chat';
 import {
     getNavTranslationKey,
@@ -90,7 +90,7 @@ function HubTileContent({
     const { t } = useI18n();
     return (
         <>
-            <span className="home-nav-tiles__icon" aria-hidden>
+            <span className="home-nav-tiles__icon liquid-glass" aria-hidden>
                 <Icon />
             </span>
             {(badge || infoBadge) ? (
@@ -351,6 +351,7 @@ export function HomeNavTiles({ searchQuery = '' }: HomeNavTilesProps) {
 
     return (
         <div className="home-nav-tiles home-nav-tiles--hub" aria-label={t('nav.sectionsAria')}>
+            <LiquidGlassDefs />
             {!query ? (
                 <p className="home-nav-tiles__reorder-hint">{t('homeHub.reorderHint')}</p>
             ) : sectionedTiles.length === 0 ? (
@@ -412,7 +413,7 @@ export function HomeNavTiles({ searchQuery = '' }: HomeNavTilesProps) {
                                     {!query ? (
                                         <button
                                             type="button"
-                                            className="home-nav-tiles__drag-handle"
+                                            className="home-nav-tiles__drag-handle liquid-glass"
                                             draggable
                                             aria-label={`${t('homeHub.dragTileAria')}: ${hubTileLabel(tile.id, t)}`}
                                             onDragStart={(e) => handleDragStart(e, tile.id)}

@@ -323,6 +323,48 @@ test.describe('@e2e Legal Hub: командная работа', () => {
         await expect(done.locator('.lh-my__card', { hasText: 'Lease memo' })).toHaveCount(0);
     });
 
+    test('доску можно листать мышью, даже если она открылась во время загрузки', async ({ page, loginAs }) => {
+        await page.setViewportSize({ width: 1000, height: 800 });
+        await page.addInitScript(() => {
+            try {
+                localStorage.setItem('lh-board-view', 'board');
+            }
+            catch {
+            }
+        });
+        await loginAs('partner');
+        const hub = makeHub();
+        await page.route('**/api/v1/legal-hub/**', async (route) => {
+            if (new URL(route.request().url()).pathname.endsWith('/tasks'))
+                await new Promise((resolve) => setTimeout(resolve, 1500));
+            return hub.handle(route);
+        });
+        await page.goto('/legal-hub');
+        const board = page.locator('.lh-my__board');
+        await expect(page.locator('.lh-my__card', { hasText: 'Board minutes' })).toBeVisible({ timeout: 30_000 });
+        expect(await board.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+
+        const scroll = () => board.evaluate((el) => el.scrollLeft);
+        const drag = async (x: number, y: number, dx: number) => {
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + dx / 2, y, { steps: 4 });
+            await page.mouse.move(x + dx, y, { steps: 4 });
+            await page.mouse.up();
+        };
+        const box = (await board.boundingBox())!;
+        await drag(box.x + box.width - 150, box.y + box.height - 60, -300);
+        const first = await scroll();
+        expect(first).toBeGreaterThan(200);
+        await expect(board).not.toHaveClass(/is-panning/);
+
+        const titles = await page.locator('.lh-my__col:not(.is-folded) .lh-my__col-title').all();
+        const boxes = await Promise.all(titles.map((title) => title.boundingBox()));
+        const head = boxes.find((item) => item && item.x > box.x + 20 && item.x + item.width < box.x + box.width - 220)!;
+        await drag(head.x + head.width / 2, head.y + head.height / 2, 200);
+        expect(await scroll()).toBeLessThan(first - 100);
+    });
+
     test('колокольчик напоминает тому, кого ждёт задача', async ({ page, loginAs }) => {
         await page.addInitScript(() => {
             try {

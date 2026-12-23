@@ -1,0 +1,40 @@
+/* Liquid glass: нейтральное стекло — светлый ободок, внутренний объём, мягкая тень.
+   Преломление фона работает в Chromium. Только для небольших статичных элементов. */
+.liquid-glass {
+  --lg-tint-from: rgba(255, 255, 255, 0.78);
+  --lg-tint-to: rgba(228, 230, 234, 0.55);
+  --lg-edge: rgba(15, 23, 42, 0.09);
+  --lg-rim: rgba(255, 255, 255, 0.95);
+  --lg-highlight: rgba(255, 255, 255, 0.9);
+  --lg-inner-shade: rgba(15, 23, 42, 0.07);
+  --lg-drop: rgba(15, 23, 42, 0.13);
+  background: linear-gradient(145deg, var(--lg-tint-from), var(--lg-tint-to));
+  border: 1px solid var(--lg-edge);
+  box-shadow:
+    inset 0 0 0 1.5px var(--lg-rim),
+    inset 2px 2px 3px var(--lg-highlight),
+    inset -2px -3px 5px var(--lg-inner-shade),
+    0 1px 1px rgba(15, 23, 42, 0.05),
+    0 4px 10px -2px var(--lg-drop);
+  -webkit-backdrop-filter: blur(3px) saturate(1.4);
+  backdrop-filter: blur(3px) saturate(1.4);
+  /* Браузер без поддержки url() в backdrop-filter отбросит эту строку и оставит размытие выше */
+  backdrop-filter: url(#kl-liquid-glass) blur(1px) saturate(1.4);
+}
+
+body[data-theme='dark'] .liquid-glass {
+  --lg-tint-from: rgba(255, 255, 255, 0.12);
+  --lg-tint-to: rgba(255, 255, 255, 0.03);
+  --lg-edge: rgba(0, 0, 0, 0.45);
+  --lg-rim: rgba(255, 255, 255, 0.14);
+  --lg-highlight: rgba(255, 255, 255, 0.12);
+  --lg-inner-shade: rgba(0, 0, 0, 0.35);
+  --lg-drop: rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

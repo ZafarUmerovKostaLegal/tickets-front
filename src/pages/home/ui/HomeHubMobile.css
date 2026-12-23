@@ -1,6 +1,7 @@
 /* Главная на телефоне: плотнее отступы, плитки в строку «иконка + название». */
 
 @media (max-width: 600px) {
+
     /* Над приветствием — только место под гирлянду */
     :root body .home-page__main-inner--hub {
         padding-top: 0.75rem;
@@ -56,7 +57,7 @@
         font-size: 0.6875rem;
     }
 
-    :root body .home-nav-tiles--hub .home-nav-tiles__section-block + .home-nav-tiles__section-block {
+    :root body .home-nav-tiles--hub .home-nav-tiles__section-block+.home-nav-tiles__section-block {
         margin-top: 1rem;
     }
 
@@ -160,6 +161,7 @@
 }
 
 @media (max-width: 340px) {
+
     /* Очень узкие экраны: 2 колонки, иконка над названием — длинные слова помещаются */
     :root body .home-nav-tiles--hub .home-nav-tiles__link {
         flex-direction: column;
@@ -172,5 +174,12 @@
     :root body .home-nav-tiles--hub .home-nav-tiles__badges {
         left: auto;
         right: 0.5rem;
+    }
+}
+
+@media (max-width: 600px) {
+    :root body .home-nav-tiles--hub .home-nav-tiles__drag-handle {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
     }
 }
