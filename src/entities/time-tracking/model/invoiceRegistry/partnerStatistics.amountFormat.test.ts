@@ -67,6 +67,31 @@ describe('sumInvoicedByPartnerCurrency', () => {
             { partner: 'MAD', amounts: { USD: 500.5 } },
         ]);
     });
+
+    it('counts each partner of a shared invoice separately, by the work of their teams', () => {
+        const matrix = sumInvoicedByPartnerCurrency([
+            { id: '1', partner: 'AAA, NFH, SHMYU', currency: 'USD', amount: '1,000.00', partnerShares: 'AAA=0.7;NFH=0.15;SHMYU=0.15' },
+            { id: '2', partner: 'NFH', currency: 'USD', amount: '100.00' },
+        ]);
+        expect(matrix.currencies).toEqual(['USD']);
+        expect(matrix.partners.map((row) => row.partner)).toEqual(['AAA', 'NFH', 'SHMYU']);
+        const usd = Object.fromEntries(matrix.partners.map((row) => [row.partner, row.amounts.USD]));
+        expect(usd.AAA).toBeCloseTo(700);
+        expect(usd.NFH).toBeCloseTo(250);
+        expect(usd.SHMYU).toBeCloseTo(150);
+        expect(matrix.partners.some((row) => row.partner.includes(','))).toBe(false);
+    });
+
+    it('splits a shared invoice equally when the server gave no shares', () => {
+        const matrix = sumInvoicedByPartnerCurrency([
+            { id: '1', partner: 'AAA, MAD', currency: 'EUR', amount: '300.00' },
+            { id: '2', partner: 'AAA, MAD', currency: 'EUR', amount: '100.00', partnerShares: 'AAA=1' },
+        ]);
+        expect(matrix.partners).toEqual([
+            { partner: 'AAA', amounts: { EUR: 200 } },
+            { partner: 'MAD', amounts: { EUR: 200 } },
+        ]);
+    });
 });
 
 describe('formatAdvanceFeeLines', () => {

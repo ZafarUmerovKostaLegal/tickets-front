@@ -343,6 +343,34 @@ export type PartnerInvoicedMatrix = {
     partners: PartnerInvoicedMatrixRow[];
 };
 
+/**
+ * Partners of a system registry row with their part of the invoice. The server sends
+ * `partnerShares` ("AAA=0.7;NFH=0.15;VBG=0.15") by the work of each partner's team;
+ * without it the invoice is split equally between the partners of the `partner` cell.
+ */
+export function systemRowPartnerShares(row: Record<string, string | undefined>): { partner: string; share: number }[] {
+    const partners: string[] = [];
+    for (const piece of (row.partner ?? '').split(/[,;/\n]+/)) {
+        const code = normalizePartner(piece);
+        if (code !== '—' && !partners.includes(code))
+            partners.push(code);
+    }
+    if (partners.length === 0)
+        return [];
+    const given: Record<string, number> = {};
+    for (const piece of (row.partnerShares ?? '').split(';')) {
+        const [rawCode, rawShare] = piece.split('=');
+        const code = normalizePartner(rawCode ?? '');
+        const share = Number(rawShare);
+        if (code !== '—' && partners.includes(code) && Number.isFinite(share) && share >= 0)
+            given[code] = (given[code] ?? 0) + share;
+    }
+    const total = Object.values(given).reduce((sum, value) => sum + value, 0);
+    if (Object.keys(given).length === partners.length && total > 0)
+        return partners.map((partner) => ({ partner, share: given[partner]! / total }));
+    return partners.map((partner) => ({ partner, share: 1 / partners.length }));
+}
+
 export function sumInvoicedByPartnerCurrency(rows: InvoiceRegistryRow[]): PartnerInvoicedMatrix {
     const byPartner: Record<string, Record<string, number>> = {};
     const currencyTotals: Record<string, number> = {};
@@ -351,15 +379,19 @@ export function sumInvoicedByPartnerCurrency(rows: InvoiceRegistryRow[]): Partne
         const amount = parseRegistryAmount(row.amount ?? '');
         if (amount == null || amount <= 0)
             continue;
-        const partner = normalizePartner(row.partner ?? '');
-        if (partner === '—')
+        const shares = systemRowPartnerShares(row);
+        if (shares.length === 0)
             continue;
         const currency = normalizeCurrency(row.currency ?? '');
         if (currency === '—')
             continue;
-        if (!byPartner[partner])
-            byPartner[partner] = {};
-        byPartner[partner]![currency] = (byPartner[partner]![currency] ?? 0) + amount;
+        for (const { partner, share } of shares) {
+            if (share <= 0)
+                continue;
+            if (!byPartner[partner])
+                byPartner[partner] = {};
+            byPartner[partner]![currency] = (byPartner[partner]![currency] ?? 0) + amount * share;
+        }
         currencyTotals[currency] = (currencyTotals[currency] ?? 0) + amount;
     }
 
