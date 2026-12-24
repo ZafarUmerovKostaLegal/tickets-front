@@ -7,6 +7,7 @@ import {
     parseRegistryAmount,
     sumInvoicedByPartnerCurrency,
     isSystemRevenueRow,
+    splitSystemRowMoney,
 } from './partnerStatistics';
 
 describe('parseRegistryAmount / formatRegistryAmount', () => {
@@ -115,6 +116,27 @@ describe('system statistics', () => {
             { partner: 'MAD', amounts: { USD: 75 } },
             { partner: 'VGB', amounts: { USD: 50 } },
         ]);
+    });
+});
+
+describe('splitSystemRowMoney', () => {
+    it('splits the actual payment between partners by their team shares', () => {
+        const row = { partner: 'AAA, NFH, SHMYU', partnerShares: 'AAA=0.7;NFH=0.15;SHMYU=0.15' };
+        expect(splitSystemRowMoney(row, '8,001,900.00')).toEqual([
+            { partner: 'AAA', amount: 5601330 },
+            { partner: 'NFH', amount: 1200285 },
+            { partner: 'SHMYU', amount: 1200285 },
+        ]);
+    });
+
+    it('keeps the parts adding up to the cell', () => {
+        const parts = splitSystemRowMoney({ partner: 'AAA, NFH, MAD' }, '100.00');
+        expect(parts.map((part) => part.amount)).toEqual([33.34, 33.33, 33.33]);
+    });
+
+    it('leaves a single partner and empty cells alone', () => {
+        expect(splitSystemRowMoney({ partner: 'NFH' }, '440.00')).toEqual([]);
+        expect(splitSystemRowMoney({ partner: 'AAA, NFH' }, '')).toEqual([]);
     });
 });
 

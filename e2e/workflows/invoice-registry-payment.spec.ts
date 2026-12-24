@@ -18,7 +18,7 @@ async function mockRegistry(page: Page, state: State) {
         columns: [],
         rows: [{
             id: 'sys-inv-1', invoiceId: 'inv-1', seqNo: '1', billedTo: 'ООО Альфа', currency: 'USD', amount: '5,000.00',
-            partner: 'AA, VG, ShYu', partnerNote: '', details: '', issueDate: '2026-10-02', dueOrPayment: '2026-11-01',
+            partner: 'AA, VG, ShYu', partnerShares: 'AA=0.7;VG=0.15;ShYu=0.15', partnerNote: '', details: '', issueDate: '2026-10-02', dueOrPayment: '2026-11-01',
             clientNumber: 'INV-2026-00173', statusNote: 'Отправлен', advanceFee: '1,000.00', bankCommission: '',
             balance: '4,000.00', pdfFileName: '', pdfUploadedAt: '',
         }],
@@ -60,6 +60,25 @@ test.describe('@e2e Реестр инвойсов 2026 (система): опл�
         await expect(partner).toHaveCount(1);
         expect((await partner.boundingBox())!.height).toBeGreaterThan(40);
         await page.screenshot({ path: test.info().outputPath('registry-system.png') });
+    });
+
+    test('фактическая оплата разбита по партнёрам по работе их команд', async ({ page, loginAs }) => {
+        await loginAs('admin');
+        const state: State = { payments: [], commissions: [], paid: 1000 };
+        await mockRegistry(page, state);
+        await openSheet(page);
+        const paid = page.locator('td.tt-inv-reg__td--sys-money').nth(1);
+        const parts = paid.locator('.tt-inv-reg-fee__row:not(.tt-inv-reg-fee__total)');
+        await expect(parts).toHaveText([/^AA\s*700\.00$/, /^VG\s*150\.00$/, /^SHYU\s*150\.00$/]);
+        await expect(paid.locator('.tt-inv-reg-fee__total')).toHaveText('1,000.00');
+        await paid.screenshot({ path: test.info().outputPath('registry-paid-split.png') });
+
+        await paid.click();
+        await page.locator('td.tt-inv-reg__td--editing input').fill('2 500');
+        await page.keyboard.press('Enter');
+        await page.getByRole('button', { name: 'Записать оплату' }).click();
+        await expect(parts).toHaveText([/^AA\s*1,750\.00$/, /^VG\s*375\.00$/, /^SHYU\s*375\.00$/]);
+        await expect(paid.locator('.tt-inv-reg-fee__total')).toHaveText('2,500.00');
     });
 
     test('ввод фактической оплаты записывает разницу как оплату, уменьшение запрещено', async ({ page, loginAs }) => {

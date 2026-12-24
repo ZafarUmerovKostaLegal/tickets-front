@@ -434,3 +434,26 @@ export async function loadInvoiceRegistryStatsRows(
     const rows = chunks.flatMap((c) => c.rows);
     return { rows, years };
 }
+
+/**
+ * A money cell of a system registry row split between its partners by `systemRowPartnerShares`,
+ * in cents so the parts add up to the cell. Empty for a single partner or an empty cell.
+ */
+export function splitSystemRowMoney(
+    row: Record<string, string | undefined>,
+    raw: string,
+): { partner: string; amount: number }[] {
+    const total = parseRegistryAmount(raw ?? '');
+    const shares = systemRowPartnerShares(row);
+    if (total == null || total <= 0 || shares.length < 2)
+        return [];
+    const cents = Math.round(total * 100);
+    const parts = shares.map(({ partner, share }) => ({ partner, cents: Math.floor(cents * share + 1e-9) }));
+    let rest = cents - parts.reduce((sum, part) => sum + part.cents, 0);
+    const order = shares
+        .map((item, index) => ({ index, frac: cents * item.share - Math.floor(cents * item.share + 1e-9) }))
+        .sort((a, b) => b.frac - a.frac || a.index - b.index);
+    for (let i = 0; rest > 0 && order.length > 0; i = (i + 1) % order.length, rest -= 1)
+        parts[order[i]!.index]!.cents += 1;
+    return parts.map(({ partner, cents: value }) => ({ partner, amount: value / 100 }));
+}

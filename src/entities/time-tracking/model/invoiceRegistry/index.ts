@@ -19,6 +19,7 @@ export {
     parseAdvanceFeeSplits,
     parseRegistryAmount,
     partnerTotalsForCurrency,
+    splitSystemRowMoney,
     type PartnerRegistryStats,
     type PartnerStatsRow,
     type RegistryStatsYearFilter,

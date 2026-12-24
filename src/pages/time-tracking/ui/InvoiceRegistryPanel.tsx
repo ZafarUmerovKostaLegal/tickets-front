@@ -24,6 +24,8 @@ import {
     loadInvoiceRegistryRows,
     mergeRegistryPartnerNotes,
     parseRegistryAmount,
+    formatRegistryAmount,
+    splitSystemRowMoney,
     type InvoiceRegistryRow,
     type InvoiceRegistryYearId,
 } from '@entities/time-tracking/model/invoiceRegistry';
@@ -584,6 +586,7 @@ function RegistrySystemMoneyCell({
     hint,
     editable,
     staleHint = '',
+    split = [],
     onStaleClick,
     onCommit,
 }: {
@@ -592,6 +595,7 @@ function RegistrySystemMoneyCell({
     hint: string;
     editable: boolean;
     staleHint?: string;
+    split?: { partner: string; amount: number }[];
     onStaleClick?: () => void;
     onCommit: (next: string) => Promise<void>;
 }) {
@@ -684,7 +688,25 @@ function RegistrySystemMoneyCell({
                     PDF
                 </button>
             ) : null}
-            <span className="tt-inv-reg__cell-text">{value || '\u00a0'}</span>
+            {split.length > 1 ? (
+                <ul className="tt-inv-reg-fee tt-inv-reg-fee--split">
+                    {split.map((part) => (
+                        <li key={part.partner} className="tt-inv-reg-fee__row">
+                            <span className="tt-inv-reg-fee__code">{part.partner}</span>
+                            <span className="tt-inv-reg-fee__amounts">
+                                <span className="tt-inv-reg-fee__amt">{formatRegistryAmount(part.amount)}</span>
+                            </span>
+                        </li>
+                    ))}
+                    <li className="tt-inv-reg-fee__row tt-inv-reg-fee__total">
+                        <span className="tt-inv-reg-fee__amounts">
+                            <span className="tt-inv-reg-fee__amt">{value}</span>
+                        </span>
+                    </li>
+                </ul>
+            ) : (
+                <span className="tt-inv-reg__cell-text">{value || '\u00a0'}</span>
+            )}
         </td>
     );
 }
@@ -2764,6 +2786,7 @@ export function InvoiceRegistryPanel({
                                                     editable={!readOnly && Boolean(invoiceId)}
                                                     ariaLabel={`${col.label}, ${t('timeTrackingPage.invoices.registry.rowN').replace('{n}', String(idx + 1))}`}
                                                     staleHint={col.key === 'amount' ? pdfStaleHint(row) : ''}
+                                                    split={col.key === 'advanceFee' ? splitSystemRowMoney(row, val) : undefined}
                                                     onStaleClick={() => setStalePdfRow(row)}
                                                     onCommit={(next) => saveSystemMoney(row, col.key, next)}
                                                 />

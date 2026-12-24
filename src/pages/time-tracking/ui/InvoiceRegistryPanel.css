@@ -484,6 +484,19 @@
   white-space: nowrap;
 }
 
+.tt-inv-reg-fee--split {
+  align-items: stretch;
+  min-width: 11rem;
+}
+
+.tt-inv-reg-fee__total {
+  justify-content: flex-end;
+  margin-top: 0.1rem;
+  padding-top: 0.2rem;
+  border-top: 1px dashed #d6d3cc;
+  font-weight: 650;
+}
+
 .tt-inv-reg-fee__plain {
   white-space: pre-wrap;
   word-break: break-word;
