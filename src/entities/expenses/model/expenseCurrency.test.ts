@@ -4,8 +4,7 @@ import {
     computeUsdEquivalent,
     formatExchangeRate,
     parseExpenseMoney,
-    roundMoney2,
-} from './expenseCurrency';
+    roundMoney2, amountFromUzs, keptUzsForTypedAmount } from './expenseCurrency';
 
 describe('expenseCurrency money helpers', () => {
     it('parseExpenseMoney strips spaces and accepts comma decimal', () => {
@@ -40,5 +39,25 @@ describe('expenseCurrency money helpers', () => {
     it('formatExchangeRate keeps more than 2 decimals when present', () => {
         expect(formatExchangeRate(12033.654321)).toBe('12033.654321');
         expect(formatExchangeRate(12033.65)).toBe('12033.65');
+    });
+});
+
+describe('keptUzsForTypedAmount', () => {
+    it('keeps the sum typed in UZS while the dollar amount is the same', () => {
+        expect(keptUzsForTypedAmount('4.14', 50000, 'USD', '12076.8', '')).toBe(50000);
+        expect(keptUzsForTypedAmount('4.140', 50000, 'USD', '12076.8', '')).toBe(50000);
+    });
+
+    it('treats another amount as a new one', () => {
+        expect(keptUzsForTypedAmount('4.1', 50000, 'USD', '12076.8', '')).toBeNull();
+        expect(keptUzsForTypedAmount('5', 50000, 'USD', '12076.8', '')).toBeNull();
+        expect(keptUzsForTypedAmount('4.14', null, 'USD', '12076.8', '')).toBeNull();
+        expect(keptUzsForTypedAmount('', 50000, 'USD', '12076.8', '')).toBeNull();
+    });
+
+    it('works for other currencies through their rate to the dollar', () => {
+        const shown = amountFromUzs(1_000_000, 'EUR', '12076.8', '0.92');
+        expect(shown).toBe(76.18);
+        expect(keptUzsForTypedAmount('76.18', 1_000_000, 'EUR', '12076.8', '0.92')).toBe(1_000_000);
     });
 });

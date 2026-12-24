@@ -10,6 +10,7 @@ import {
     INVOICE_REGISTRY_STATS_YEARS,
     sumInvoicedByCurrency,
     sumInvoicedByPartnerCurrency,
+    isSystemRevenueRow,
     type RegistryStatsYearFilter,
 } from '@entities/time-tracking/model/invoiceRegistry/partnerStatistics';
 import { getInvoiceRegistrySheet, getInvoiceRegistryStatistics, type InvoiceRegistryStatisticsDto } from '@entities/time-tracking/api/domains/invoiceRegistry';
@@ -66,10 +67,13 @@ export function InvoiceRegistryStatisticsPanel({ source = 'registry' }: { source
         setLoading(true);
         setError(null);
         const load = source === 'system'
-            ? getInvoiceRegistrySheet('2026-system').then((sheet) => ({
-                invoicedByCurrency: sumInvoicedByCurrency(sheet.rows ?? []),
-                partnerMatrix: sumInvoicedByPartnerCurrency(sheet.rows ?? []),
-            }))
+            ? getInvoiceRegistrySheet('2026-system').then((sheet) => {
+                const rows = (sheet.rows ?? []).filter(isSystemRevenueRow);
+                return {
+                    invoicedByCurrency: sumInvoicedByCurrency(rows),
+                    partnerMatrix: sumInvoicedByPartnerCurrency(rows),
+                };
+            })
             : getInvoiceRegistryStatistics(yearFilter === 'all' ? '2026' : '2026');
         load
             .then((dto) => {

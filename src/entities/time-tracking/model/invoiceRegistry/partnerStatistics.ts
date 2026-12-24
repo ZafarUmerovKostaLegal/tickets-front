@@ -343,6 +343,18 @@ export type PartnerInvoicedMatrix = {
     partners: PartnerInvoicedMatrixRow[];
 };
 
+/** Statuses of system invoices that are not revenue: canceled ones and unsent drafts. */
+const SYSTEM_NOT_REVENUE_STATUSES = new Set(['отменён', 'отменен', 'черновик']);
+
+export function isSystemRevenueRow(row: Record<string, string | undefined>): boolean {
+    return !SYSTEM_NOT_REVENUE_STATUSES.has((row.statusNote ?? '').trim().toLowerCase());
+}
+
+/** Partner code of the system sheet as the system gives it: the legacy typo map of the old sheets is not applied. */
+function systemPartnerCode(raw: string): string {
+    return raw.trim().toUpperCase();
+}
+
 /**
  * Partners of a system registry row with their part of the invoice. The server sends
  * `partnerShares` ("AAA=0.7;NFH=0.15;VBG=0.15") by the work of each partner's team;
@@ -351,8 +363,8 @@ export type PartnerInvoicedMatrix = {
 export function systemRowPartnerShares(row: Record<string, string | undefined>): { partner: string; share: number }[] {
     const partners: string[] = [];
     for (const piece of (row.partner ?? '').split(/[,;/\n]+/)) {
-        const code = normalizePartner(piece);
-        if (code !== '—' && !partners.includes(code))
+        const code = systemPartnerCode(piece);
+        if (code && !partners.includes(code))
             partners.push(code);
     }
     if (partners.length === 0)
@@ -360,9 +372,9 @@ export function systemRowPartnerShares(row: Record<string, string | undefined>):
     const given: Record<string, number> = {};
     for (const piece of (row.partnerShares ?? '').split(';')) {
         const [rawCode, rawShare] = piece.split('=');
-        const code = normalizePartner(rawCode ?? '');
+        const code = systemPartnerCode(rawCode ?? '');
         const share = Number(rawShare);
-        if (code !== '—' && partners.includes(code) && Number.isFinite(share) && share >= 0)
+        if (code && partners.includes(code) && Number.isFinite(share) && share >= 0)
             given[code] = (given[code] ?? 0) + share;
     }
     const total = Object.values(given).reduce((sum, value) => sum + value, 0);

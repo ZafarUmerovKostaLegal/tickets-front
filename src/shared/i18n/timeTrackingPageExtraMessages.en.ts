@@ -1501,7 +1501,7 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
         },
         statistics: {
             intro: 'Partner profit and revenue from the invoice registry. Remuneration is taken from the advance fee column; amounts are not converted across currencies.',
-            introSystem: 'Partner revenue from system invoices (sheet “2026 (system)”). An invoice of several partners is split between them by the work of their teams. Amounts stay in the original currency.',
+            introSystem: 'Partner revenue from system invoices (sheet “2026 (system)”). Canceled invoices and drafts are left out. An invoice of several partners is split between them by the work of their teams. Amounts stay in the original currency.',
             allYears: 'All years',
             yearTabsAria: 'Statistics period',
             meta: 'Period: {period} · registry rows: {rows} · partners: {partners}',

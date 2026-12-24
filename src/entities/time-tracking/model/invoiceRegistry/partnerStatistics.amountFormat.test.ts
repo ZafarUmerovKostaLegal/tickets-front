@@ -6,6 +6,7 @@ import {
     parseAdvanceFeeSplits,
     parseRegistryAmount,
     sumInvoicedByPartnerCurrency,
+    isSystemRevenueRow,
 } from './partnerStatistics';
 
 describe('parseRegistryAmount / formatRegistryAmount', () => {
@@ -90,6 +91,29 @@ describe('sumInvoicedByPartnerCurrency', () => {
         expect(matrix.partners).toEqual([
             { partner: 'AAA', amounts: { EUR: 200 } },
             { partner: 'MAD', amounts: { EUR: 200 } },
+        ]);
+    });
+});
+
+describe('system statistics', () => {
+    it('leaves canceled invoices and drafts out of revenue', () => {
+        expect(isSystemRevenueRow({ statusNote: 'Отменён' })).toBe(false);
+        expect(isSystemRevenueRow({ statusNote: ' Черновик ' })).toBe(false);
+        expect(isSystemRevenueRow({ statusNote: 'Оплачен' })).toBe(true);
+        expect(isSystemRevenueRow({ statusNote: 'Выставлен' })).toBe(true);
+        expect(isSystemRevenueRow({})).toBe(true);
+    });
+
+    it('keeps partner codes as the system gives them', () => {
+        const matrix = sumInvoicedByPartnerCurrency([
+            { id: '1', partner: 'VBG', currency: 'USD', amount: '100.00' },
+            { id: '2', partner: 'VGB', currency: 'USD', amount: '50.00' },
+            { id: '3', partner: 'VBG, MAD', currency: 'USD', amount: '100.00', partnerShares: 'VBG=0.25;MAD=0.75' },
+        ]);
+        expect(matrix.partners).toEqual([
+            { partner: 'VBG', amounts: { USD: 125 } },
+            { partner: 'MAD', amounts: { USD: 75 } },
+            { partner: 'VGB', amounts: { USD: 50 } },
         ]);
     });
 });

@@ -77,6 +77,8 @@ export interface ExpenseFormValues {
     foreignPerUsd: string;
     amountUzs: string;
     lockedAmountUzs: number | null;
+    /** The sum last typed in UZS: kept while the amount shown in another currency is not changed. */
+    uzsAnchor?: number | null;
     exchangeRate: string;
     paymentMethod: string;
     reimbursementCardNumber: string;

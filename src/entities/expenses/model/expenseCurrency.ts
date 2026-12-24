@@ -82,3 +82,46 @@ export function computeAmountUzsForApi(
         return 0;
     return roundMoney2((amt / fx) * uzsPerUsd);
 }
+
+/** Amount the form shows in another currency for a sum typed in UZS: USD and foreign amounts are rounded to cents. */
+export function amountFromUzs(
+    uzs: number,
+    currency: ExpenseAmountCurrency,
+    uzsPerUsdStr: string,
+    foreignPerUsdStr: string,
+): number | null {
+    if (!(uzs > 0))
+        return null;
+    if (currency === 'UZS')
+        return roundMoney2(uzs);
+    const uzsPerUsd = parseExpenseMoney(uzsPerUsdStr);
+    if (!(uzsPerUsd > 0))
+        return null;
+    if (currency === 'USD')
+        return roundMoney2(uzs / uzsPerUsd);
+    const fx = parseExpenseMoney(foreignPerUsdStr);
+    if (!(fx > 0))
+        return null;
+    return roundMoney2((uzs / uzsPerUsd) * fx);
+}
+
+/**
+ * UZS sum to keep after the amount field was edited in another currency. While the field still holds the
+ * rounded amount of the sum typed in UZS, that exact sum is kept: rebuilding it from cents would lose a few
+ * sums (50 000 → 4.14 USD → 49 997.95). Any other amount is a new one and is converted by the rate.
+ */
+export function keptUzsForTypedAmount(
+    raw: string,
+    anchorUzs: number | null | undefined,
+    currency: ExpenseAmountCurrency,
+    uzsPerUsdStr: string,
+    foreignPerUsdStr: string,
+): number | null {
+    if (anchorUzs == null || !(anchorUzs > 0) || currency === 'UZS')
+        return null;
+    const typed = parseExpenseMoney(raw);
+    if (!(typed > 0))
+        return null;
+    const shown = amountFromUzs(anchorUzs, currency, uzsPerUsdStr, foreignPerUsdStr);
+    return shown != null && roundMoney2(typed) === shown ? roundMoney2(anchorUzs) : null;
+}

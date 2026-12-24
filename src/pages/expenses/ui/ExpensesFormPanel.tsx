@@ -2,7 +2,7 @@ import { useState, useCallback, useRef, useEffect, useMemo, type Dispatch, type 
 import { createPortal } from 'react-dom';
 import { type ExpenseRequest, type ExpenseFormValues, type ExpenseFormErrors, type ExpenseFilesByKind, type AttachmentItem, EXPENSE_ATTACHMENT_MAX_BYTES, EXPENSE_ATTACHMENT_MAX_COUNT, EXPENSE_ATTACHMENT_COUNT_LIMIT_MSG, } from '@entities/expenses/model/types';
 import { EXPENSE_CURRENCIES, EXPENSE_TYPES, PARTNER_EXPENSE_CATEGORIES, getPartnerExpenseSubtypeLabel, PAYMENT_METHODS, COMPANY_PRIVATE_EXPENSE_TYPE, canManageCompanyExpense, } from '@entities/expenses/model/constants';
-import { computeAmountUzsForApi, computeUsdEquivalent, formatExchangeRate, needsForeignUsdRate, parseExpenseMoney, roundMoney2 } from '@entities/expenses/model/expenseCurrency';
+import { computeAmountUzsForApi, computeUsdEquivalent, formatExchangeRate, keptUzsForTypedAmount, needsForeignUsdRate, parseExpenseMoney, roundMoney2 } from '@entities/expenses/model/expenseCurrency';
 import { formatReimbursementCardNumber, isEmployeePersonalFundsPayout, isValidReimbursementCardNumber, reimbursementCardDigits } from '@entities/expenses/model/expensePaymentDetails';
 import { fetchCbuParsedForDate, foreignUnitsPerUsd, type CbuParsed } from '@entities/expenses/model/cbuRates';
 import type { ExpenseAmountCurrency } from '@entities/expenses/model/types';
@@ -226,6 +226,7 @@ const EMPTY: ExpenseFormValues = {
     foreignPerUsd: '',
     amountUzs: '',
     lockedAmountUzs: null,
+    uzsAnchor: null,
     exchangeRate: '',
     paymentMethod: '',
     reimbursementCardNumber: '',
@@ -466,6 +467,7 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
                     : {}),
             ...(presetValuesRef.current ?? {}),
             lockedAmountUzs: presetValuesRef.current?.lockedAmountUzs ?? null,
+            uzsAnchor: presetValuesRef.current?.lockedAmountUzs ?? null,
         });
         setFilesPaymentDoc([]);
         setFilesReceipt([]);
@@ -509,6 +511,10 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
             foreignPerUsd: '',
             amountUzs: String(editingRequest.amountUzs),
             lockedAmountUzs: (() => {
+                const n = asExpenseNumber(editingRequest.amountUzs);
+                return n > 0 ? roundMoney2(n) : null;
+            })(),
+            uzsAnchor: (() => {
                 const n = asExpenseNumber(editingRequest.amountUzs);
                 return n > 0 ? roundMoney2(n) : null;
             })(),
@@ -869,9 +875,10 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
             if (prev.amountCurrency === 'UZS') {
                 const n = parseExpenseMoney(raw);
                 next.lockedAmountUzs = Number.isFinite(n) && n > 0 ? roundMoney2(n) : null;
+                next.uzsAnchor = next.lockedAmountUzs;
             }
             else {
-                next.lockedAmountUzs = null;
+                next.lockedAmountUzs = keptUzsForTypedAmount(raw, prev.uzsAnchor, prev.amountCurrency, prev.exchangeRate, prev.foreignPerUsd);
             }
             return next;
         });
@@ -927,6 +934,7 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
                 amountUzs: nextAmount,
                 foreignPerUsd: nextForeign,
                 lockedAmountUzs: lockedUzs > 0 ? lockedUzs : null,
+                uzsAnchor: lockedUzs > 0 ? lockedUzs : null,
             };
         });
         setErrors(prev => ({ ...prev, foreignPerUsd: undefined }));
