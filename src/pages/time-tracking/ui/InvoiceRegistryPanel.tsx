@@ -26,6 +26,7 @@ import {
     parseRegistryAmount,
     formatRegistryAmount,
     splitSystemRowMoney,
+    registryRowPartnerCodes,
     type InvoiceRegistryRow,
     type InvoiceRegistryYearId,
 } from '@entities/time-tracking/model/invoiceRegistry';
@@ -1916,13 +1917,14 @@ export function InvoiceRegistryPanel({
     }, [year]);
 
     const partnerOptions = useMemo(() => {
-        const codes = new Set<string>();
+        const codes = new Map<string, string>();
         for (const row of rows) {
-            const code = String(row.partner ?? '').trim();
-            if (code)
-                codes.add(code);
+            for (const code of registryRowPartnerCodes(String(row.partner ?? ''))) {
+                if (!codes.has(code.toUpperCase()))
+                    codes.set(code.toUpperCase(), code);
+            }
         }
-        return [...codes].sort((a, b) => a.localeCompare(b, 'ru'));
+        return [...codes.values()].sort((a, b) => a.localeCompare(b, 'ru'));
     }, [rows]);
     const clientOptions = useMemo(() => {
         const byKey = new Map<string, string>();

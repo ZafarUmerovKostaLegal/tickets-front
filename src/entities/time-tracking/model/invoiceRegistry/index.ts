@@ -5,7 +5,7 @@ export { INVOICE_REGISTRY_STATUSES, SYSTEM_INVOICE_REGISTRY_STATUSES, LEGACY_INV
 export { clientFilterAfterRename, registryClientKey, rowsOfSameClient, withRegistryClientName } from './clientName';
 export { loadInvoiceRegistryRows } from './loadSeed';
 export { mergeRegistryPartnerNotes } from './partnerNote';
-export { filterInvoiceRegistryRows, parseRegistryDay, type InvoiceRegistryFilter, type RegistryDay } from './registryFilters';
+export { filterInvoiceRegistryRows, parseRegistryDay, registryRowPartnerCodes, type InvoiceRegistryFilter, type RegistryDay } from './registryFilters';
 export {
     aggregatePartnerRegistryStats,
     flattenPartnerStats,

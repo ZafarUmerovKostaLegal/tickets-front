@@ -26,6 +26,21 @@ function dayStamp(day: RegistryDay): number {
     return day.year * 10000 + day.month * 100 + day.day;
 }
 
+/** Partners of a registry cell: "AAA, NFH" is two partners, each listed once. */
+export function registryRowPartnerCodes(raw: string): string[] {
+    const out: string[] = [];
+    const seen = new Set<string>();
+    for (const piece of String(raw ?? '').split(/[,;/\n]+/)) {
+        const code = piece.trim();
+        const key = code.toUpperCase();
+        if (!code || seen.has(key))
+            continue;
+        seen.add(key);
+        out.push(code);
+    }
+    return out;
+}
+
 export type InvoiceRegistryFilter = {
     search?: string;
     searchKeys?: readonly string[];
@@ -53,7 +68,7 @@ export function filterInvoiceRegistryRows(
     const from = parseRegistryDay(filter.dateFrom ?? '');
     const to = parseRegistryDay(filter.dateTo ?? '');
     const months = filter.months ?? new Set<number>();
-    const partnerNeedles = new Set([...partners].map((code) => code.trim().toUpperCase()).filter(Boolean));
+    const partnerNeedles = new Set([...partners].flatMap((code) => registryRowPartnerCodes(code)).map((code) => code.toUpperCase()));
     const clientNeedles = new Set([...clients].map((name) => name.trim().toLocaleLowerCase('ru')).filter(Boolean));
     const currencyNeedles = new Set([...currencies].map((code) => code.trim().toUpperCase()).filter(Boolean));
     const statusNeedles = new Set(
@@ -64,8 +79,8 @@ export function filterInvoiceRegistryRows(
         if (search && !searchKeys.some((key) => String(row[key] ?? '').toLowerCase().includes(search)))
             return false;
         if (partnerNeedles.size > 0) {
-            const code = String(row.partner ?? '').trim().toUpperCase();
-            if (!partnerNeedles.has(code))
+            const codes = registryRowPartnerCodes(String(row.partner ?? ''));
+            if (!codes.some((code) => partnerNeedles.has(code.toUpperCase())))
                 return false;
         }
         if (clientNeedles.size > 0) {

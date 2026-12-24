@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterInvoiceRegistryRows, parseRegistryDay } from './registryFilters';
+import { filterInvoiceRegistryRows, parseRegistryDay, registryRowPartnerCodes } from './registryFilters';
 import type { InvoiceRegistryRow } from './types';
 
 function row(patch: Partial<InvoiceRegistryRow> & { id: string }): InvoiceRegistryRow {
@@ -70,5 +70,28 @@ describe('filterInvoiceRegistryRows', () => {
 
     it('drops rows without an issue date when a date filter is on', () => {
         expect(filterInvoiceRegistryRows(sample, { dateFrom: '2026-01-01' }).map((item) => item.id)).toEqual(['1', '2']);
+    });
+});
+
+describe('registry partner filter', () => {
+    const shared = [
+        row({ id: 's1', seqNo: '1', billedTo: 'A', partner: 'AAA, NFH, VBG' }),
+        row({ id: 's2', seqNo: '2', billedTo: 'B', partner: 'ZTU, VBG' }),
+        row({ id: 's3', seqNo: '3', billedTo: 'C', partner: 'MAD' }),
+    ];
+
+    it('lists each partner of a shared invoice separately', () => {
+        expect(registryRowPartnerCodes('AAA, NFH, VBG')).toEqual(['AAA', 'NFH', 'VBG']);
+        expect(registryRowPartnerCodes(' VBG ,vbg\nMAD')).toEqual(['VBG', 'MAD']);
+        expect(registryRowPartnerCodes('')).toEqual([]);
+    });
+
+    it('finds every invoice a partner takes part in', () => {
+        expect(filterInvoiceRegistryRows(shared, { partners: new Set(['VBG']) }).map((r) => r.id)).toEqual(['s1', 's2']);
+        expect(filterInvoiceRegistryRows(shared, { partners: new Set(['ztu', 'MAD']) }).map((r) => r.id)).toEqual(['s2', 's3']);
+    });
+
+    it('reads a saved combined choice as its partners', () => {
+        expect(filterInvoiceRegistryRows(shared, { partners: new Set(['ZTU, VBG']) }).map((r) => r.id)).toEqual(['s1', 's2']);
     });
 });
