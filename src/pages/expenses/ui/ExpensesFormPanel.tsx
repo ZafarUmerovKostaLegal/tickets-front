@@ -193,6 +193,16 @@ type Props = {
     formScope?: 'company' | 'partner' | 'client';
     presetValues?: Partial<ExpenseFormValues> | null;
 };
+function PanelDeleteButton({ disabled, onClick }: {
+    disabled: boolean;
+    onClick: () => void;
+}) {
+    return (<button type="button" className="exp-panel-btn exp-panel-btn--outline exp-panel-btn--danger-outline exp-panel-btn--icon" aria-label="Удалить заявку" title="Удалить заявку" disabled={disabled} onClick={onClick}>
+        <svg viewBox="0 0 24 24" width={18} height={18} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6M10 11v6M14 11v6" />
+        </svg>
+    </button>);
+}
 function PanelBtnSpinner({ className }: {
     className?: string;
 }) {
@@ -1315,6 +1325,9 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
         showLifecycleModerationRow(editingRequest, Boolean(canModerate), blockedModerationOwn, payActionOpts));
     const showWithdrawAction = Boolean(isView && editingRequest && showWithdrawExpenseAction(editingRequest, currentUserId, currentUserRole, currentUserPosition));
     const showDeleteAction = Boolean(editingRequest && showDeleteExpenseAction(editingRequest, currentUserId, currentUserRole, currentUserPosition));
+    const showReceiptSubmit = Boolean(allowPaymentReceiptUpload && onUploadPaymentReceipts && filesReceipt.length > 0);
+    const hasFooterAction = showModerationActions || showLifecycleRow || showWithdrawAction || showReceiptSubmit;
+    const footerBusy = moderationBusy || lifecycleBusy;
     const openApproveConfirm = useCallback(() => {
         if (!editingRequest || moderationBusy || lifecycleBusy)
             return;
@@ -2399,9 +2412,7 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
             {!isView ? (<div className="exp-panel__ft">
                 {(formActionError || validationMessage) ? <p className="exp-panel__ft-error" role="alert">{formActionError || validationMessage}</p> : null}
                 <div className="exp-panel__ft-actions">
-                {showDeleteAction && (<button type="button" className="exp-panel-btn exp-panel-btn--outline exp-panel-btn--danger-outline" disabled={formAsyncBusy} onClick={openDeleteConfirm}>
-                    Удалить
-                </button>)}
+                {showDeleteAction && (<PanelDeleteButton disabled={formAsyncBusy} onClick={openDeleteConfirm} />)}
                 {values.expenseType !== 'partner_expense' ? (<button type="button" className="exp-panel-btn exp-panel-btn--outline" onClick={handleSaveDraft} disabled={formAsyncBusy || (mode === 'create' && !cbuReady)} aria-busy={saveDraftPending}>
                     {saveDraftPending ? (<>
                         <PanelBtnSpinner />
@@ -2415,30 +2426,11 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
                     </>) : (values.expenseType === 'partner_expense' ? 'Записать расход' : 'Отправить')}
                 </button>
                 </div>
-            </div>) : (<div className={`exp-panel__ft${showModerationActions ||
-                showLifecycleRow ||
-                showWithdrawAction ||
-                showDeleteAction ||
-                showOwnModerationBlockedHint
-                ? ' exp-panel__ft--moderate'
-                : ''}`}>
+            </div>) : (<div className="exp-panel__ft">
                 {moderationErr && !rejectOpen && !reviseOpen && (<p className="exp-mod-err exp-mod-err--inline" role="alert">{moderationErr}</p>)}
                 {showOwnModerationBlockedHint && (<p className="exp-panel__ft-hint" role="status">
                     Свою заявку согласовать нельзя — обратитесь к другому модератору.
                 </p>)}
-                {showModerationActions && (<div className="exp-panel__ft-moderate">
-                    <div className="exp-panel__ft-moderate-btns">
-                        <button type="button" className="exp-panel-btn exp-panel-btn--primary" disabled={moderationBusy || lifecycleBusy} onClick={openApproveConfirm}>
-                            Одобрить
-                        </button>
-                        <button type="button" className="exp-panel-btn exp-panel-btn--outline" disabled={moderationBusy || lifecycleBusy} onClick={() => { setModerationErr(null); setReviseOpen(true); }}>
-                            На доработку
-                        </button>
-                        <button type="button" className="exp-panel-btn exp-panel-btn--outline exp-panel-btn--danger-outline" disabled={moderationBusy || lifecycleBusy} onClick={() => { setModerationErr(null); setRejectOpen(true); }}>
-                            Отклонить
-                        </button>
-                    </div>
-                </div>)}
                 {showPayAction && editingRequest?.status === 'approved' && (<p className="exp-panel__ft-hint" role="status">
                     {editingRequest.expenseType === 'partner_expense' ? (<>
                         Расход партнёра учтён без согласования. Дальнейшие действия по оплате — по внутренним правилам; ожидание
@@ -2452,19 +2444,6 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
                 {showUnpayAction && editingRequest?.status === 'paid' && (<p className="exp-panel__ft-hint" role="status">
                     Оплата уже отмечена. При ошибке можно отменить оплату и вернуть заявку в ожидание.
                 </p>)}
-                {showLifecycleRow && (<div className="exp-panel__ft-moderate">
-                    <div className="exp-panel__ft-moderate-btns">
-                        {showPayAction && editingRequest && (<button type="button" className="exp-panel-btn exp-panel-btn--primary" disabled={moderationBusy || lifecycleBusy} onClick={openPayConfirm}>
-                            {expensePayActionLabel(editingRequest)}
-                        </button>)}
-                        {showUnapproveAction && (<button type="button" className="exp-panel-btn exp-panel-btn--outline" disabled={moderationBusy || lifecycleBusy} onClick={openUnapproveDialog}>
-                            Снять согласование
-                        </button>)}
-                        {showUnpayAction && (<button type="button" className="exp-panel-btn exp-panel-btn--outline" disabled={moderationBusy || lifecycleBusy} onClick={openUnpayDialog}>
-                            Отменить оплату
-                        </button>)}
-                    </div>
-                </div>)}
                 {!showPayAction &&
                     isView &&
                     editingRequest?.status === 'approved' &&
@@ -2473,31 +2452,47 @@ export function ExpensesFormPanel({ isOpen, mode, editingRequest, onClose, onExi
                             ? 'Статус «Ожидает компенсацию». Подтверждение выплаты сотруднику выполняет назначенный сотрудник.'
                             : 'Статус «Ожидает оплаты». Отметить оплату могут модераторы реестра расходов.'}
                     </p>)}
-                {showWithdrawAction && (<div className="exp-panel__ft-moderate">
-                    <button type="button" className="exp-panel-btn exp-panel-btn--outline exp-panel-btn--danger-outline" disabled={moderationBusy || lifecycleBusy} onClick={openWithdrawConfirm}>
-                        Отозвать заявку
-                    </button>
-                </div>)}
-                {showDeleteAction && (<div className="exp-panel__ft-moderate">
-                    <button type="button" className="exp-panel-btn exp-panel-btn--outline exp-panel-btn--danger-outline" disabled={moderationBusy || lifecycleBusy} onClick={openDeleteConfirm}>
-                        Удалить заявку
-                    </button>
-                </div>)}
                 {isView &&
                     editingRequest?.status === 'approved' &&
                     editingRequest.expenseType === 'partner_expense' &&
                     !showPayAction && (<p className="exp-panel__ft-hint" role="status">
                         Расход партнёра сразу в статусе «Одобрено» — этап согласования с модератором не используется.
                     </p>)}
-                {allowPaymentReceiptUpload && onUploadPaymentReceipts && filesReceipt.length > 0 && (<button type="button" className="exp-panel-btn exp-panel-btn--primary" onClick={() => void handleConfirmReceiptUpload()} disabled={receiptUploadPending || lifecycleBusy} aria-busy={receiptUploadPending}>
-                    {receiptUploadPending ? (<>
-                        <PanelBtnSpinner />
-                        Загрузка…
-                    </>) : ('Прикрепить квитанцию')}
-                </button>)}
-                <button type="button" className="exp-panel-btn exp-panel-btn--outline" onClick={onClose} disabled={formAsyncBusy}>
-                    Закрыть
-                </button>
+                <div className="exp-panel__ft-actions">
+                    {showDeleteAction && (<PanelDeleteButton disabled={footerBusy} onClick={openDeleteConfirm} />)}
+                    {showWithdrawAction && (<button type="button" className="exp-panel-btn exp-panel-btn--outline exp-panel-btn--danger-outline" disabled={footerBusy} onClick={openWithdrawConfirm}>
+                        Отозвать заявку
+                    </button>)}
+                    {showModerationActions && (<>
+                        <button type="button" className="exp-panel-btn exp-panel-btn--outline exp-panel-btn--danger-outline" disabled={footerBusy} onClick={() => { setModerationErr(null); setRejectOpen(true); }}>
+                            Отклонить
+                        </button>
+                        <button type="button" className="exp-panel-btn exp-panel-btn--outline" disabled={footerBusy} onClick={() => { setModerationErr(null); setReviseOpen(true); }}>
+                            На доработку
+                        </button>
+                    </>)}
+                    {showLifecycleRow && showUnapproveAction && (<button type="button" className="exp-panel-btn exp-panel-btn--outline" disabled={footerBusy} onClick={openUnapproveDialog}>
+                        Снять согласование
+                    </button>)}
+                    {showLifecycleRow && showUnpayAction && (<button type="button" className="exp-panel-btn exp-panel-btn--outline" disabled={footerBusy} onClick={openUnpayDialog}>
+                        Отменить оплату
+                    </button>)}
+                    {showReceiptSubmit && (<button type="button" className={`exp-panel-btn ${showPayAction || showModerationActions ? 'exp-panel-btn--outline' : 'exp-panel-btn--primary'}`} onClick={() => void handleConfirmReceiptUpload()} disabled={receiptUploadPending || lifecycleBusy} aria-busy={receiptUploadPending}>
+                        {receiptUploadPending ? (<>
+                            <PanelBtnSpinner />
+                            Загрузка…
+                        </>) : ('Прикрепить квитанцию')}
+                    </button>)}
+                    {showModerationActions && (<button type="button" className="exp-panel-btn exp-panel-btn--primary" disabled={footerBusy} onClick={openApproveConfirm}>
+                        Одобрить
+                    </button>)}
+                    {showLifecycleRow && showPayAction && editingRequest && (<button type="button" className="exp-panel-btn exp-panel-btn--primary" disabled={footerBusy} onClick={openPayConfirm}>
+                        {expensePayActionLabel(editingRequest)}
+                    </button>)}
+                    {!hasFooterAction && (<button type="button" className="exp-panel-btn exp-panel-btn--outline" onClick={onClose} disabled={formAsyncBusy}>
+                        Закрыть
+                    </button>)}
+                </div>
             </div>)}
             {formAsyncBusy && (<div className="exp-panel__async-busy-layer" role="status" aria-live="polite">
                 <PanelBtnSpinner className="exp-panel__async-busy-spinner" />

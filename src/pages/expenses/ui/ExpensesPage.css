@@ -2241,24 +2241,14 @@ body[data-theme='dark'] .expenses-page .exp-card__money {
   background: var(--app-surface);
 }
 
-.exp-panel__ft--single { justify-content: flex-end; }
-
-.exp-panel__ft--moderate {
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 0.75rem;
+.exp-panel__ft-actions .exp-panel-btn {
+  padding: 0 0.875rem;
 }
 
-.exp-panel__ft-moderate {
-  flex: 1;
-  min-width: min(100%, 280px);
-}
-
-.exp-panel__ft-moderate-btns {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.exp-panel__ft-actions .exp-panel-btn--icon {
+  width: 38px;
+  margin-right: auto;
+  padding: 0;
 }
 
 .exp-panel__ft-hint {
@@ -2409,11 +2399,11 @@ body[data-theme='dark'] .expenses-page .exp-card__money {
   }
 }
 
-.exp-panel-btn--danger-outline {
+.exp-panel-btn--outline.exp-panel-btn--danger-outline {
   color: #b91c1c;
   border-color: rgba(220, 38, 38, 0.35);
 }
-.exp-panel-btn--danger-outline:hover {
+.exp-panel-btn--outline.exp-panel-btn--danger-outline:hover {
   background: rgba(220, 38, 38, 0.06);
 }
 
@@ -6081,36 +6071,29 @@ body[data-theme='dark'] .exp-report-stat-card--kpi.exp-report-stat-card--emphasi
   .exp-panel .exp-panel__ft > .exp-panel__ft-hint,
   .exp-panel .exp-panel__ft > .exp-panel__ft-error,
   .exp-panel .exp-panel__ft > .exp-panel__ft-actions,
-  .exp-panel .exp-panel__ft > .exp-panel__ft-moderate:first-of-type,
-  .exp-panel .exp-panel__ft > :only-child,
-  .exp-panel .exp-panel__ft-actions > .exp-panel-btn:last-child:nth-child(odd),
-  .exp-panel .exp-panel__ft-moderate-btns > .exp-panel-btn:last-child:nth-child(odd) {
+  .exp-panel .exp-panel__ft > :only-child {
     grid-column: 1 / -1;
   }
 
-  .exp-panel .exp-panel__ft-moderate {
-    flex: none;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .exp-panel .exp-panel__ft-actions,
-  .exp-panel .exp-panel__ft-moderate-btns {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
-    width: 100%;
+  .exp-panel .exp-panel__ft-actions {
+    align-items: stretch;
   }
 
   .exp-panel .exp-panel__ft .exp-panel-btn {
+    flex: 1 1 0;
     justify-content: center;
-    width: 100%;
-    min-width: 0;
+    min-width: min-content;
+    height: auto;
     min-height: 44px;
     padding-inline: 0.75rem;
     white-space: normal;
     text-align: center;
     line-height: 1.2;
+  }
+
+  .exp-panel .exp-panel__ft .exp-panel-btn--icon {
+    flex: 0 0 44px;
+    padding: 0;
   }
 
   .exp-panel .exp-form-copy-btn,
