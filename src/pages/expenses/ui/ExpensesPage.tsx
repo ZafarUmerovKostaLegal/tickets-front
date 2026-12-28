@@ -1413,12 +1413,12 @@ function ExpensesPageInner({ variant = 'default' }: ExpensesPageProps) {
             .filter((r): r is ExpenseRequest => r !== null)
             .filter((r) => {
                 if (variant === 'default')
-                    return !shouldHideCorporateCardFromCompanyMainList(r);
+                    return !canSeeSharedPages || !shouldHideCorporateCardFromCompanyMainList(r);
                 if (variant === 'corporateCard')
                     return belongsInCorporateCardSection(r);
                 return true;
             });
-    }, [requests, authorCache, variant]);
+    }, [requests, authorCache, variant, canSeeSharedPages]);
     const editingRequestForPanel = useMemo(() => {
         if (!editingReq)
             return null;
