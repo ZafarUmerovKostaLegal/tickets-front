@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     getExpensesOpenUrl,
     getInvoiceCreateUrl,
+    getProjectInvoiceCreateUrl,
     getInvoiceDetailUrl,
     getInvoicesListUrl,
     getProjectDetailUrl,
@@ -43,6 +44,8 @@ describe('routes helpers', () => {
     });
 
     it('getInvoiceCreateUrl и getInvoiceDetailUrl', () => {
+        expect(getProjectInvoiceCreateUrl({ clientId: 'c1', projectId: 'p1', dateFrom: '2026-12-01', dateTo: '2026-12-31' }))
+            .toBe(`${routes.timeTrackingInvoiceCreate}?client=c1&project=p1&from=2026-12-01&to=2026-12-31`);
         expect(getInvoiceCreateUrl()).toBe(routes.timeTrackingInvoiceCreate);
         expect(getInvoiceCreateUrl({ resume: true })).toBe(`${routes.timeTrackingInvoiceCreate}?resume=1`);
         expect(getInvoiceDetailUrl('abc/1')).toBe('/time-tracking/invoices/abc%2F1');

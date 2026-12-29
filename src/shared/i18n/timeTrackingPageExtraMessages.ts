@@ -1382,6 +1382,7 @@ export const timeTrackingPageExtraMessages = {
     invoices: {
         title: 'Счета',
         backToInvoices: 'К счетам',
+        backToProject: 'К проекту',
         createPage: {
             navAria: 'Создание счёта',
         },
@@ -1878,6 +1879,7 @@ export const timeTrackingPageExtraMessages = {
             noStatsAccess: 'Нет доступа к сводке счетов.',
             auditLoadFailed: 'Не удалось загрузить аудит',
             selectProjectUnbilled: 'Выберите проект — невыставленные строки запрашиваются по projectId.',
+            projectNotActive: 'Проект не активен (архив, пауза или истёк срок) — счёт по нему создать нельзя. Сначала восстановите проект.',
             unbilledLoadFailed: 'Не удалось загрузить невыставленное',
             unbilledAccessLimited: 'Не удалось загрузить невыставленное (доступ ограничен). Проверьте права и период. Создание счёта может по-прежнему требовать полного подтверждения партнёров и полей периода биллинга — см. сообщение при сохранении счёта.',
             confirmedOnlyRequired: 'Счёт можно формировать только по полностью подтверждённому отчёту за выбранный проект и период.',

@@ -1384,6 +1384,7 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
     invoices: {
         title: 'Invoices',
         backToInvoices: 'Back to invoices',
+        backToProject: 'Back to project',
         createPage: {
             navAria: 'Create invoice',
         },
@@ -1880,6 +1881,7 @@ export const timeTrackingPageExtraMessagesEn: TimeTrackingPageExtraMessages = {
             noStatsAccess: 'No access to invoice summary.',
             auditLoadFailed: 'Could not load audit',
             selectProjectUnbilled: 'Select a project — unbilled lines are requested by projectId.',
+            projectNotActive: 'This project is not active (archived, paused or past its end date), so it cannot be invoiced. Restore the project first.',
             unbilledLoadFailed: 'Could not load unbilled items',
             unbilledAccessLimited: 'Could not load unbilled items (access limited). Check permissions and period. Creating an invoice may still require full partner confirmation and billing period fields — see message when saving.',
             confirmedOnlyRequired: 'Invoice can only be generated from a fully confirmed report for the selected project and period.',

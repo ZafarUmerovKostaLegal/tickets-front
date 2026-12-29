@@ -1,14 +1,14 @@
 import { useState, useMemo, useCallback, useEffect, useRef, useId, lazy, Suspense } from 'react';
 import { useParams, useNavigate, Navigate, useSearchParams, type NavigateFunction, } from 'react-router-dom';
 import { listColleaguesAsUsers } from '@entities/contacts';
-import { routes, getProjectDetailUrl } from '@shared/config';
+import { routes, getProjectDetailUrl, getProjectInvoiceCreateUrl } from '@shared/config';
 import { useI18n, ttProjectTypeLabel } from '@shared/i18n';
 import { formatDecimalHoursAsHm } from '@shared/lib/formatTrackingHours';
 import { waitForAppFonts } from '@shared/lib/waitForAppFonts';
 import { useCurrentUser } from '@shared/hooks';
 import { AppBackButton, AppHomeLogo, AppPageSettings, useAppDialog, DatePicker, SearchableSelect, navigateWithTransition } from '@shared/ui';
 import { periodToDates, reportsAllTimeDateFrom, reportsAllTimeDateTo } from '@entities/time-tracking/lib/reportsPeriodRange';
-import { canAccessTimeTracking, canManageTimeTrackingClients, hasFullTimeTrackingTabs } from '@entities/time-tracking/model/timeTrackingAccess';
+import { canAccessTimeTracking, canManageInvoices as canCreateInvoices, canManageTimeTrackingClients, hasFullTimeTrackingTabs } from '@entities/time-tracking/model/timeTrackingAccess';
 import { INVOICE_STATUS_LABELS, getClientProject, getClientProjectDashboard, getProjectTeamWorkload, listTimeTrackingUsers, listUsersWithProjectAccessToProject, listPartnerUsersWithProjectAccessToProject, listPartnerReportConfirmationsPendingItems, listPartnerReportConfirmationsConfirmed, confirmPartnerReportConfirmation, submitPartnerReportConfirmationFromPreview, parsePartnerReportConfirmationRequest, createClientProject, patchClientProject, deleteClientProject, getTimeManagerClient, readTimeManagerProjectBillableRateAmount, readProjectRecordsLanguage, notifyPartnerConfirmedReportsListInvalidate, exportReportV2, isStubAuthUserEmail, pickUserDisplayLabel, type ProjectPartnerAccessRow, type PartnerReportConfirmationRequest, type TimeManagerClientProjectCreatePayload, type TimeManagerClientProjectRow, type TimeManagerClientRow, type TimeManagerProjectDashboard, type TimeManagerProjectDashboardBudget, type TeamWorkloadMember, type TeamWorkloadResponse, type ReportFiltersV2, } from '@entities/time-tracking';
 import { writeReportPreviewTransfer, type ReportPreviewTransferV2 } from '@entities/time-tracking/model/reportPreviewTransfer';
 import { ClientProjectModal } from '@pages/time-tracking/ui/TimeTrackingClientProjectModal';
@@ -1018,7 +1018,7 @@ function ProjectDetailPageSkeleton() {
     </div>);
 }
 
-function ProjectDetailBody({ project, dashboard, dashboardError, detailPeriod, onDetailPeriodChange, canManageInvoices, canManageProjects, onProjectRefresh, currentUserId, dashboardRefreshing, }: {
+function ProjectDetailBody({ project, dashboard, dashboardError, detailPeriod, onDetailPeriodChange, canManageInvoices, canCreateInvoice, canManageProjects, onProjectRefresh, currentUserId, dashboardRefreshing, }: {
     project: ProjectRow;
     dashboard: TimeManagerProjectDashboard | null | undefined;
     dashboardError: string | null;
@@ -1031,6 +1031,7 @@ function ProjectDetailBody({ project, dashboard, dashboardError, detailPeriod, o
         to: string;
     }) => void;
     canManageInvoices: boolean;
+    canCreateInvoice: boolean;
     canManageProjects: boolean;
     onProjectRefresh: () => void;
     currentUserId: number | null;
@@ -1068,6 +1069,14 @@ function ProjectDetailBody({ project, dashboard, dashboardError, detailPeriod, o
         writeReportPreviewTransfer(payload);
         navigate(routes.timeTrackingReportPreview);
     }, [project.id, detailPeriod.from, detailPeriod.to, navigate]);
+    const openInvoiceCreate = useCallback(() => {
+        navigate(getProjectInvoiceCreateUrl({
+            clientId: project.clientId,
+            projectId: project.id,
+            dateFrom: detailPeriod.from,
+            dateTo: detailPeriod.to,
+        }));
+    }, [project.clientId, project.id, detailPeriod.from, detailPeriod.to, navigate]);
     const detailPeriodRangeId = useId();
     const { t } = useI18n();
     const backToProjectsLabel = t('timeTrackingPage.projects.newProjectPage.backToProjects');
@@ -1903,7 +1912,9 @@ function ProjectDetailBody({ project, dashboard, dashboardError, detailPeriod, o
                 {canManageInvoices && (<div className="pdp__stat-card">
                     <p className="pdp__stat-label">Не выставлено счётов</p>
                     <p className="pdp__stat-value">{fmtAmt(unbilled, displayCurrency)}</p>
-                    <button type="button" className="pdp__invoice-btn">Создать счёт</button>
+                    {canCreateInvoice ? (
+                        <button type="button" className="pdp__invoice-btn" onClick={openInvoiceCreate}>Создать счёт</button>
+                    ) : null}
                 </div>)}
                 <div className="pdp__stat-card pdp__stat-card--notes">
                     <p className="pdp__stat-label">Заметки проекта</p>
@@ -2174,5 +2185,5 @@ export function ProjectDetailPage() {
             <AppBackButton onClick={() => navigateBackToProjects(navigate)} label={backToProjectsLabel} ariaLabel={backToProjectsLabel} />
         </div>);
     }
-    return (<ProjectDetailBody project={project} dashboard={dashboard} dashboardError={dashboardError} detailPeriod={detailPeriod} onDetailPeriodChange={setDetailPeriod} canManageInvoices={hasFullTimeTrackingTabs(user)} canManageProjects={canManageProjects} onProjectRefresh={onProjectRefresh} currentUserId={user?.id ?? null} dashboardRefreshing={dashboardRefreshing} />);
+    return (<ProjectDetailBody project={project} dashboard={dashboard} dashboardError={dashboardError} detailPeriod={detailPeriod} onDetailPeriodChange={setDetailPeriod} canManageInvoices={hasFullTimeTrackingTabs(user)} canCreateInvoice={canCreateInvoices(user)} canManageProjects={canManageProjects} onProjectRefresh={onProjectRefresh} currentUserId={user?.id ?? null} dashboardRefreshing={dashboardRefreshing} />);
 }

@@ -84,6 +84,15 @@ export function getInvoiceCreateUrl(opts?: { resume?: boolean }): string {
         return `${base}?resume=1`;
     return base;
 }
+export function getProjectInvoiceCreateUrl(opts: { clientId: string; projectId: string; dateFrom: string; dateTo: string }): string {
+    const params = new URLSearchParams({
+        client: opts.clientId,
+        project: opts.projectId,
+        from: opts.dateFrom.slice(0, 10),
+        to: opts.dateTo.slice(0, 10),
+    });
+    return `${routes.timeTrackingInvoiceCreate}?${params}`;
+}
 export function getInvoiceDetailUrl(invoiceId: string, opts?: { variant?: 'accounting' }): string {
     const base = `/time-tracking/invoices/${encodeURIComponent(invoiceId)}`;
     if (opts?.variant === 'accounting')

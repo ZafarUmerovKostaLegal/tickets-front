@@ -42,15 +42,6 @@
         font-size: 0.75rem;
     }
 
-    :root body .home-hub-greeting__santa {
-        justify-self: end;
-        min-height: 32px;
-        height: 32px;
-        margin: 0;
-        padding: 0 0.75rem;
-        font-size: 0.8125rem;
-    }
-
     /* Разделы */
     :root body .home-nav-tiles--hub .home-nav-tiles__reorder-hint {
         margin-bottom: 0.5rem;

@@ -40,56 +40,6 @@ export const ruMessages: Messages = {
         searchEmpty: 'Разделы не найдены',
         greetingSubtitle: 'Выберите нужный раздел ниже или воспользуйтесь поиском в шапке.',
         treeRedecorate: 'Нарядить ёлку заново',
-        santaOpen: 'Тайный Санта',
-        santaTitle: 'Тайный Санта',
-        santaPlayTab: 'Игра',
-        santaAdminTab: 'Настройки',
-        santaBudget: 'Бюджет',
-        santaExchange: 'До обмена подарками',
-        santaExchangeDay: 'Обмен подарками {date}',
-        santaDaysLeft: '{count} дн.',
-        santaToday: 'Обмен подарками сегодня!',
-        santaUnitDays: 'дн',
-        santaUnitHours: 'ч',
-        santaUnitMinutes: 'мин',
-        santaUnitSeconds: 'сек',
-        santaReveal: 'Узнать подопечного',
-        santaSpinning: 'Выбираем…',
-        santaYourGiftee: 'Ваш подопечный',
-        santaReplay: 'Прокрутить ещё раз',
-        santaSecret: 'Это видите только вы. Кто кому выпал, не знает никто, даже администратор.',
-        santaPress: 'Нажмите кнопку — имя появится через несколько секунд',
-        santaNotParticipant: 'Вы не участвуете в этой игре.',
-        santaNotDrawn: 'Жеребьёвка ещё не проведена — загляните позже.',
-        santaNoGame: 'Игра ещё не создана.',
-        santaLoadError: 'Не удалось загрузить игру',
-        santaClose: 'Закрыть',
-        santaRoom: 'Комната',
-        santaPeopleCount: 'Участников',
-        santaAnon: 'Кто кому дарит, не видит никто',
-        santaDayForms: 'день|дня|дней',
-        santaShowName: 'Показывать имя',
-        santaNameHidden: 'Имя скрыто — включите глаз, чтобы увидеть',
-        santaSecretShort: 'Подарок — сюрприз, держите в секрете',
-        santaGameName: 'Название',
-        santaBudgetField: 'Бюджет подарка',
-        santaExchangeField: 'Дата обмена',
-        santaParticipants: 'Участники: {count}',
-        santaSearch: 'Поиск сотрудника',
-        santaSelectShown: 'Выбрать найденных',
-        santaClearAll: 'Снять всех',
-        santaSave: 'Сохранить',
-        santaSaved: 'Сохранено',
-        santaDraw: 'Провести жеребьёвку',
-        santaReset: 'Сбросить жеребьёвку',
-        santaResetConfirm: 'Сбросить жеребьёвку? Все пары будут удалены, участникам придётся узнавать подопечных заново.',
-        santaDrawConfirm: 'Провести жеребьёвку для {count} участников? После этого состав нельзя менять без сброса.',
-        santaStatusDraft: 'Жеребьёвка не проведена',
-        santaStatusDrawn: 'Жеребьёвка проведена · узнали {revealed} из {total}',
-        santaMinPeople: 'Нужно минимум 3 участника',
-        santaLocked: 'Жеребьёвка проведена: текущих участников убрать нельзя, но можно добавить новых — отметьте их и сохраните.',
-        santaAddConfirm: 'Добавить в игру: {count}? Новые игроки встанут в общий круг, пары тех, кто уже узнал получателя, не изменятся.',
-        santaAdded: 'Игроки добавлены',
         greeting: {
             morning: 'Доброе утро',
             afternoon: 'Доброго дня',
@@ -1508,56 +1458,6 @@ export type Messages = {
         searchEmpty: string;
         greetingSubtitle: string;
         treeRedecorate: string;
-        santaOpen: string;
-        santaTitle: string;
-        santaPlayTab: string;
-        santaAdminTab: string;
-        santaBudget: string;
-        santaExchange: string;
-        santaExchangeDay: string;
-        santaDaysLeft: string;
-        santaToday: string;
-        santaUnitDays: string;
-        santaUnitHours: string;
-        santaUnitMinutes: string;
-        santaUnitSeconds: string;
-        santaReveal: string;
-        santaSpinning: string;
-        santaYourGiftee: string;
-        santaReplay: string;
-        santaSecret: string;
-        santaPress: string;
-        santaNotParticipant: string;
-        santaNotDrawn: string;
-        santaNoGame: string;
-        santaLoadError: string;
-        santaClose: string;
-        santaRoom: string;
-        santaPeopleCount: string;
-        santaAnon: string;
-        santaDayForms: string;
-        santaShowName: string;
-        santaNameHidden: string;
-        santaSecretShort: string;
-        santaGameName: string;
-        santaBudgetField: string;
-        santaExchangeField: string;
-        santaParticipants: string;
-        santaSearch: string;
-        santaSelectShown: string;
-        santaClearAll: string;
-        santaSave: string;
-        santaSaved: string;
-        santaDraw: string;
-        santaReset: string;
-        santaResetConfirm: string;
-        santaDrawConfirm: string;
-        santaStatusDraft: string;
-        santaStatusDrawn: string;
-        santaMinPeople: string;
-        santaLocked: string;
-        santaAddConfirm: string;
-        santaAdded: string;
         greeting: Record<'morning' | 'afternoon' | 'evening', string>;
         sections: Record<'daily' | 'finance' | 'team', string>;
     };

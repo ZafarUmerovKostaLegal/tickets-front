@@ -115,7 +115,7 @@ function star(cx: number, cy: number, outer: number, inner: number): string {
     }).join(' ') + ' Z';
 }
 
-export function HubXmasTree({ label, onOpen }: { label: string; onOpen?: () => void }) {
+export function HubXmasTree({ label }: { label: string }) {
     const ref = useRef<HTMLButtonElement | null>(null);
     const [round, setRound] = useState(0);
 
@@ -133,10 +133,7 @@ export function HubXmasTree({ label, onOpen }: { label: string; onOpen?: () => v
             className="hub-tree"
             aria-label={label}
             title={label}
-            onClick={() => {
-                setRound((value) => value + 1);
-                onOpen?.();
-            }}
+            onClick={() => setRound((value) => value + 1)}
         >
             <svg key={round} className="hub-tree__svg" viewBox="0 0 140 186" aria-hidden>
                 <defs>

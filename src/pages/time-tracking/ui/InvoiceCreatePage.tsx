@@ -36,6 +36,7 @@ import {
 } from '@entities/time-tracking';
 import { fetchCbuParsedForDate, foreignUnitsPerUsd } from '@entities/expenses/model/cbuRates';
 import { collectClientIdsFromProjects, isActiveTimeManagerClientRow, isActiveTimeManagerProjectRow } from '@entities/time-tracking/lib/projectTimeEntry';
+import { narrowPeriodToLineMonths, readInvoiceCreatePrefill } from '../lib/invoicePrefill';
 import { parseInvoiceFixedFeeInput, readProjectExtraFixedFee } from '../lib/invoiceFixedFee';
 import { loadSnapshotRowsForPartnerExcel } from '@entities/time-tracking/lib/exportPartnerConfirmedSnapshotExcel';
 import { formatHM } from '@shared/lib/formatTrackingHours';
@@ -105,6 +106,9 @@ export function InvoiceCreatePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const resumeLoadProjectIdRef = useRef<string | null>(null);
   const resumeAppliedRef = useRef(false);
+  const [prefill] = useState(() => (searchParams.get('resume') === '1' ? null : readInvoiceCreatePrefill(searchParams)));
+  const prefillLoadPendingRef = useRef(prefill != null);
+  const prefillCheckedRef = useRef(false);
 
   const [clients, setClients] = useState<TimeManagerClientRow[]>([]);
   const [activeProjectsAll, setActiveProjectsAll] = useState<TimeManagerClientProjectRow[]>([]);
@@ -112,12 +116,15 @@ export function InvoiceCreatePage() {
   const [confirmedReportsForCreate, setConfirmedReportsForCreate] = useState<PartnerReportConfirmationRequest[]>([]);
   const [confirmedProjectIdsForCreate, setConfirmedProjectIdsForCreate] = useState<Set<string>>(() => new Set());
   const [clientsErr, setClientsErr] = useState<string | null>(null);
+  const [clientsLoaded, setClientsLoaded] = useState(false);
+  const [projectsLoadedFor, setProjectsLoadedFor] = useState('');
+  const [confirmedLoaded, setConfirmedLoaded] = useState(false);
   const [invoiceKind, setInvoiceKind] = useState<'single' | 'combined'>('single');
-  const [createClientId, setCreateClientId] = useState('');
-  const [createProjectId, setCreateProjectId] = useState('');
+  const [createClientId, setCreateClientId] = useState(prefill?.clientId ?? '');
+  const [createProjectId, setCreateProjectId] = useState(prefill?.projectId ?? '');
   const [projects, setProjects] = useState<TimeManagerClientProjectRow[]>([]);
-  const [unbilledFrom, setUnbilledFrom] = useState(firstOfMonthIso());
-  const [unbilledTo, setUnbilledTo] = useState(lastOfMonthIso());
+  const [unbilledFrom, setUnbilledFrom] = useState(prefill?.dateFrom ?? firstOfMonthIso());
+  const [unbilledTo, setUnbilledTo] = useState(prefill?.dateTo ?? lastOfMonthIso());
   const [issueDate, setIssueDate] = useState(todayIso());
   const [dueDate, setDueDate] = useState(addDaysIso(30));
   const [createInvoiceNumber, setCreateInvoiceNumber] = useState('');
@@ -436,11 +443,13 @@ export function InvoiceCreatePage() {
         setActiveProjectsAll(activeProjects);
         setClientIdsWithActiveProjects(collectClientIdsFromProjects(activeProjects));
         setClientsErr(null);
+        setClientsLoaded(true);
       })
       .catch((e: unknown) => {
         setClients([]);
         setActiveProjectsAll([]);
         setClientIdsWithActiveProjects(new Set());
+        setClientsLoaded(true);
         setClientsErr(isForbiddenError(e) ? t('timeTrackingPage.invoices.errors.noClientAccess') : (e instanceof Error ? e.message : t('timeTrackingPage.invoices.errors.generic')));
       });
   }, [t]);
@@ -455,12 +464,14 @@ export function InvoiceCreatePage() {
         setConfirmedReportsForCreate(confirmed);
         const projectIds = new Set(confirmed.map((r) => String(r.projectId ?? '').trim()).filter(Boolean));
         setConfirmedProjectIdsForCreate(projectIds);
+        setConfirmedLoaded(true);
       })
       .catch(() => {
         if (cancelled)
           return;
         setConfirmedReportsForCreate([]);
         setConfirmedProjectIdsForCreate(new Set());
+        setConfirmedLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -479,11 +490,22 @@ export function InvoiceCreatePage() {
   useEffect(() => {
     if (!createClientId) {
       setProjects([]);
+      setProjectsLoadedFor('');
       return;
     }
+    let cancelled = false;
     listAllClientProjectsForClientMerged(createClientId)
-      .then((rows) => setProjects(rows.filter((p) => isActiveTimeManagerProjectRow(p))))
-      .catch(() => setProjects([]));
+      .then((rows) => rows.filter((p) => isActiveTimeManagerProjectRow(p)))
+      .catch((): TimeManagerClientProjectRow[] => [])
+      .then((rows) => {
+        if (cancelled)
+          return;
+        setProjects(rows);
+        setProjectsLoadedFor(createClientId);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [createClientId]);
 
   const applyUpdatedProjectLocally = useCallback((updated: TimeManagerClientProjectRow) => {
@@ -536,21 +558,27 @@ export function InvoiceCreatePage() {
   ]);
 
   useEffect(() => {
-    if (createClientId && !clientsForCreate.some((c) => c.id === createClientId))
+    if (clientsLoaded && createClientId && !clientsForCreate.some((c) => c.id === createClientId))
       setCreateClientId('');
-    if (createProjectId && !projects.some((p) => p.id === createProjectId))
+    if (projectsLoadedFor === createClientId && createProjectId && !projects.some((p) => p.id === createProjectId))
       setCreateProjectId('');
-  }, [createClientId, createProjectId, clientsForCreate, projects]);
+  }, [createClientId, createProjectId, clientsForCreate, projects, clientsLoaded, projectsLoadedFor]);
 
   useEffect(() => {
+    if (!prefill || !clientsLoaded || clientsErr || prefillCheckedRef.current)
+      return;
+    prefillCheckedRef.current = true;
+    if (!activeProjectsAll.some((p) => p.id === prefill.projectId))
+      void showAlert({ message: t('timeTrackingPage.invoices.errors.projectNotActive') });
+  }, [prefill, clientsLoaded, clientsErr, activeProjectsAll, showAlert, t]);
+
+  const confirmedPeriod = useMemo(() => {
     const pid = createProjectId.trim();
-    if (!pid)
-      return;
-    if (skipPartnerGate)
-      return;
+    if (!pid || skipPartnerGate)
+      return null;
     const candidates = confirmedReportsForCreate.filter((r) => String(r.projectId ?? '').trim() === pid);
     if (candidates.length === 0)
-      return;
+      return null;
     const latest = candidates.reduce((best, r) => {
       const bestTo = String(best.dateTo ?? '').slice(0, 10);
       const curTo = String(r.dateTo ?? '').slice(0, 10);
@@ -559,12 +587,16 @@ export function InvoiceCreatePage() {
     const nextFrom = String(latest.dateFrom ?? '').slice(0, 10);
     const nextTo = String(latest.dateTo ?? '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(nextFrom) || !/^\d{4}-\d{2}-\d{2}$/.test(nextTo))
+      return null;
+    return { from: nextFrom, to: nextTo };
+  }, [createProjectId, confirmedReportsForCreate, skipPartnerGate]);
+
+  useEffect(() => {
+    if (!confirmedPeriod)
       return;
-    if (unbilledFrom !== nextFrom)
-      setUnbilledFrom(nextFrom);
-    if (unbilledTo !== nextTo)
-      setUnbilledTo(nextTo);
-  }, [createProjectId, confirmedReportsForCreate, unbilledFrom, unbilledTo, skipPartnerGate]);
+    setUnbilledFrom(confirmedPeriod.from);
+    setUnbilledTo(confirmedPeriod.to);
+  }, [confirmedPeriod, unbilledFrom, unbilledTo]);
 
   const requireFullyConfirmedPeriod = useCallback(async (projectIdRaw: string, fromRaw: string, toRaw: string): Promise<boolean> => {
     const projectId = projectIdRaw.trim();
@@ -586,7 +618,7 @@ export function InvoiceCreatePage() {
       .replace('{list}', formatUnpaidExpenseListLines(expenses));
   }, [t]);
 
-  const loadUnbilled = useCallback(async (opts?: { preserveSelections?: boolean }) => {
+  const loadUnbilled = useCallback(async (opts?: { preserveSelections?: boolean; selectAll?: boolean }) => {
     if (!createProjectId) {
       await showAlert({ message: t('timeTrackingPage.invoices.errors.selectProjectUnbilled') });
       return;
@@ -660,7 +692,19 @@ export function InvoiceCreatePage() {
 
       setUnbilledTime(filteredTime);
       setUnbilledExp(expRows);
-      if (!opts?.preserveSelections) {
+      if (opts?.selectAll) {
+        setSelTime(new Set(filteredTime.map((r) => r.id)));
+        setSelExp(new Set(expRows.map((r) => r.id)));
+        if (skipPartnerGate) {
+          const period = narrowPeriodToLineMonths(unbilledFrom, unbilledTo, [
+            ...filteredTime.map((r) => r.workDate),
+            ...expRows.map((r) => r.expenseDate),
+          ]);
+          setUnbilledFrom(period.from);
+          setUnbilledTo(period.to);
+        }
+      }
+      else if (!opts?.preserveSelections) {
         setSelTime(new Set());
         setSelExp(new Set());
       }
@@ -766,20 +810,20 @@ export function InvoiceCreatePage() {
   }, [searchParams, setSearchParams]);
 
   useEffect(() => {
-    const want = resumeLoadProjectIdRef.current;
-    if (want == null)
+    const fromProject = prefillLoadPendingRef.current;
+    const want = fromProject ? (prefill?.projectId ?? null) : resumeLoadProjectIdRef.current;
+    if (want == null || createProjectId !== want)
       return;
-    if (createProjectId !== want)
+    if (projectsLoadedFor !== createClientId || !projects.some((p) => p.id === want))
       return;
-    if (projects.length === 0)
+    if (!confirmedLoaded)
       return;
-    if (!projects.some((p) => p.id === want)) {
-      resumeLoadProjectIdRef.current = null;
+    if (confirmedPeriod && (confirmedPeriod.from !== unbilledFrom || confirmedPeriod.to !== unbilledTo))
       return;
-    }
+    prefillLoadPendingRef.current = false;
     resumeLoadProjectIdRef.current = null;
-    void loadUnbilled({ preserveSelections: true });
-  }, [createProjectId, projects, loadUnbilled]);
+    void loadUnbilled(fromProject ? { selectAll: true } : { preserveSelections: true });
+  }, [prefill, createClientId, createProjectId, projects, projectsLoadedFor, confirmedLoaded, confirmedPeriod, unbilledFrom, unbilledTo, loadUnbilled]);
 
   const openInvoicePreview = useCallback(async () => {
     const billProjectId = createProjectId.trim();
@@ -1102,16 +1146,19 @@ export function InvoiceCreatePage() {
     projectExtraFee.amount,
   ]);
 
-  const toInvoices = () => {
-    void navigate(getInvoicesListUrl());
+  const goBack = () => {
+    void navigate(prefill ? getProjectDetailUrl(prefill.projectId, prefill.clientId) : getInvoicesListUrl());
   };
+  const backLabel = prefill
+    ? t('timeTrackingPage.invoices.backToProject')
+    : t('timeTrackingPage.invoices.backToInvoices');
 
   if (userLoading) {
     return (
       <div className="time-page time-page--enter time-page--invoice-sub" role="status" aria-live="polite" aria-busy="true">
         <main className="time-page__main">
           <nav className="time-page__navbar" aria-label={t('timeTrackingPage.invoices.createPage.navAria')}>
-            <AppBackButton onClick={toInvoices} label={t('timeTrackingPage.invoices.backToInvoices')} ariaLabel={t('timeTrackingPage.invoices.backToInvoices')} hideLabelOnMobile />
+            <AppBackButton onClick={goBack} label={backLabel} ariaLabel={backLabel} hideLabelOnMobile />
             <AppHomeLogo withSeparator />
             <div className="time-page__navbar-sep" aria-hidden="true" />
             <span className="time-page__navbar-title">{t('timeTrackingPage.invoices.createDialog.title')}</span>
@@ -1134,9 +1181,9 @@ export function InvoiceCreatePage() {
       <main className="time-page__main">
         <nav className="time-page__navbar" aria-label={t('timeTrackingPage.invoices.createPage.navAria')}>
           <AppBackButton
-            onClick={toInvoices}
-            label={t('timeTrackingPage.invoices.backToInvoices')}
-            ariaLabel={t('timeTrackingPage.invoices.backToInvoices')}
+            onClick={goBack}
+            label={backLabel}
+            ariaLabel={backLabel}
             hideLabelOnMobile
           />
           <AppHomeLogo withSeparator />
