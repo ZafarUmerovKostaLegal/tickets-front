@@ -7,13 +7,14 @@ import {
     Tooltip,
 } from 'recharts';
 import {
-    INVOICE_REGISTRY_STATS_YEARS,
+    INVOICE_REGISTRY_ARCHIVE_YEARS,
     sumInvoicedByCurrency,
     sumInvoicedByPartnerCurrency,
     isSystemRevenueRow,
     type RegistryStatsYearFilter,
 } from '@entities/time-tracking/model/invoiceRegistry/partnerStatistics';
-import { getInvoiceRegistrySheet, getInvoiceRegistryStatistics, type InvoiceRegistryStatisticsDto } from '@entities/time-tracking/api/domains/invoiceRegistry';
+import { isManualRegistryYear, registryCalendarYear, type InvoiceRegistryYearId } from '@entities/time-tracking/model/invoiceRegistry';
+import { getInvoiceRegistrySheet, getInvoiceRegistryStatistics, getInvoiceRegistryYears, type InvoiceRegistryStatisticsDto } from '@entities/time-tracking/api/domains/invoiceRegistry';
 import { useI18n } from '@shared/i18n';
 import './InvoiceRegistryStatisticsPanel.css';
 
@@ -54,6 +55,9 @@ function CurrencyPieTooltip({ active, payload, currency }: CurrencyPieTooltipPro
 export function InvoiceRegistryStatisticsPanel({ source = 'registry' }: { source?: 'registry' | 'system' }) {
     const { t } = useI18n();
     const [yearFilter, setYearFilter] = useState<RegistryStatsYearFilter>('all');
+    const [activeYears, setActiveYears] = useState<InvoiceRegistryYearId[]>([]);
+    const [systemYears, setSystemYears] = useState<InvoiceRegistryYearId[]>([]);
+    const [systemYear, setSystemYear] = useState<InvoiceRegistryYearId | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [invoicedByCurrency, setInvoicedByCurrency] = useState<InvoiceRegistryStatisticsDto['invoicedByCurrency']>([]);
@@ -64,17 +68,41 @@ export function InvoiceRegistryStatisticsPanel({ source = 'registry' }: { source
 
     useEffect(() => {
         let cancelled = false;
+        void getInvoiceRegistryYears()
+            .then(({ years }) => {
+                if (cancelled)
+                    return;
+                const system = years.filter((item) => item.mode === 'system').map((item) => item.id);
+                setActiveYears(years.filter((item) => item.mode === 'active').map((item) => item.id));
+                setSystemYears(system);
+                setSystemYear((prev) => prev ?? system[0] ?? null);
+            })
+            .catch(() => {
+                if (cancelled)
+                    return;
+                setError(t('timeTrackingPage.invoices.registry.loadFailed'));
+                setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [t]);
+
+    useEffect(() => {
+        if (source === 'system' && !systemYear)
+            return undefined;
+        let cancelled = false;
         setLoading(true);
         setError(null);
-        const load = source === 'system'
-            ? getInvoiceRegistrySheet('2026-system').then((sheet) => {
+        const load = source === 'system' && systemYear
+            ? getInvoiceRegistrySheet(systemYear).then((sheet) => {
                 const rows = (sheet.rows ?? []).filter(isSystemRevenueRow);
                 return {
                     invoicedByCurrency: sumInvoicedByCurrency(rows),
                     partnerMatrix: sumInvoicedByPartnerCurrency(rows),
                 };
             })
-            : getInvoiceRegistryStatistics(yearFilter === 'all' ? '2026' : '2026');
+            : getInvoiceRegistryStatistics(yearFilter === 'all' || isManualRegistryYear(yearFilter) ? yearFilter : '2026');
         load
             .then((dto) => {
                 if (cancelled)
@@ -93,7 +121,7 @@ export function InvoiceRegistryStatisticsPanel({ source = 'registry' }: { source
         return () => {
             cancelled = true;
         };
-    }, [yearFilter, source, t]);
+    }, [yearFilter, source, systemYear, t]);
 
     const tiles = useMemo(
         () => invoicedByCurrency.filter((row) => row.invoiced > 0),
@@ -122,7 +150,26 @@ export function InvoiceRegistryStatisticsPanel({ source = 'registry' }: { source
 
     return (
         <div className="tt-inv-stats">
-            {source === 'system' ? null : <nav
+            {source === 'system' ? (
+                <nav
+                    className="tt-inv-stats__year-nav tt-reports__type-nav"
+                    role="tablist"
+                    aria-label={t('timeTrackingPage.invoices.statistics.yearTabsAria')}
+                >
+                    {systemYears.map((y) => (
+                        <button
+                            key={y}
+                            type="button"
+                            role="tab"
+                            aria-selected={systemYear === y}
+                            className={`tt-reports__type-tab${systemYear === y ? ' tt-reports__type-tab--active' : ''}`}
+                            onClick={() => setSystemYear(y)}
+                        >
+                            {registryCalendarYear(y)}
+                        </button>
+                    ))}
+                </nav>
+            ) : <nav
                 className="tt-inv-stats__year-nav tt-reports__type-nav"
                 role="tablist"
                 aria-label={t('timeTrackingPage.invoices.statistics.yearTabsAria')}
@@ -136,7 +183,7 @@ export function InvoiceRegistryStatisticsPanel({ source = 'registry' }: { source
                 >
                     {t('timeTrackingPage.invoices.statistics.allYears')}
                 </button>
-                {INVOICE_REGISTRY_STATS_YEARS.map((y) => (
+                {[...activeYears, ...INVOICE_REGISTRY_ARCHIVE_YEARS].map((y) => (
                     <button
                         key={y}
                         type="button"

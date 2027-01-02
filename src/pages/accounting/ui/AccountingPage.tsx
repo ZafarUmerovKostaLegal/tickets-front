@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { AppBackButton, AppHomeLogo, AppPageSettings } from '@shared/ui';
 import { routes } from '@shared/config';
 import { useI18n } from '@shared/i18n';
-import { getInvoiceRegistrySheet } from '@entities/time-tracking/api/domains/invoiceRegistry';
+import { getInvoiceRegistryYears } from '@entities/time-tracking/api/domains/invoiceRegistry';
 import { LazyInvoicesPanel } from '@features/invoices';
 import { InvoicesSkeleton } from '@pages/time-tracking/ui/InvoicesSkeleton';
 import { getHubSectionDef } from '@pages/home/model/hubSections';
@@ -154,10 +154,10 @@ export function AccountingPage() {
 
     useEffect(() => {
         let cancelled = false;
-        const invoices = getInvoiceRegistrySheet('2026-system')
-            .then((sheet) => {
+        const invoices = getInvoiceRegistryYears()
+            .then(({ years }) => {
                 if (!cancelled)
-                    setInvoiceCount(Array.isArray(sheet.rows) ? sheet.rows.length : 0);
+                    setInvoiceCount(years.reduce((sum, item) => (item.mode === 'system' ? sum + item.rowCount : sum), 0));
             })
             .catch(() => {
                 if (!cancelled)

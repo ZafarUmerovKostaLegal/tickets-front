@@ -21,7 +21,13 @@ import {
     getInvoiceRegistrySheet,
     isInvoiceRegistryMoneyColumnKey,
     registryStatusToneClass,
+    currentRegistryYear,
+    hasInvoiceRegistrySeed,
+    isInvoiceRegistryYearId,
+    isManualRegistryYear,
+    isSystemRegistryYear,
     loadInvoiceRegistryRows,
+    registryCalendarYear,
     mergeRegistryPartnerNotes,
     parseRegistryAmount,
     formatRegistryAmount,
@@ -44,13 +50,13 @@ import {
 } from '@entities/time-tracking/api/domains/invoices';
 import { INVOICE_STATUS_LABELS } from '@entities/time-tracking/invoiceUi';
 import {
-    createInvoiceRegistryRow2026,
+    createInvoiceRegistryRow,
     getInvoiceRegistrySheet as getInvoiceRegistrySheetApi,
     getInvoiceRegistryYears,
     MANUAL_2026_SEED_REVISION,
-    patchInvoiceRegistryRow2026,
+    patchInvoiceRegistryRow,
     replaceInvoiceRegistryArchiveSheet,
-    replaceInvoiceRegistryRows2026,
+    replaceInvoiceRegistryRows,
     saveInvoiceRegistryClientName,
     saveInvoiceRegistryUsd,
     type InvoiceRegistryYearMeta,
@@ -263,13 +269,13 @@ function systemInvoiceId(row: InvoiceRegistryRow): string {
     return row.id.startsWith('sys-') ? row.id.slice(4) : '';
 }
 
-async function partnerNotesByInvoiceId(): Promise<Map<string, string>> {
+async function partnerNotesByInvoiceId(calendarYear: string): Promise<Map<string, string>> {
     const notes = new Map<string, string>();
     const limit = 500;
     for (let offset = 0; offset < 5000; offset += limit) {
         const page = await listInvoices({
-            dateFrom: '2026-01-01',
-            dateTo: '2026-12-31',
+            dateFrom: `${calendarYear}-01-01`,
+            dateTo: `${calendarYear}-12-31`,
             limit,
             offset,
         });
@@ -1477,19 +1483,16 @@ function RegistryChoiceMenu({
 }
 
 const REGISTRY_YEAR_KEY = 'tt-inv-reg-year';
-const REGISTRY_YEARS = new Set<InvoiceRegistryYearId>([
-    '2026', '2026-system', '2025', '2024', '2023', '2022', '2021', '2020', 'checklist',
-]);
 
 function readRegistryYear(): InvoiceRegistryYearId {
     try {
         const saved = window.localStorage.getItem(REGISTRY_YEAR_KEY) ?? window.sessionStorage.getItem(REGISTRY_YEAR_KEY);
-        if (saved && REGISTRY_YEARS.has(saved as InvoiceRegistryYearId))
-            return saved as InvoiceRegistryYearId;
+        if (saved && isInvoiceRegistryYearId(saved))
+            return saved;
     }
     catch {
     }
-    return '2026';
+    return currentRegistryYear();
 }
 
 export function InvoiceRegistryPanel({
@@ -1643,7 +1646,9 @@ export function InvoiceRegistryPanel({
         };
     }, [rows, usdFailed, usdRates, year]);
 
-    const canEditYear = !readOnly && year !== '2026-system' && year !== 'checklist';
+    const systemSheet = isSystemRegistryYear(year);
+    const manualSheet = isManualRegistryYear(year);
+    const canEditYear = !readOnly && !systemSheet && year !== 'checklist';
     const seededYearsRef = useRef<Set<string>>(new Set());
 
     const refreshYears = useCallback(() => {
@@ -1660,6 +1665,12 @@ export function InvoiceRegistryPanel({
     useEffect(() => {
         refreshYears();
     }, [refreshYears]);
+
+    // A remembered or a default year the server does not list (e.g. the clock of this computer is ahead).
+    useEffect(() => {
+        if (years.length > 0 && !years.some((item) => item.id === year))
+            setYear(years[0]!.id);
+    }, [years, year]);
 
     useEffect(() => {
         let cancelled = false;
@@ -1686,7 +1697,7 @@ export function InvoiceRegistryPanel({
                     return;
 
                 const apiRows = Array.isArray(loadedSheet.rows) ? loadedSheet.rows : [];
-                const needsSeed = year !== '2026-system'
+                const needsSeed = hasInvoiceRegistrySeed(year)
                     && apiRows.length === 0
                     && !seededYearsRef.current.has(year)
                     && !readOnly;
@@ -1700,7 +1711,7 @@ export function InvoiceRegistryPanel({
                         const { rows: seedRows } = await loadInvoiceRegistryRows('2026');
                         if (cancelled)
                             return;
-                        await replaceInvoiceRegistryRows2026(seedRows, {
+                        await replaceInvoiceRegistryRows('2026', seedRows, {
                             force: seedRows.length === 0,
                             seedRevision: MANUAL_2026_SEED_REVISION,
                         });
@@ -1718,10 +1729,10 @@ export function InvoiceRegistryPanel({
                         return;
                     if (seedRows.length > 0) {
                         if (year === '2026') {
-                            await replaceInvoiceRegistryRows2026(seedRows, { seedRevision: MANUAL_2026_SEED_REVISION });
+                            await replaceInvoiceRegistryRows(year, seedRows, { seedRevision: MANUAL_2026_SEED_REVISION });
                         }
                         else {
-                            await replaceInvoiceRegistryArchiveSheet(year as Exclude<InvoiceRegistryYearId, '2026' | '2026-system'>, seedRows);
+                            await replaceInvoiceRegistryArchiveSheet(year, seedRows);
                         }
                         loadedSheet = await getInvoiceRegistrySheetApi(year);
                         if (cancelled)
@@ -1739,9 +1750,9 @@ export function InvoiceRegistryPanel({
                 if (cancelled)
                     return;
                 let nextRows = Array.isArray(loadedSheet.rows) ? loadedSheet.rows : [];
-                if (year === '2026-system' && nextRows.length > 0) {
+                if (isSystemRegistryYear(year) && nextRows.length > 0) {
                     try {
-                        nextRows = mergeRegistryPartnerNotes(nextRows, await partnerNotesByInvoiceId());
+                        nextRows = mergeRegistryPartnerNotes(nextRows, await partnerNotesByInvoiceId(registryCalendarYear(year)));
                     }
                     catch {
                     }
@@ -1875,15 +1886,15 @@ export function InvoiceRegistryPanel({
     }, [year]);
 
     const statusChoices = useMemo(() => {
-        if (year === '2026-system')
+        if (systemSheet)
             return [...SYSTEM_INVOICE_REGISTRY_STATUSES];
         return collectRegistryStatusOptions(rows.map((row) => String(row.statusNote ?? '')));
-    }, [rows, year]);
+    }, [rows, systemSheet]);
     const archiveSaveTimer = useRef<number | null>(null);
     const pendingArchiveSave = useRef<{ year: InvoiceRegistryYearId; rows: InvoiceRegistryRow[] } | null>(null);
 
     const persistArchiveRows = useCallback((next: InvoiceRegistryRow[], sheetYear: InvoiceRegistryYearId) => {
-        if (sheetYear === '2026' || sheetYear === '2026-system' || sheetYear === 'checklist')
+        if (isManualRegistryYear(sheetYear) || isSystemRegistryYear(sheetYear) || sheetYear === 'checklist')
             return;
         pendingArchiveSave.current = { year: sheetYear, rows: next };
         if (archiveSaveTimer.current !== null)
@@ -1892,7 +1903,7 @@ export function InvoiceRegistryPanel({
             archiveSaveTimer.current = null;
             pendingArchiveSave.current = null;
             void replaceInvoiceRegistryArchiveSheet(
-                sheetYear as Exclude<InvoiceRegistryYearId, '2026' | '2026-system'>,
+                sheetYear,
                 next,
             ).catch(() => {
                 showToast({
@@ -1908,10 +1919,10 @@ export function InvoiceRegistryPanel({
             window.clearTimeout(archiveSaveTimer.current);
         const pending = pendingArchiveSave.current;
         pendingArchiveSave.current = null;
-        if (!pending || pending.year === '2026' || pending.year === '2026-system' || pending.year === 'checklist')
+        if (!pending || isManualRegistryYear(pending.year) || isSystemRegistryYear(pending.year) || pending.year === 'checklist')
             return;
         void replaceInvoiceRegistryArchiveSheet(
-            pending.year as Exclude<InvoiceRegistryYearId, '2026' | '2026-system'>,
+            pending.year,
             pending.rows,
         );
     }, [year]);
@@ -1977,8 +1988,8 @@ export function InvoiceRegistryPanel({
 
     const yearExportLabel = year === 'checklist'
         ? t('timeTrackingPage.invoices.registry.checklistTab')
-        : year === '2026-system'
-            ? t('timeTrackingPage.invoices.registry.systemTab')
+        : systemSheet
+            ? t('timeTrackingPage.invoices.registry.systemTab').replace('{year}', registryCalendarYear(year))
             : year;
 
     const handleDownloadAllPdf = useCallback(async () => {
@@ -2052,7 +2063,7 @@ export function InvoiceRegistryPanel({
         setExportBusy(true);
         try {
             const file = await exportInvoiceRegistryExcel({
-                rows: year === '2026-system'
+                rows: systemSheet
                     ? filteredRows.map((row) => ({
                         ...row,
                         issueDate: formatSystemRegistryDate(String(row.issueDate ?? '')),
@@ -2082,7 +2093,7 @@ export function InvoiceRegistryPanel({
         finally {
             setExportBusy(false);
         }
-    }, [columns, exportBusy, filteredRows, sheet.sheetName, t, usdFailed, usdRates, year, yearExportLabel]);
+    }, [columns, exportBusy, filteredRows, sheet.sheetName, t, systemSheet, usdFailed, usdRates, yearExportLabel]);
 
     const toggleCurrency = (code: string) => {
         setCurrencies((prev) => {
@@ -2116,7 +2127,7 @@ export function InvoiceRegistryPanel({
     };
     const saveClientName = async (row: InvoiceRegistryRow, name: string, everywhere: boolean) => {
         const targets = everywhere ? rowsOfSameClient(rows, row) : [row];
-        await saveInvoiceRegistryClientName(targets.map(systemInvoiceId).filter(Boolean), name);
+        await saveInvoiceRegistryClientName(year, targets.map(systemInvoiceId).filter(Boolean), name);
         const ids = new Set(targets.map((item) => item.id));
         const next = rows.map((item) => (ids.has(item.id) ? withRegistryClientName(item, name) : item));
         setRows((prev) => prev.map((item) => (ids.has(item.id) ? withRegistryClientName(item, name) : item)));
@@ -2295,7 +2306,7 @@ export function InvoiceRegistryPanel({
 
     const patchCell = useCallback((rowId: string, key: string, value: string) => {
         const apply = () => {
-        if (year === '2026-system') {
+        if (systemSheet) {
             if (readOnly || key !== 'statusNote')
                 return;
             const row = rows.find((item) => item.id === rowId);
@@ -2323,13 +2334,13 @@ export function InvoiceRegistryPanel({
             return;
         setRows((prev) => {
             const next = prev.map((r) => (r.id === rowId ? { ...r, [key]: value } : r));
-            if (year !== '2026')
+            if (!manualSheet)
                 persistArchiveRows(next, year);
             return next;
         });
         setDirty(true);
-        if (year === '2026') {
-            void patchInvoiceRegistryRow2026(rowId, { [key]: value })
+        if (manualSheet) {
+            void patchInvoiceRegistryRow(year, rowId, { [key]: value })
                 .catch(() => {
                     showToast({
                         message: t('timeTrackingPage.invoices.registry.loadFailed'),
@@ -2361,12 +2372,12 @@ export function InvoiceRegistryPanel({
             if (ok)
                 apply();
         });
-    }, [canEditYear, persistArchiveRows, readOnly, rows, showConfirm, t, year]);
+    }, [canEditYear, manualSheet, persistArchiveRows, readOnly, rows, showConfirm, systemSheet, t, year]);
 
     const addRow = useCallback(() => {
         if (!canEditYear)
             return;
-        if (year !== '2026') {
+        if (!manualSheet) {
             setRows((prev) => {
                 const next = [...prev, emptyRow(year, columnKeys, prev.length + 1)];
                 persistArchiveRows(next, year);
@@ -2375,11 +2386,9 @@ export function InvoiceRegistryPanel({
             setDirty(true);
             return;
         }
-        setRows((prev) => {
-            const next = [...prev, emptyRow(year, columnKeys, prev.length + 1)];
-            return next;
-        });
-        void createInvoiceRegistryRow2026({
+        const draft = emptyRow(year, columnKeys, rows.length + 1);
+        setRows((prev) => [...prev, draft]);
+        void createInvoiceRegistryRow(year, {
             seqNo: '',
             billedTo: '',
             currency: 'USD',
@@ -2393,24 +2402,25 @@ export function InvoiceRegistryPanel({
             advanceFee: '',
             balance: '',
         }).then((created) => {
-            setRows((prev) => [...prev.filter((r) => !r.id.includes('-new-')), created]);
+            setRows((prev) => prev.map((r) => (r.id === draft.id ? created : r)));
             setDirty(true);
             refreshYears();
         }).catch(() => {
             showToast({ message: t('timeTrackingPage.invoices.registry.loadFailed'), variant: 'error' });
         });
-    }, [canEditYear, persistArchiveRows, year, columnKeys, t, refreshYears]);
+    }, [canEditYear, manualSheet, persistArchiveRows, rows.length, year, columnKeys, t, refreshYears]);
 
     const resetToSeed = useCallback(() => {
-        if (readOnly)
+        // Without an Excel sheet a reset would only erase the year.
+        if (readOnly || !hasInvoiceRegistrySeed(year))
             return;
         setLoading(true);
         void loadInvoiceRegistryRows(year)
             .then(async ({ rows: seedRows }) => {
                 if (year === '2026')
-                    await replaceInvoiceRegistryRows2026(seedRows, { force: seedRows.length === 0, seedRevision: MANUAL_2026_SEED_REVISION });
-                else if (year !== '2026-system')
-                    await replaceInvoiceRegistryArchiveSheet(year as Exclude<InvoiceRegistryYearId, '2026' | '2026-system'>, seedRows, { force: seedRows.length === 0 });
+                    await replaceInvoiceRegistryRows(year, seedRows, { force: seedRows.length === 0, seedRevision: MANUAL_2026_SEED_REVISION });
+                else
+                    await replaceInvoiceRegistryArchiveSheet(year, seedRows, { force: seedRows.length === 0 });
                 return getInvoiceRegistrySheetApi(year);
             })
             .then((loadedSheet) => {
@@ -2454,7 +2464,7 @@ export function InvoiceRegistryPanel({
         <div className={`tt-inv-reg${fullscreen ? ' tt-inv-reg--fullscreen' : ''}`} role="tabpanel" aria-label={t('timeTrackingPage.invoices.tabs.registry')}>
             <div className="tt-inv-reg__toolbar">
                 <nav className="tt-reports__type-nav tt-inv-reg__year-nav" role="tablist" aria-label={t('timeTrackingPage.invoices.registry.yearTabsAria')}>
-                    {(years.length > 0 ? years : [{ id: '2026', sheetName: 'Инвойс 2026', mode: 'active', rowCount: rows.length } as InvoiceRegistryYearMeta]).map((s) => (
+                    {(years.length > 0 ? years : [{ id: year, sheetName: sheet.sheetName, mode: sheetMode, rowCount: rows.length }]).map((s) => (
                         <button
                             key={s.id}
                             type="button"
@@ -2472,8 +2482,8 @@ export function InvoiceRegistryPanel({
                         >
                             {s.id === 'checklist'
                                 ? t('timeTrackingPage.invoices.registry.checklistTab')
-                                : s.id === '2026-system'
-                                    ? t('timeTrackingPage.invoices.registry.systemTab')
+                                : isSystemRegistryYear(s.id)
+                                    ? t('timeTrackingPage.invoices.registry.systemTab').replace('{year}', registryCalendarYear(s.id))
                                     : s.id}
                         </button>
                     ))}
@@ -2494,7 +2504,7 @@ export function InvoiceRegistryPanel({
                                     {t('timeTrackingPage.invoices.registry.addRow')}
                                 </button>
                             )}
-                            {year !== '2026-system' && (
+                            {hasInvoiceRegistrySeed(year) && (
                             <button
                                 type="button"
                                 className="tt-reports__btn tt-reports__btn--outline"
@@ -2524,7 +2534,7 @@ export function InvoiceRegistryPanel({
                             ? t('timeTrackingPage.invoices.registry.exportExcelBusy')
                             : t('timeTrackingPage.invoices.registry.exportExcel')}
                     </button>
-                    {year === '2026-system' ? (
+                    {systemSheet ? (
                         <button
                             type="button"
                             className="tt-reports__btn tt-reports__btn--outline"
@@ -2761,15 +2771,15 @@ export function InvoiceRegistryPanel({
                                         const rawVal = usdColumn
                                             ? formatRegistryAmountUsd(row, usdRates, usdFailed)
                                             : (row[col.key] ?? '');
-                                        const val = year === '2026-system' ? systemRegistryDisplayValue(col.key, rawVal) : rawVal;
+                                        const val = systemSheet ? systemRegistryDisplayValue(col.key, rawVal) : rawVal;
                                         const usdHint = usdColumn
                                             ? registryUsdRateHint(row, usdRates, usdFailed)
                                             : '';
                                         const active = focus?.rowId === row.id && focus.key === col.key;
                                         const money = isInvoiceRegistryMoneyColumnKey(col.key);
-                                        const systemStatus = year === '2026-system' && col.key === 'statusNote';
+                                        const systemStatus = systemSheet && col.key === 'statusNote';
                                         const canEditCell = !usdColumn && (canEditYear || (systemStatus && !readOnly));
-                                        if (col.key === 'billedTo' && year === '2026-system' && !readOnly && invoiceId) {
+                                        if (col.key === 'billedTo' && systemSheet && !readOnly && invoiceId) {
                                             return (
                                                 <RegistryClientCell
                                                     key={col.key}
@@ -2810,7 +2820,7 @@ export function InvoiceRegistryPanel({
                                                 noteEditable={col.editor === 'note' && !readOnly && Boolean(invoiceId)}
                                                 pdfFileName={String(row.pdfFileName ?? '')}
                                                 pdfStaleHint={pdfStaleHint(row)}
-                                                pdfCanReplace={col.editor === 'pdf' && year === '2026-system' && !readOnly && Boolean(invoiceId)}
+                                                pdfCanReplace={col.editor === 'pdf' && systemSheet && !readOnly && Boolean(invoiceId)}
                                                 onPdfReplaced={col.editor === 'pdf' ? (meta) => markPdfReplaced(row.id, meta) : undefined}
                                                 onSaveNote={col.editor === 'note' ? async (next) => {
                                                     const previous = val;

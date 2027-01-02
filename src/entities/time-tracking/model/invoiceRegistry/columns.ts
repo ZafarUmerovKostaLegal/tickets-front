@@ -1,4 +1,5 @@
 import type { InvoiceRegistryColumnDef, InvoiceRegistrySheetMeta, InvoiceRegistryYearId } from './types';
+import { isManualRegistryYear, isSystemRegistryYear, registryCalendarYear } from './years';
 
 export const INVOICE_REGISTRY_USD_COLUMN = 'amountUsd';
 
@@ -31,7 +32,7 @@ const SYSTEM_PAID_COLUMN: InvoiceRegistryColumnDef = { key: 'advanceFee', label:
 
 const SYSTEM_BANK_COMMISSION_COLUMN: InvoiceRegistryColumnDef = { key: 'bankCommission', label: 'Банк комиссия', editor: 'systemMoney' };
 
-const COL_2026: InvoiceRegistryColumnDef[] = withAmountUsd([
+const COL_ACTIVE: InvoiceRegistryColumnDef[] = withAmountUsd([
     { key: 'seqNo', label: '№' },
     { key: 'billedTo', label: 'Кому выставлено', wide: true },
     { key: 'currency', label: 'Валюта' },
@@ -139,22 +140,19 @@ const COL_CHECKLIST: InvoiceRegistryColumnDef[] = [
     { key: 'comments', label: 'КОММЕНТАРИИ', wide: true },
 ];
 
+const COL_SYSTEM: InvoiceRegistryColumnDef[] = [
+    ...COL_ACTIVE.filter((col) => col.key !== 'details').flatMap((col) => (
+        col.key === 'amount' ? [{ ...col, editor: 'systemMoney' as const }]
+            : col.key === INVOICE_REGISTRY_USD_COLUMN ? [col, PARTNER_NOTE_COLUMN]
+            : col.key === 'advanceFee' ? [SYSTEM_PAID_COLUMN, SYSTEM_BANK_COMMISSION_COLUMN]
+                : [SYSTEM_LABELS[col.key] ? { ...col, label: SYSTEM_LABELS[col.key]! } : col]
+    )),
+    { key: 'invoicePdf', label: 'PDF', editor: 'pdf' },
+    { key: 'details', label: 'Внутреннее примечание', wide: true, editor: 'note' },
+];
+
+/** Sheets up to 2025 differ in columns; from 2026 on all years share them, see getInvoiceRegistrySheet. */
 export const INVOICE_REGISTRY_SHEETS: InvoiceRegistrySheetMeta[] = [
-    { year: '2026', sheetName: 'Инвойс 2026', columns: COL_2026 },
-    {
-        year: '2026-system',
-        sheetName: '2026 (система)',
-        columns: [
-            ...COL_2026.filter((col) => col.key !== 'details').flatMap((col) => (
-                col.key === 'amount' ? [{ ...col, editor: 'systemMoney' as const }]
-                    : col.key === INVOICE_REGISTRY_USD_COLUMN ? [col, PARTNER_NOTE_COLUMN]
-                    : col.key === 'advanceFee' ? [SYSTEM_PAID_COLUMN, SYSTEM_BANK_COMMISSION_COLUMN]
-                        : [SYSTEM_LABELS[col.key] ? { ...col, label: SYSTEM_LABELS[col.key]! } : col]
-            )),
-            { key: 'invoicePdf', label: 'PDF', editor: 'pdf' },
-            { key: 'details', label: 'Внутреннее примечание', wide: true, editor: 'note' },
-        ],
-    },
     { year: '2025', sheetName: 'Инвойс 2025', columns: COL_2025 },
     { year: '2024', sheetName: 'Инвойс 2024', columns: COL_2024 },
     { year: '2023', sheetName: 'Инвойс 2023', columns: COL_2023 },
@@ -165,6 +163,9 @@ export const INVOICE_REGISTRY_SHEETS: InvoiceRegistrySheetMeta[] = [
 ];
 
 export function getInvoiceRegistrySheet(year: InvoiceRegistryYearId): InvoiceRegistrySheetMeta {
-    const found = INVOICE_REGISTRY_SHEETS.find((s) => s.year === year);
-    return found ?? INVOICE_REGISTRY_SHEETS[0]!;
+    if (isSystemRegistryYear(year))
+        return { year, sheetName: `${registryCalendarYear(year)} (система)`, columns: COL_SYSTEM };
+    if (isManualRegistryYear(year))
+        return { year, sheetName: `Инвойс ${year}`, columns: COL_ACTIVE };
+    return INVOICE_REGISTRY_SHEETS.find((s) => s.year === year) ?? INVOICE_REGISTRY_SHEETS[0]!;
 }

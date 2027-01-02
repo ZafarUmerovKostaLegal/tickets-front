@@ -50,8 +50,8 @@ export async function getInvoiceRegistrySheet(year: InvoiceRegistryYearId, q?: s
     return res.json() as Promise<InvoiceRegistrySheetDto>;
 }
 
-export async function createInvoiceRegistryRow2026(body: Partial<InvoiceRegistryRow>): Promise<InvoiceRegistryRow> {
-    const res = await apiFetch('/api/v1/time-tracking/invoice-registry/2026/rows', {
+export async function createInvoiceRegistryRow(year: InvoiceRegistryYearId, body: Partial<InvoiceRegistryRow>): Promise<InvoiceRegistryRow> {
+    const res = await apiFetch(`/api/v1/time-tracking/invoice-registry/${encodeURIComponent(year)}/rows`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -60,8 +60,12 @@ export async function createInvoiceRegistryRow2026(body: Partial<InvoiceRegistry
     return res.json() as Promise<InvoiceRegistryRow>;
 }
 
-export async function patchInvoiceRegistryRow2026(rowId: string, patch: Partial<InvoiceRegistryRow>): Promise<InvoiceRegistryRow> {
-    const res = await apiFetch(`/api/v1/time-tracking/invoice-registry/2026/rows/${encodeURIComponent(rowId)}`, {
+export async function patchInvoiceRegistryRow(
+    year: InvoiceRegistryYearId,
+    rowId: string,
+    patch: Partial<InvoiceRegistryRow>,
+): Promise<InvoiceRegistryRow> {
+    const res = await apiFetch(`/api/v1/time-tracking/invoice-registry/${encodeURIComponent(year)}/rows/${encodeURIComponent(rowId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(patch),
@@ -72,7 +76,8 @@ export async function patchInvoiceRegistryRow2026(rowId: string, patch: Partial<
 
 export const MANUAL_2026_SEED_REVISION = 'manual-excel-2026-v1';
 
-export async function replaceInvoiceRegistryRows2026(
+export async function replaceInvoiceRegistryRows(
+    year: InvoiceRegistryYearId,
     rows: InvoiceRegistryRow[],
     opts?: { force?: boolean; seedRevision?: string },
 ): Promise<void> {
@@ -83,7 +88,7 @@ export async function replaceInvoiceRegistryRows2026(
         params.set('seedRevision', opts.seedRevision);
     const query = params.toString();
     const qs = query ? `?${query}` : '';
-    const res = await apiFetch(`/api/v1/time-tracking/invoice-registry/2026/rows${qs}`, {
+    const res = await apiFetch(`/api/v1/time-tracking/invoice-registry/${encodeURIComponent(year)}/rows${qs}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ rows }),
@@ -92,7 +97,7 @@ export async function replaceInvoiceRegistryRows2026(
 }
 
 export async function replaceInvoiceRegistryArchiveSheet(
-    year: Exclude<InvoiceRegistryYearId, '2026' | '2026-system'>,
+    year: InvoiceRegistryYearId,
     rows: InvoiceRegistryRow[],
     opts?: { force?: boolean },
 ): Promise<void> {
@@ -106,8 +111,12 @@ export async function replaceInvoiceRegistryArchiveSheet(
 }
 
 /** Client name for the registry only; an empty one brings back the name from the invoice. */
-export async function saveInvoiceRegistryClientName(invoiceIds: string[], name: string): Promise<void> {
-    const res = await apiFetch('/api/v1/time-tracking/invoice-registry/2026-system/client-name', {
+export async function saveInvoiceRegistryClientName(
+    year: InvoiceRegistryYearId,
+    invoiceIds: string[],
+    name: string,
+): Promise<void> {
+    const res = await apiFetch(`/api/v1/time-tracking/invoice-registry/${encodeURIComponent(year)}/client-name`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ invoiceIds, name }),
@@ -127,9 +136,8 @@ export async function saveInvoiceRegistryUsd(year: InvoiceRegistryYearId, items:
     }
 }
 
-export async function getInvoiceRegistryStatistics(year: '2026' | 'all' = '2026'): Promise<InvoiceRegistryStatisticsDto> {
-    const y = year === 'all' ? '2026' : year;
-    const res = await apiFetch(`/api/v1/time-tracking/invoice-registry/statistics?year=${encodeURIComponent(y)}`);
+export async function getInvoiceRegistryStatistics(year: InvoiceRegistryYearId | 'all'): Promise<InvoiceRegistryStatisticsDto> {
+    const res = await apiFetch(`/api/v1/time-tracking/invoice-registry/statistics?year=${encodeURIComponent(year)}`);
     await reportsThrowIfNotOk(res);
     return res.json() as Promise<InvoiceRegistryStatisticsDto>;
 }

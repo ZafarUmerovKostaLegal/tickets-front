@@ -3,7 +3,8 @@ export { INVOICE_REGISTRY_SHEETS, INVOICE_REGISTRY_USD_COLUMN, getInvoiceRegistr
 export { formatRegistryAmountUsd, registryAmountUsd, registryIssueIso, registryUsdBasis, registryUsdPersistItem, registryUsdRateDates, registryUsdRateHint, type RegistryUsdSaveItem } from './amountUsd';
 export { INVOICE_REGISTRY_STATUSES, SYSTEM_INVOICE_REGISTRY_STATUSES, LEGACY_INVOICE_REGISTRY_STATUSES, collectRegistryStatusOptions, isInvoiceRegistryStatus, normalizeRegistryStatusLabel, registryStatusToneClass, type InvoiceRegistryStatus } from './statuses';
 export { clientFilterAfterRename, registryClientKey, rowsOfSameClient, withRegistryClientName } from './clientName';
-export { loadInvoiceRegistryRows } from './loadSeed';
+export { hasInvoiceRegistrySeed, loadInvoiceRegistryRows } from './loadSeed';
+export { currentRegistryYear, isInvoiceRegistryYearId, isManualRegistryYear, isSystemRegistryYear, registryCalendarYear } from './years';
 export { mergeRegistryPartnerNotes } from './partnerNote';
 export { filterInvoiceRegistryRows, parseRegistryDay, registryRowPartnerCodes, type InvoiceRegistryFilter, type RegistryDay } from './registryFilters';
 export {
@@ -12,10 +13,9 @@ export {
     formatAdvanceFeeLines,
     formatRegistryAmount,
     formatRegistryAmountCell,
-    INVOICE_REGISTRY_STATS_YEARS,
+    INVOICE_REGISTRY_ARCHIVE_YEARS,
     isInvoiceRegistryMoneyColumnKey,
     listCurrenciesFromStats,
-    loadInvoiceRegistryStatsRows,
     parseAdvanceFeeSplits,
     parseRegistryAmount,
     partnerTotalsForCurrency,

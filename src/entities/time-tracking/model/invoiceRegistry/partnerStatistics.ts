@@ -1,12 +1,12 @@
 import type { InvoiceRegistryRow, InvoiceRegistryYearId } from './types';
 import { INVOICE_REGISTRY_SHEETS } from './columns';
-import { loadInvoiceRegistryRows } from './loadSeed';
 import { mapInvoiceRegistryCurrencyCode } from './currencyCodeMap';
 import { mapInvoiceRegistryPartnerCode } from './partnerCodeMap';
 
-export const INVOICE_REGISTRY_STATS_YEARS: InvoiceRegistryYearId[] = INVOICE_REGISTRY_SHEETS
+/** Closed years; 2026 and later come from the server. */
+export const INVOICE_REGISTRY_ARCHIVE_YEARS: InvoiceRegistryYearId[] = INVOICE_REGISTRY_SHEETS
     .map((s) => s.year)
-    .filter((y): y is InvoiceRegistryYearId => y !== 'checklist' && y !== '2026-system');
+    .filter((y) => y !== 'checklist');
 
 export type RegistryStatsYearFilter = 'all' | InvoiceRegistryYearId;
 
@@ -422,17 +422,6 @@ export function sumInvoicedByPartnerCurrency(rows: InvoiceRegistryRow[]): Partne
         });
 
     return { currencies, partners };
-}
-
-export async function loadInvoiceRegistryStatsRows(
-    filter: RegistryStatsYearFilter,
-): Promise<{ rows: InvoiceRegistryRow[]; years: InvoiceRegistryYearId[] }> {
-    const years = filter === 'all'
-        ? INVOICE_REGISTRY_STATS_YEARS
-        : [filter];
-    const chunks = await Promise.all(years.map((y) => loadInvoiceRegistryRows(y)));
-    const rows = chunks.flatMap((c) => c.rows);
-    return { rows, years };
 }
 
 /**

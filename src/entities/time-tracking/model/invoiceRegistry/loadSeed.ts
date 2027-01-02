@@ -3,9 +3,8 @@ import { applyInvoiceRegistryCurrencyCodeFixes } from './currencyCodeMap';
 import { applyInvoiceRegistryPartnerCodeFixes } from './partnerCodeMap';
 import { readInvoiceRegistryOverrides, writeInvoiceRegistryOverrides } from './storage';
 
-const seedLoaders: Record<InvoiceRegistryYearId, () => Promise<{ default: InvoiceRegistryRow[] }>> = {
+const seedLoaders: Partial<Record<string, () => Promise<{ default: InvoiceRegistryRow[] }>>> = {
     '2026': () => import('./seed/year-2026.json'),
-    '2026-system': async () => ({ default: [] }),
     '2025': () => import('./seed/year-2025.json'),
     '2024': () => import('./seed/year-2024.json'),
     '2023': () => import('./seed/year-2023.json'),
@@ -14,6 +13,11 @@ const seedLoaders: Record<InvoiceRegistryYearId, () => Promise<{ default: Invoic
     '2020': () => import('./seed/year-2020.json'),
     checklist: () => import('./seed/year-checklist.json'),
 };
+
+/** Years from 2027 on start empty: there is no Excel sheet to import or reset to. */
+export function hasInvoiceRegistrySeed(year: InvoiceRegistryYearId): boolean {
+    return Boolean(seedLoaders[year]);
+}
 
 function normalizeRegistryRow(row: InvoiceRegistryRow): InvoiceRegistryRow {
     return applyInvoiceRegistryCurrencyCodeFixes(applyInvoiceRegistryPartnerCodeFixes(row));
@@ -47,6 +51,9 @@ export async function loadInvoiceRegistryRows(year: InvoiceRegistryYearId): Prom
             writeInvoiceRegistryOverrides(year, rows);
         return { rows, fromOverrides: true };
     }
-    const mod = await seedLoaders[year]();
+    const loader = seedLoaders[year];
+    if (!loader)
+        return { rows: [], fromOverrides: false };
+    const mod = await loader();
     return { rows: normalizeRows(mod.default ?? mod), fromOverrides: false };
 }

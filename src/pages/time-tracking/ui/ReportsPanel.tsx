@@ -77,6 +77,9 @@ const IcoChevDown = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill=
 const IcoDownload = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
 </svg>);
+const IcoEmptyReport = () => (<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M8 18v-3M12 18v-6M16 18v-2" />
+</svg>);
 const IcoBudget = () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
   <line x1="12" y1="1" x2="12" y2="23" /><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
 </svg>);
@@ -1635,15 +1638,16 @@ export function ReportsPanel() {
       {error && (<div className="tt-reports__table-err" role="alert">{error}</div>)}
 
       <div className={`tt-reports__table-wrap${tableDataLoading ? ' tt-reports__table-wrap--loading' : ''}${reportType === 'time' || isExpenseLikeReportType(reportType) || reportType === 'uninvoiced' || reportType === 'project-budget' ? ' tt-reports__table-wrap--scroll-x' : ''}`}>
-        {filteredTableRows.length === 0 && !tableDataLoading ? (<div className="tt-reports__empty">
-          {tableSearchQ ? (<p>{t('timeTrackingPage.reports.content.noSearchMatch')}</p>) : (<>
-            <p className="tt-reports__empty-period">{formatIsoRangeTitle(dateFrom, dateTo)}</p>
-            {onlyMyProjects && partnerProjectsScopeActive && partnerAllowedProjectIds != null && partnerAllowedProjectIds.size === 0 ? (<p>{t('timeTrackingPage.reports.partnerScope.noMyProjects')}</p>) : (<p>
+        {filteredTableRows.length === 0 && !tableDataLoading ? (<div className="tt-reports__empty" role="status">
+          <span className="tt-reports__empty-icon"><IcoEmptyReport /></span>
+          {tableSearchQ ? (<p className="tt-reports__empty-title">{t('timeTrackingPage.reports.content.noSearchMatch')}</p>) : (<>
+            {onlyMyProjects && partnerProjectsScopeActive && partnerAllowedProjectIds != null && partnerAllowedProjectIds.size === 0 ? (<p className="tt-reports__empty-title">{t('timeTrackingPage.reports.partnerScope.noMyProjects')}</p>) : (<p className="tt-reports__empty-title">
               {selectedUserIds.length > 0
                 ? t('timeTrackingPage.reports.table.emptyFiltered')
                 : t('timeTrackingPage.reports.table.empty')}
             </p>)}
-            {isExpenseLikeReportType(reportType) && !tableSearchQ ? (<p className="tt-reports__empty-hint" style={{ marginTop: '0.75rem', fontSize: '0.9rem', opacity: 0.85 }}>
+            <p className="tt-reports__empty-period">{formatIsoRangeTitle(dateFrom, dateTo)}</p>
+            {isExpenseLikeReportType(reportType) && !tableSearchQ ? (<p className="tt-reports__empty-hint">
                 {t('timeTrackingPage.reports.content.expensesEmptyHint')}
               </p>) : null}
           </>)}
